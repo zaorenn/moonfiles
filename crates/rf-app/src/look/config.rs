@@ -163,9 +163,9 @@ pub fn update(cx: &mut App, f: impl FnOnce(&mut LookSettings)) {
     cx.refresh_windows();
     // (the page reads the file again, so a change that was not written seems to do nothing: say why)
     if let Some((p, e)) = failed {
-        let text = format!("{}\n\n{}: {e}", t!("DirectLook ayarları kaydedilemedi. Taşınabilir sürüm, yazılabilir bir klasörde olmalı (Program Files'ın dışında)."), p.display());
+        let text = format!("{}\n\n{}: {e}", t!("Peek ayarları kaydedilemedi. Taşınabilir sürüm, yazılabilir bir klasörde olmalı (Program Files'ın dışında)."), p.display());
         if let Some(w) = cx.active_window() {
-            let _ = w.update(cx, |_, window, cx| crate::prompt::notice(t!("DirectLook"), text, window, cx));
+            let _ = w.update(cx, |_, window, cx| crate::prompt::notice(t!("Peek"), text, window, cx));
         }
     }
 }

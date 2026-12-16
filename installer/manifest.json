@@ -1,0 +1,13 @@
+{
+  "id": "moonfiles",
+  "name": "MoonFiles",
+  "version": "1.3.0-beta.1",
+  "tagline": "Y�ksek H�zl� Dosya Gezgini, Peek (3B dahil) & 10G Ethernet LAN Payla��m�",
+  "exe": "moonfiles.exe",
+  "dir": "MoonFiles",
+  "repo": "zaorenn/moonfiles",
+  "shortcutOption": "none",
+  "shortcutLabel": "",
+  "shortcutDesc": "",
+  "pipe": "\\\\.\\pipe\\FoolMoon.Files.Search"
+}

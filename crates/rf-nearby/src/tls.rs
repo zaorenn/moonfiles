@@ -64,13 +64,14 @@ impl ClientCertVerifier for AnyCert {
     }
 }
 
-/// The QUIC transport: windows large enough that one connection fills a gigabit link (the defaults are made for the internet).
+/// Multi-gigabit QUIC transport tuned to saturate 1G / 2.5G / 5G / 10G+ wired Ethernet links.
 fn transport() -> Arc<quinn::TransportConfig> {
     let mut t = quinn::TransportConfig::default();
-    t.stream_receive_window(quinn::VarInt::from_u32(16 << 20));
-    t.receive_window(quinn::VarInt::from_u32(64 << 20));
-    t.send_window(64 << 20);
-    t.max_concurrent_uni_streams(quinn::VarInt::from_u32(64));
+    t.stream_receive_window(quinn::VarInt::from_u32(64 << 20));
+    t.receive_window(quinn::VarInt::from_u32(256 << 20));
+    t.send_window(256 << 20);
+    t.max_concurrent_uni_streams(quinn::VarInt::from_u32(128));
+    t.mtu_discovery_config(Some(quinn::MtuDiscoveryConfig::default()));
     t.keep_alive_interval(Some(std::time::Duration::from_secs(5)));
     t.max_idle_timeout(Some(quinn::VarInt::from_u32(30_000).into()));
     Arc::new(t)

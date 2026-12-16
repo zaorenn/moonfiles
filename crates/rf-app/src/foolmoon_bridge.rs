@@ -213,13 +213,21 @@ fn register_app() {
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default();
-    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default();
+    let cur = std::env::current_exe().ok();
+    let exe = cur.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
+    let peek_exe = cur
+        .as_ref()
+        .map(|p| p.with_file_name(format!("peek{}", std::env::consts::EXE_SUFFIX)))
+        .filter(|p| p.is_file())
+        .map(|p| p.display().to_string())
+        .unwrap_or_default();
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
     map.insert(
         "moonfiles".into(),
         serde_json::json!({
             "name": "MoonFiles",
             "exe": exe,
+            "peekExe": peek_exe,
             "version": env!("CARGO_PKG_VERSION"),
             "pipe": SEARCH_PIPE,
             "updatedAt": now,

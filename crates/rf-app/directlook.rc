@@ -14,13 +14,13 @@ BEGIN
   BEGIN
     BLOCK "041F04B0"
     BEGIN
-      VALUE "FileDescription", "DirectLook"
-      VALUE "CompanyName", "Gelen Medya"
-      VALUE "ProductName", "rustyfiles"
+      VALUE "FileDescription", "Peek — FoolMoon Instant Preview"
+      VALUE "CompanyName", "FoolMoon"
+      VALUE "ProductName", "MoonFiles"
       VALUE "FileVersion", "0.1.0"
       VALUE "ProductVersion", "0.1.0"
-      VALUE "OriginalFilename", "directlook.exe"
-      VALUE "InternalName", "directlook"
+      VALUE "OriginalFilename", "peek.exe"
+      VALUE "InternalName", "peek"
     END
   END
   BLOCK "VarFileInfo"

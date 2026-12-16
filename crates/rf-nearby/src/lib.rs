@@ -12,6 +12,7 @@
 
 mod discovery;
 mod identity;
+pub mod net_prio;
 mod proto;
 mod tls;
 mod transfer;
@@ -205,7 +206,7 @@ impl Nearby {
             offers: Mutex::new(HashMap::new()),
             pairings: Mutex::new(HashMap::new()),
             asking: Mutex::new(HashSet::new()),
-            link: Mutex::new((LinkKind::Unknown, 0)),
+            link: Mutex::new(net_prio::best_local_link().unwrap_or((LinkKind::Unknown, 0))),
             known: Mutex::new(HashMap::new()),
             measuring: Mutex::new(HashSet::new()),
             speed_tests: Mutex::new(SpeedTests::default()),
@@ -774,9 +775,9 @@ impl Inner {
 /// announcement can hold its IPv6 address alone, its IPv4 one coming a few seconds later: such an address is left out, so the
 /// sender waits for the IPv4 one instead of failing (the first Windows to Mac transfer, 2026-12-13).
 fn usable_addrs(addrs: &[IpAddr], port: u16, endpoint_v6: bool) -> Vec<SocketAddr> {
-    let mut addrs: Vec<IpAddr> = addrs.iter().copied().filter(|a| endpoint_v6 || a.is_ipv4()).collect();
-    addrs.sort_by_key(|a| a.is_ipv6());
-    addrs.into_iter().map(|a| SocketAddr::new(a, port)).collect()
+    let filtered: Vec<IpAddr> = addrs.iter().copied().filter(|a| endpoint_v6 || a.is_ipv4()).collect();
+    let ranked = net_prio::rank_ips(&filtered, &net_prio::local_interfaces());
+    ranked.into_iter().map(|a| SocketAddr::new(a, port)).collect()
 }
 
 #[cfg(test)]

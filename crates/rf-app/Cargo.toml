@@ -10,8 +10,8 @@ name = "moonfiles"
 path = "src/main.rs"
 
 [[bin]]
-name = "directlook"
-path = "src/bin/directlook.rs"
+name = "peek"
+path = "src/bin/peek.rs"
 
 [dependencies]
 # the speed test asks rustyfiles.com for a short result link (already in the tree through velopack)

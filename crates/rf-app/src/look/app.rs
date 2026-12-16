@@ -25,8 +25,8 @@ pub fn parse_args(args: &[&str]) -> Msg {
 
 fn tray_labels() -> rf_win::tray::Labels {
     rf_win::tray::Labels {
-        tooltip: "DirectLook".into(),
-        open: crate::t!("DirectLook ayarları").into(),
+        tooltip: "Peek".into(),
+        open: crate::t!("Peek ayarları").into(),
         new_window: String::new(),
         settings: String::new(),
         quit: crate::t!("Çıkış").into(),
@@ -48,7 +48,7 @@ fn open_settings() {
             return;
         }
         if let Ok(me) = std::env::current_exe() {
-            let _ = std::process::Command::new(me.with_file_name("rustyfiles.exe")).arg("--settings=directlook").spawn();
+            let _ = std::process::Command::new(me.with_file_name("moonfiles.exe")).arg("--settings=directlook").spawn();
         }
     });
 }

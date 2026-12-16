@@ -7462,6 +7462,7 @@ dependencies = [
  "log",
  "memchr",
  "parking_lot",
+ "rayon",
  "regex",
  "serde",
  "serde_json",
@@ -7508,14 +7509,6 @@ dependencies = [
  "jxl-image-rs-integration",
  "jxl-oxide",
  "ssimulacra2",
-]
-
-[[package]]
-name = "rf-launcher"
-version = "1.3.0-beta.1"
-dependencies = [
- "embed-resource",
- "windows 0.62.2",
 ]
 
 [[package]]

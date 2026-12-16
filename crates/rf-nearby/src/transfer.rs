@@ -12,13 +12,13 @@ use crate::proto::{self, Answer, Done, FileHeader, Hello, Item, Outcome, PairCon
 use crate::{EstimateSource, Inner, Offer, SpeedResult, TransferResult, Visibility};
 
 /// Files sent at once, each on its own stream.
-const PARALLEL: usize = 4;
-const CHUNK: usize = 1 << 20;
-/// What the sender reads and the receiver writes at a time.
-const BLOCK: usize = 4 << 20;
+const PARALLEL: usize = 6;
+const CHUNK: usize = 2 << 20;
+/// What the sender reads and the receiver writes at a time (8 MB for multi-gigabit Ethernet + NVMe).
+const BLOCK: usize = 8 << 20;
 /// How long the other side may take to say yes to an offer or a pairing code.
 const DECISION: Duration = Duration::from_secs(180);
-const CONNECT: Duration = Duration::from_secs(6);
+const CONNECT: Duration = Duration::from_secs(3);
 /// The suffix of a file being received: renamed away only once its BLAKE3 matches.
 pub const PART: &str = ".ferrying";
 /// A transfer that moved less than this tells nothing about the speed.
@@ -92,6 +92,7 @@ pub async fn connect(inner: &Inner, addrs: &[SocketAddr], peer_id: &str) -> anyh
             addrs = inner.addrs_of(peer_id).unwrap_or_default();
         }
     }
+    let addrs = crate::net_prio::rank_socket_addrs(&addrs);
     let mut last = anyhow!("the device has announced no address this computer can reach");
     for addr in &addrs {
         let attempt = async {

@@ -130,12 +130,15 @@ impl ToApp {
     }
 }
 
-/// directlook.exe: bu programın yanında.
+/// peek.exe (veya eski kurulumlarda directlook.exe): bu programın yanında.
 pub fn exe() -> Option<PathBuf> {
     let me = std::env::current_exe().ok()?;
-    // (no ".exe" outside Windows: on Linux the file is plain "directlook", issue 2)
-    let p = me.with_file_name(format!("directlook{}", std::env::consts::EXE_SUFFIX));
-    p.exists().then_some(p)
+    let peek = me.with_file_name(format!("peek{}", std::env::consts::EXE_SUFFIX));
+    if peek.exists() {
+        return Some(peek);
+    }
+    let legacy = me.with_file_name(format!("directlook{}", std::env::consts::EXE_SUFFIX));
+    legacy.exists().then_some(legacy)
 }
 
 /// İletiyi DirectLook'a gönderir; çalışmıyorsa (ve `start` ise) onu bu iletiyle başlatır.
