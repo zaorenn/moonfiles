@@ -1,23 +1,44 @@
 //! FoolMoon Ecosystem Bridge for MoonFiles:
 //! 1. Registers MoonFiles in `%APPDATA%\FoolMoon\shared\apps.json` so FoolMoon Launcher & Hub discover it.
-//! 2. Watches `%APPDATA%\FoolMoon\shared\theme.json` and applies FoolMoon's live accent colour to MoonFiles.
+//! 2. Watches `%APPDATA%\FoolMoon\shared\theme.json` and applies FoolMoon's full live Palette
+//!    (Editorial Matte Paper, Blood Moon Matte Velvet, Nebula Matte/Frost, Forest, or Glass) to every
+//!    MoonFiles window with zero restart.
 //! 3. Serves a fast Windows Named Pipe (`\\.\pipe\FoolMoon.Files.Search`) so FoolMoon Launcher's
 //!    Alt+Space search queries MoonFiles' multi-drive Rust index directly with zero duplicate indexing.
 
-use gpui_kit::App;
+use gpui_kit::{App, Hsla, rgb};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::{OnceLock, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const SEARCH_PIPE: &str = r"\\.\pipe\FoolMoon.Files.Search";
 
-#[derive(Deserialize, Debug, Default)]
+#[derive(Deserialize, Clone, Debug, Default, PartialEq)]
 struct SharedTheme {
+    #[serde(default)]
+    base: String,
+    #[serde(default)]
+    name: String,
     #[serde(default)]
     accent: String,
     #[serde(default)]
+    tint: String,
+    #[serde(default)]
+    material: String,
+    #[serde(default)]
+    paper: String,
+    #[serde(default)]
+    opacity: f64,
+    #[serde(default)]
     colors: BTreeMap<String, String>,
+}
+
+static ACTIVE_THEME: OnceLock<RwLock<Option<SharedTheme>>> = OnceLock::new();
+
+fn active_theme() -> &'static RwLock<Option<SharedTheme>> {
+    ACTIVE_THEME.get_or_init(|| RwLock::new(None))
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -45,23 +66,143 @@ fn parse_hex_rgb(s: &str) -> Option<u32> {
     u32::from_str_radix(h, 16).ok()
 }
 
-fn apply_shared_theme_once() -> bool {
+fn hex(c: u32) -> Hsla {
+    rgb(c).into()
+}
+
+fn hexa(c: u32, a: f32) -> Hsla {
+    let mut h: Hsla = rgb(c).into();
+    h.a = a;
+    h
+}
+
+/// Mixes RGB `a` toward `b` by `t` (0.0..=1.0).
+fn mix(a: u32, b: u32, t: f32) -> u32 {
+    let ch = |s: u32| {
+        let (x, y) = (((a >> s) & 255) as f32, ((b >> s) & 255) as f32);
+        ((x + (y - x) * t).round().clamp(0.0, 255.0) as u32) << s
+    };
+    ch(16) | ch(8) | ch(0)
+}
+
+fn is_light(c: u32) -> bool {
+    let (r, g, b) = (((c >> 16) & 255) as f32, ((c >> 8) & 255) as f32, (c & 255) as f32);
+    (0.299 * r + 0.587 * g + 0.114 * b) / 255.0 > 0.58
+}
+
+fn reload_shared_theme() -> bool {
     let p = shared_dir().join("theme.json");
-    let Ok(bytes) = std::fs::read(&p) else { return false };
-    let Ok(t) = serde_json::from_slice::<SharedTheme>(&bytes) else { return false };
-    let hex = if !t.accent.is_empty() {
+    let next = std::fs::read(&p).ok().and_then(|b| {
+        let slice = b.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&b);
+        serde_json::from_slice::<SharedTheme>(slice).ok()
+    });
+    let mut g = active_theme().write().unwrap_or_else(|e| e.into_inner());
+    if *g == next {
+        return false;
+    }
+    if let Some(t) = &next {
+        let acc = if !t.accent.is_empty() {
+            t.accent.as_str()
+        } else {
+            t.colors.get("acc").map(String::as_str).unwrap_or("")
+        };
+        if let Some(rgb) = parse_hex_rgb(acc) {
+            rf_win::accent::set_override(Some(rgb));
+        }
+    }
+    *g = next;
+    true
+}
+
+/// Applies the live FoolMoon shared theme onto MoonFiles' GPUI Palette.
+/// Uses comfortable, eye-friendly matte archival surfaces for Paper and calm layered matte/tinted
+/// dark surfaces for Blood Moon, Nebula, Forest, and custom tints.
+pub fn apply_palette(p: &mut crate::theme::Palette) {
+    let guard = active_theme().read().unwrap_or_else(|e| e.into_inner());
+    let Some(t) = guard.as_ref() else { return };
+
+    let acc_hex = if !t.accent.is_empty() {
         t.accent.as_str()
     } else if let Some(c) = t.colors.get("acc") {
         c.as_str()
+    } else if t.base == "new" {
+        "#4C8DFF"
     } else {
-        return false;
+        "#E5383B"
     };
-    let Some(rgb) = parse_hex_rgb(hex) else { return false };
-    if rf_win::accent::override_color() == Some(rgb) {
-        return false;
+    let acc = parse_hex_rgb(acc_hex).unwrap_or(0xE5383B);
+
+    if t.material == "paper" {
+        let paper = parse_hex_rgb(&t.paper).unwrap_or(0xEFE8DA);
+        let light = is_light(paper);
+        if light {
+            let sidebar = mix(paper, 0x000000, 0.045);
+            let content = mix(paper, 0xFFFFFF, 0.32);
+            let card = mix(paper, 0xFFFFFF, 0.55);
+            let ink = 0x1D1916;
+            p.dark = false;
+            p.window_bg = hex(paper);
+            p.titlebar_bg = hex(paper);
+            p.sidebar_bg = hex(sidebar);
+            p.content_bg = hex(content);
+            p.address_bg = hex(card);
+            p.toolbar_bg = hex(paper);
+            p.card_bg = hex(card);
+            p.bar_bg = hex(sidebar);
+            p.tile_bg = hexa(ink, 0.045);
+            p.tile_hover = hexa(ink, 0.085);
+            p.border = hexa(ink, 0.12);
+            p.divider = hexa(ink, 0.09);
+            p.text = hex(ink);
+            p.text_secondary = hexa(ink, 0.70);
+            p.text_tertiary = hexa(ink, 0.48);
+            p.accent = hex(acc);
+            p.accent_text = if is_light(acc) { hex(0x181512) } else { hex(0xFAF7F2) };
+            p.hover = hexa(ink, 0.055);
+            p.pressed = hexa(ink, 0.095);
+            p.selection = hexa(acc, 0.14);
+            p.selection_border = hexa(acc, 0.48);
+            p.tab_active = hex(content);
+            p.liquid = false;
+            return;
+        }
     }
-    rf_win::accent::set_override(Some(rgb));
-    true
+
+    // Calm matte dark surfaces derived from tint or base theme (Blood Moon velvet / Nebula / Forest / Matte)
+    let base_tint = parse_hex_rgb(&t.tint)
+        .or_else(|| t.colors.get("tint").and_then(|s| parse_hex_rgb(s)))
+        .unwrap_or_else(|| if t.base == "blood" { 0x181013 } else { 0x14161D });
+
+    let matte_bg = mix(base_tint, 0x0A0A0D, 0.18);
+    let sidebar = mix(matte_bg, 0x000000, 0.14);
+    let content = mix(matte_bg, 0xFFFFFF, 0.03);
+    let card = mix(matte_bg, 0xFFFFFF, 0.085);
+    let text = 0xF3F1F5;
+
+    p.dark = true;
+    p.window_bg = hex(matte_bg);
+    p.titlebar_bg = hex(matte_bg);
+    p.sidebar_bg = hex(sidebar);
+    p.content_bg = hex(content);
+    p.address_bg = hex(card);
+    p.toolbar_bg = hex(matte_bg);
+    p.card_bg = hex(card);
+    p.bar_bg = hex(sidebar);
+    p.tile_bg = hexa(0xFFFFFF, 0.045);
+    p.tile_hover = hexa(0xFFFFFF, 0.08);
+    p.border = hexa(acc, 0.16);
+    p.divider = hexa(0xFFFFFF, 0.08);
+    p.text = hexa(text, 0.95);
+    p.text_secondary = hexa(text, 0.70);
+    p.text_tertiary = hexa(text, 0.46);
+    p.accent = hex(acc);
+    p.accent_text = if is_light(acc) { hex(0x111114) } else { hex(0xFAF8FC) };
+    p.hover = hexa(0xFFFFFF, 0.06);
+    p.pressed = hexa(0xFFFFFF, 0.10);
+    p.selection = hexa(acc, 0.18);
+    p.selection_border = hexa(acc, 0.58);
+    p.tab_active = hex(content);
+    p.liquid = false;
 }
 
 fn register_app() {
@@ -98,7 +239,7 @@ pub fn init(cx: &mut App) {
     std::thread::spawn(register_app);
 
     // 2. Apply FoolMoon's shared theme now and watch for live Studio changes
-    apply_shared_theme_once();
+    reload_shared_theme();
     let dir = shared_dir();
     let _ = std::fs::create_dir_all(&dir);
     let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
@@ -110,7 +251,7 @@ pub fn init(cx: &mut App) {
         use futures::StreamExt as _;
         let _watch = watch;
         while rx.next().await.is_some() {
-            if apply_shared_theme_once() {
+            if reload_shared_theme() {
                 let _ = cx.update(|cx| cx.refresh_windows());
             }
         }
@@ -151,10 +292,10 @@ fn serve_search_pipe() {
                 None,
             )
         };
-        let Ok(pipe) = pipe else {
+        if pipe.is_invalid() {
             std::thread::sleep(std::time::Duration::from_millis(500));
             continue;
-        };
+        }
         let connected = unsafe { ConnectNamedPipe(pipe, None) };
         let ok = connected.is_ok() || connected.err().is_some_and(|e| e.code() == ERROR_PIPE_CONNECTED.to_hresult());
         if ok {
@@ -223,5 +364,7 @@ mod tests {
         assert_eq!(parse_hex_rgb("bad"), None);
         assert_eq!(parse_request("12\tbudget 2026"), (12, "budget 2026"));
         assert_eq!(parse_request("readme"), (20, "readme"));
+        assert!(is_light(0xEFE8DA));
+        assert!(!is_light(0x181013));
     }
 }

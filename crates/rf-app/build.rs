@@ -91,7 +91,7 @@ fn main() {
         let _ = std::fs::create_dir_all(&out_assets);
         let _ = std::fs::copy(dir.join("assets/rustyfiles.ico"), out_assets.join("rustyfiles.ico"));
         let _ = std::fs::copy(dir.join("assets/directlook.ico"), out_assets.join("directlook.ico"));
-        for (rc, bin) in [("rustyfiles.rc", "rustyfiles"), ("directlook.rc", "directlook")] {
+        for (rc, bin) in [("rustyfiles.rc", "moonfiles"), ("directlook.rc", "directlook")] {
             let text = std::fs::read_to_string(dir.join(rc)).expect("read .rc")
                 .replace("0,1,0,0", &commas)
                 .replace("\"0.1.0\"", &format!("\"{ver}\""));
@@ -99,5 +99,7 @@ fn main() {
             std::fs::write(&copy, text).expect("write .rc");
             embed_resource::compile_for(&copy, [bin], embed_resource::NONE).manifest_optional().expect("embed resources");
         }
+        // GPUI's render tree needs more than Windows' 1 MB default stack in debug builds.
+        println!("cargo:rustc-link-arg-bin=moonfiles=/STACK:8388608");
     }
 }

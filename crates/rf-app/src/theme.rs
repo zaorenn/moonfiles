@@ -314,6 +314,8 @@ impl Palette {
         }
         // the user's theme folder: its colours over these (issues 93 and 94)
         crate::themes::apply(&mut p);
+        // FoolMoon ecosystem live shared theme (matte paper, velvet dark, nebula, glass)
+        crate::foolmoon_bridge::apply_palette(&mut p);
         if crate::settings::theme_override() == crate::settings::ThemePref::Black {
             // (opaque black whatever the material: no glass, no washes)
             return p;
