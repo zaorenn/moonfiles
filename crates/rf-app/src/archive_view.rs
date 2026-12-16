@@ -549,7 +549,7 @@ pub fn member_file_with(path: &Path, cancelled: &dyn Fn() -> bool) -> Option<Pat
 }
 
 /// Drops what is cached for `archive`: its listing, whether it needs a password, and the copies of its members extracted for
-/// DirectLook and the preview pane. A rewrite of the archive must be read again even when its date did not move (a FAT drive keeps
+/// Peek and the preview pane. A rewrite of the archive must be read again even when its date did not move (a FAT drive keeps
 /// dates to two seconds, and a split set's volumes bring their own), and a copy kept by the old date shows the old bytes.
 pub fn forget(archive: &Path) {
     if let Some(c) = LISTINGS.lock().unwrap().as_mut() {
@@ -641,7 +641,7 @@ pub fn list_inside(archive: &Path, inner: &Path) -> anyhow::Result<Vec<Entry>> {
 
 /// Where items opened or copied out of archives are extracted.
 pub(crate) fn temp_root() -> PathBuf {
-    std::env::temp_dir().join("rustyfiles-arsiv")
+    std::env::temp_dir().join("moonfiles-arsiv")
 }
 
 /// The copies the last drag out of an archive was made of, each with the member it was extracted from. A drop only sees the
@@ -669,7 +669,7 @@ pub fn extract_items(paths: &[PathBuf], cancelled: &dyn Fn() -> bool, progress: 
     extract_items_max(paths, None, cancelled, progress)
 }
 
-/// The most a copy made without the user asking for it (the preview pane, DirectLook following the selection) may write: a member
+/// The most a copy made without the user asking for it (the preview pane, Peek following the selection) may write: a member
 /// whose stream is far bigger than its header says is stopped there (a private security report: such a copy could fill TEMP).
 const AUTO_COPY_MAX: u64 = PREVIEW_EXTRACT_RESTED_MAX + (64 << 20);
 
@@ -877,15 +877,15 @@ pub fn copy_items(cx: &mut gpui_kit::App, paths: Vec<PathBuf>) {
     });
 }
 
-/// Copies extracted for DirectLook: (archive, mtime, inner) → file. Moving through an archive
+/// Copies extracted for Peek: (archive, mtime, inner) → file. Moving through an archive
 /// with the arrow keys must not extract the same member again and again.
 static LOOK_COPIES: Mutex<Option<HashMap<(PathBuf, i64, PathBuf), PathBuf>>> = Mutex::new(None);
 
 /// Members bigger than this are not extracted just because the selection passed over them.
 const LOOK_FOLLOW_MAX: u64 = 64 << 20;
 
-/// Sends a DirectLook message for `path`. An item inside an archive is extracted first (in the
-/// background) and DirectLook gets the real file; `follow` (selection moved) skips big members.
+/// Sends a Peek message for `path`. An item inside an archive is extracted first (in the
+/// background) and Peek gets the real file; `follow` (selection moved) skips big members.
 pub fn look_send(path: PathBuf, size: u64, follow: bool) {
     use crate::look::ipc::{Msg, send};
     let msg = move |p: PathBuf| if follow { Msg::Follow(p) } else { Msg::Toggle(p) };
@@ -957,7 +957,7 @@ pub enum PaneCopy {
 
 /// The rule for a member of `size` bytes.
 ///
-/// WHY (rustyfiles Discord, 2026-11-24: "large image files (>64MB) inside archives" showed in DirectLook and not in the pane): the
+/// WHY (MoonFiles Discord, 2026-11-24: "large image files (>64MB) inside archives" showed in Peek and not in the pane): the
 /// pane took nothing over 64 MB, so that arrow-keying through an archive did not decode every big member on the way. Resting on
 /// one is not passing over it. A very big one is still left alone: its copy would fill the temp folder for a glance.
 pub fn pane_copy(size: u64) -> PaneCopy {

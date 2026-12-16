@@ -1,4 +1,4 @@
-//! Persistent user settings (%APPDATA%\rustyfiles\settings.toml) as a GPUI global.
+//! Persistent user settings (%APPDATA%\moonfiles\settings.toml) as a GPUI global.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -309,7 +309,7 @@ pub enum DockMaximizedBackdrop {
     /// No backdrop strip behind the floating islands.
     #[default]
     Off,
-    /// Liquid HyperGlass bar stretching from the middle island's rounded glass to fill the reserved band borderlessly.
+    /// Liquid MoonGlass bar stretching from the middle island's rounded glass to fill the reserved band borderlessly.
     MergeBar,
     /// Live DWM Acrylic blur with a subtle theme tint.
     Blur,
@@ -465,7 +465,7 @@ impl MenuMaterial {
         Some((liquid, bg, bg == WindowBackgroundAppearance::Opaque))
     }
 
-    /// Whether to draw HyperGlass and what backdrop the popup requests before OS fallback.
+    /// Whether to draw MoonGlass and what backdrop the popup requests before OS fallback.
     pub fn resolve(self, auto_liquid: bool, auto_opaque: bool, materials: bool, glass: bool) -> (bool, WindowBackgroundAppearance) {
         use WindowBackgroundAppearance::{Blurred, MicaAltBackdrop, MicaBackdrop, Opaque, Transparent};
         match self {
@@ -747,10 +747,10 @@ pub struct MenuPrefs {
     /// A right click opens Windows' classic menu (the one Shift+right-click gives) instead of ours: for those who set Windows 11 to
     /// the classic menu everywhere (Discord, 2026-11-29).
     pub always_classic: bool,
-    /// Shift+right-click opens Windows' classic menu, as it did until issue 833 (off: rustyfiles' menu with every command, which the
+    /// Shift+right-click opens Windows' classic menu, as it did until issue 833 (off: MoonFiles' menu with every command, which the
     /// settings and tips had promised).
     pub shift_classic: bool,
-    /// A right click on Home's recent items opens rustyfiles' own menu, as on any file, instead of Windows' (issue 594).
+    /// A right click on Home's recent items opens MoonFiles' own menu, as on any file, instead of Windows' (issue 594).
     pub home_recent_own_menu: bool,
     /// An item's menu is built in the background once the pointer rests on it, so that a right click on it opens at once (the
     /// shell's handlers then run for items never right-clicked too).
@@ -931,9 +931,9 @@ pub enum RendererPref {
     Cpu,
 }
 
-/// What `RUSTYFILES_RENDERER` (`auto`, `gpu`, `cpu`: a try or a debugging run) says, if it is set to one of them.
+/// What `MOONFILES_RENDERER` (`auto`, `gpu`, `cpu`: a try or a debugging run) says, if it is set to one of them.
 fn env_renderer_pref() -> Option<RendererPref> {
-    match std::env::var("RUSTYFILES_RENDERER").ok()?.trim().to_ascii_lowercase().as_str() {
+    match std::env::var("MOONFILES_RENDERER").ok()?.trim().to_ascii_lowercase().as_str() {
         "auto" => Some(RendererPref::Auto),
         "gpu" => Some(RendererPref::Gpu),
         "cpu" => Some(RendererPref::Cpu),
@@ -950,7 +950,7 @@ fn text_renderer_pref(text: &str) -> RendererPref {
     }
 }
 
-/// The mode to start in: `RUSTYFILES_RENDERER`, else the setting. Asked before the platform starts (the first window's device is
+/// The mode to start in: `MOONFILES_RENDERER`, else the setting. Asked before the platform starts (the first window's device is
 /// made by it), so it reads the file itself, and only for that one key.
 pub fn start_renderer_mode(dock: bool) -> gpui_platform_windows::hybrid::RendererMode {
     let pref = env_renderer_pref().unwrap_or_else(|| path().and_then(|p| std::fs::read_to_string(p).ok()).map_or(RendererPref::Auto, |t| text_renderer_pref(&t)));
@@ -1016,8 +1016,8 @@ pub struct Settings {
     /// The Open/Save dialogs' sidebar starts as the strip of icons (it opens over the list while hovered); dragged wider in a dialog,
     /// the next dialogs start with it open (issue 473: "keep the sidebar expanded while saving a file").
     pub picker_sidebar_rail: bool,
-    /// The Open / Save window shows the main window's material even when it is HyperGlass or Acrylic (off: matte, so the program
-    /// it opens over does not show through; a Discord request of 2026-11-30, "hyperglass theme" in the upload window).
+    /// The Open / Save window shows the main window's material even when it is MoonGlass or Acrylic (off: matte, so the program
+    /// it opens over does not show through; a Discord request of 2026-11-30, "moonglass theme" in the upload window).
     pub picker_see_through: bool,
     /// The Open/Save dialog's size as the user left it (logical px), as Windows' own dialogs remember theirs. Issue 89: "the size of
     /// the file selection window ... is too large for a standard 1920x1080 px laptop screen".
@@ -1131,13 +1131,13 @@ pub struct Settings {
     /// The Properties window's size (logical px) as the user last left it; `None`: the default size (`properties_view::DEFAULT_SIZE`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub props_size: Option<[f32; 2]>,
-    /// The icon file of rustyfiles' own shortcuts (Start menu, desktop, taskbar pin); `None`: the program's own (`rf_win::app_icon`).
+    /// The icon file of MoonFiles' own shortcuts (Start menu, desktop, taskbar pin); `None`: the program's own (`rf_win::app_icon`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app_icon: Option<String>,
     /// The pane's height at the bottom (drag its top edge). Written only once the user has moved it.
     #[serde(skip_serializing_if = "is_default_preview_height")]
     pub preview_height: f32,
-    /// The file's details under its preview (type, size, dates, location, the hash button). Asked for on the rustyfiles Discord: "Hope
+    /// The file's details under its preview (type, size, dates, location, the hash button). Asked for on the MoonFiles Discord: "Hope
     /// the Properties can have an option to hide".
     pub preview_details: bool,
     pub preview_autoplay_video: bool,
@@ -1165,7 +1165,7 @@ pub struct Settings {
     /// (right click > Hide), like "Hidden drives"".
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub hidden_places: Vec<String>,
-    /// The accent colour of rustyfiles as "#RRGGBB"; empty: Windows' own accent (Settings > Appearance).
+    /// The accent colour of MoonFiles as "#RRGGBB"; empty: Windows' own accent (Settings > Appearance).
     pub accent_color: String,
     /// A light wash of the accent colour over parts of the window's top, each on its own switch (Settings › Appearance › Theme): the
     /// selected tab, the address bar and the command bar. All off. A user asked on 2026-12-14 for "accent colour in the header or a
@@ -1174,7 +1174,7 @@ pub struct Settings {
     pub accent_address_bar: bool,
     pub accent_commandbar: bool,
     /// The user's own programs for kinds of files (Settings > File types; `rf_core::openrules`): the first program of a list opens
-    /// such a file on a double click, all of them stand first under "Open with". Only rustyfiles follows them.
+    /// such a file on a double click, all of them stand first under "Open with". Only MoonFiles follows them.
     pub open_rules: Vec<rf_core::openrules::OpenRule>,
     /// Whether a file Windows opens in one of its own packaged apps (Photos, Media Player) goes to that app on its own, without its
     /// folder (Settings › File types; issues 936 and 1449). Off: the app is told about the folder's other pictures, so Previous and
@@ -1182,7 +1182,7 @@ pub struct Settings {
     /// a download mark, because that way of opening it ends before the app looks. On: the file goes to the app through the shell,
     /// as "Open with" does, and Windows does not ask; Previous and Next stay inside that one picture.
     pub open_packaged_alone: bool,
-    /// Closing the last window keeps rustyfiles in the notification area (Files' "leave app
+    /// Closing the last window keeps MoonFiles in the notification area (Files' "leave app
     /// running in the background"): the next window opens instantly. On for a new install since 2026-12-10 (a folder opened from
     /// scratch took several times as long, and the speed tests people ran showed that start); a settings file keeps its own value.
     pub run_in_background: bool,
@@ -1192,7 +1192,7 @@ pub struct Settings {
     pub hide_tray_icon: bool,
     /// Status bar: listing time and the GPU/CPU renderer badge (developer info).
     pub show_perf_info: bool,
-    /// A notification when a long operation finishes while rustyfiles is not in front.
+    /// A notification when a long operation finishes while MoonFiles is not in front.
     pub notify_long_ops: bool,
     /// A sound when a copy, move or other long operation ends (off; discussion 929, "like in TeraCopy"): Windows' own sounds.
     pub sound_long_ops: bool,
@@ -1236,7 +1236,7 @@ pub struct Settings {
     /// Hide shortcut extensions (`.lnk`, `.url`, `.pif`, `.appref-ms`) in folder views even while `show_extensions` is on. Off by default.
     pub hide_shortcut_extensions: bool,
     /// Custom shortcuts: keystroke → action, e.g. `"ctrl-k" = "NewFolder"` (names as in the
-    /// command palette's actions; `rustyfiles::` prefix optional). Applied at startup.
+    /// command palette's actions; `moonfiles::` prefix optional). Applied at startup.
     pub keybindings: std::collections::BTreeMap<String, String>,
     /// The folder an app's Open / Save window always starts in, whatever folder the app asks for: the app's program name in lower
     /// case ("firefox.exe") to the folder. Set and cleared with the pin button of the dialog itself; listed in Settings › Advanced.
@@ -1331,7 +1331,7 @@ pub struct Settings {
     pub scrollbar_always: bool,
     /// Generic file icons. `Windows` uses the shell, as before.
     pub icon_theme: IconThemePref,
-    /// Folder name of a freedesktop pack under `%APPDATA%\rustyfiles\icon-themes` (empty = none).
+    /// Folder name of a freedesktop pack under `%APPDATA%\moonfiles\icon-themes` (empty = none).
     pub icon_theme_pack: String,
     pub animations: AnimPref,
     /// Brief WinUI-style slide and fade transitions when navigating folders or switching tabs (off by default).
@@ -1403,7 +1403,7 @@ pub struct Settings {
     pub background_image: Option<PathBuf>,
     /// 0.05 … 0.6
     pub background_opacity: f32,
-    /// HyperGlass look (Settings > Appearance, shown while the backdrop is Glass), each 0..=100; a value outside is cut to that when it is
+    /// MoonGlass look (Settings > Appearance, shown while the backdrop is Glass), each 0..=100; a value outside is cut to that when it is
     /// used. See `rf_win::glass::LookParams` for what the first four do; the surface value is the app's own two washes over the glass.
     pub hg_frost: u8,
     pub hg_tint: u8,
@@ -1498,7 +1498,7 @@ pub struct Settings {
     /// over ours. A user on Discord, 2026-11-20.
     pub show_overlays: bool,
     pub show_checkboxes: bool,
-    /// Settings › Advanced › "Let scripts read the open folders": `rustyfiles --state` answers with the open windows' tabs, folders
+    /// Settings › Advanced › "Let scripts read the open folders": `MoonFiles --state` answers with the open windows' tabs, folders
     /// and selection (issue 690). Off by default.
     pub state_api: bool,
     pub single_click: ClickPref,
@@ -1631,22 +1631,22 @@ pub struct Settings {
     /// How many folders the sidebar's "Son klasörler" section lists, the last visited ones, under the pins; 0, the default: no such
     /// section (discussion 914).
     pub sidebar_recent: usize,
-    /// HyperDownload's row stands with the pinned folders, at the top of the sidebar, instead of above the Recycle Bin.
+    /// MoonGet's row stands with the pinned folders, at the top of the sidebar, instead of above the Recycle Bin.
     pub hd_pinned_top: bool,
-    /// HyperDownload's page opens in its own window, not in a tab (off; Discord, 2026-12-09: "opens hyperdownload in a separate window,
+    /// MoonGet's page opens in its own window, not in a tab (off; Discord, 2026-12-09: "opens moonget in a separate window,
     /// which could then be enabled or disabled as needed").
     pub hd_own_window: bool,
     /// Legacy switch migrated into `sidebar_recycle_place = "list"` on load; kept so older files still read cleanly.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub sidebar_bin_in_list: bool,
     /// Where the Recycle Bin sits in the sidebar: at the bottom above Settings, in the scrollable list under tags
-    /// (with HyperDownload), or among the pinned folders (PR 847).
+    /// (with MoonGet), or among the pinned folders (PR 847).
     #[serde(skip_serializing_if = "SidebarRecyclePlace::is_bottom")]
     pub sidebar_recycle_place: SidebarRecyclePlace,
-    /// Position among pinned folders when `sidebar_recycle_place == Pinned`; absent means the bottom, including after HyperDownload.
+    /// Position among pinned folders when `sidebar_recycle_place == Pinned`; absent means the bottom, including after MoonGet.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recycle_pin_position: Option<usize>,
-    /// A newer version of an installed add-on is installed by itself, once HyperDownload is not downloading anything (the user,
+    /// A newer version of an installed add-on is installed by itself, once MoonGet is not downloading anything (the user,
     /// 2026-12-08). Off: the status bar says it is there and one click installs it.
     pub addons_auto_update: bool,
     /// Each drive in the sidebar says how much of it is used, in numbers ("238 GB / 500 GB"), under its bar. Issue 167.
@@ -1734,16 +1734,16 @@ pub struct Settings {
     // ---- Advanced
     pub show_flatten: bool,
 
-    // ---- DirectLook (Hızlı Bakış, ayrı program): ayarları kendi dosyasında (`look::config`)
-    /// DirectLook kullanılsın mı (kapalıyken rustyfiles onu başlatmaz, Boşluk bir şey yapmaz).
-    pub directlook_enabled: bool,
-    /// Space hands the file to QuickLook (QL-Win) instead of DirectLook (`quicklook`).
+    // ---- Peek (Hızlı Bakış, ayrı program): ayarları kendi dosyasında (`look::config`)
+    /// Peek kullanılsın mı (kapalıyken MoonFiles onu başlatmaz, Boşluk bir şey yapmaz).
+    pub peek_enabled: bool,
+    /// Space hands the file to QuickLook (QL-Win) instead of Peek (`quicklook`).
     pub space_quicklook: bool,
     /// Empty uses automatic QuickLook detection; otherwise start this executable.
     pub quicklook_path: String,
-    /// Space hands the file to Seer (1218.io) instead of DirectLook (`seer`).
+    /// Space hands the file to Seer (1218.io) instead of Peek (`seer`).
     pub space_seer: bool,
-    /// A double click (or Enter) on a picture shows it in DirectLook instead of handing it to the system's photo viewer, so a
+    /// A double click (or Enter) on a picture shows it in Peek instead of handing it to the system's photo viewer, so a
     /// folder of pictures can be flipped through with the preview's arrows.
     pub look_pictures_open: bool,
 
@@ -1769,8 +1769,8 @@ pub struct Settings {
     /// Its shortcut, in GPUI's syntax ("ctrl-alt-u"). Empty while the shortcut was never chosen.
     pub usb_stop_hotkey_keys: String,
 
-    // ---- Dock (dock/: `rustyfiles --dock`, a separate process; experimental)
-    /// The dock runs: started with rustyfiles and when this is switched on, stopped when it is switched off.
+    // ---- Dock (dock/: `MoonFiles --dock`, a separate process; experimental)
+    /// The dock runs: started with MoonFiles and when this is switched on, stopped when it is switched off.
     pub dock_enabled: bool,
     /// The dock keeps other windows from going under it (it registers as an application desktop toolbar).
     pub dock_reserve: bool,
@@ -1781,7 +1781,7 @@ pub struct Settings {
     /// Over the desktop only the islands show (translucent); while a window is maximised the full-width bar is there and the islands
     /// turn opaque (the taskbar behaviour of TranslucentTB's dynamic modes, on the dock's band).
     pub dock_backdrop_hide_maximized: bool,
-    /// In the One bar style the bar, its islands and the dock's panels take RustyFiles' theme (Light, Dark, OLED black, a theme folder,
+    /// In the One bar style the bar, its islands and the dock's panels take MoonFiles' theme (Light, Dark, OLED black, a theme folder,
     /// the accent and the material) instead of the system's glass tones. Off: the dock looks as it always did.
     pub dock_bar_app_theme: bool,
     /// Place the dock on the bottom or right edge.
@@ -1856,7 +1856,7 @@ pub struct Settings {
     pub dock_reveal_delay: u8,
     /// The dock's islands on a solid fill instead of the glass (off; issue 113).
     pub dock_opaque: bool,
-    /// Optional opacity override for the dock islands (`0..=100%`). `None` keeps the shipped defaults (100% opaque in solid mode, default HyperGlass tint in glass mode).
+    /// Optional opacity override for the dock islands (`0..=100%`). `None` keeps the shipped defaults (100% opaque in solid mode, default MoonGlass tint in glass mode).
     #[serde(default)]
     pub dock_opacity: Option<u8>,
     /// The glass's tone follows what is behind it (on): light glass with dark text over a bright page. Off: the theme alone decides,
@@ -1870,9 +1870,9 @@ pub struct Settings {
     /// A thin "Show desktop" strip at the right end of the primary monitor's right island, after the bell, as on Windows' taskbar (off;
     /// issue 127).
     pub dock_show_desktop: bool,
-    /// Task Manager from the Dock (the menu of a right click on an island's empty glass, Start) is the HyperTask add-on when it is
+    /// Task Manager from the Dock (the menu of a right click on an island's empty glass, Start) is the MoonTask add-on when it is
     /// installed, not Windows' own (off; issue 1096).
-    pub dock_hypertask: bool,
+    pub dock_moontask: bool,
     /// The Dock's clock shows the seconds, and is then drawn again every second (off by default).
     pub dock_clock_seconds: bool,
     /// The battery button shows the percentage under its symbol, and both take a colour when it runs low or charges (off). A user
@@ -1989,7 +1989,7 @@ pub struct Settings {
     /// With a dock on every monitor: whether every dock shows every running app, or an app only where its window is.
     pub dock_apps_where: DockAppsWhere,
 
-    // ---- The dock's parts (shell/: `rustyfiles --shell`, the dock's process). ONE switch starts them all: `dock_enabled` (Settings ->
+    // ---- The dock's parts (shell/: `MoonFiles --shell`, the dock's process). ONE switch starts them all: `dock_enabled` (Settings ->
     // Dock). These five are the parts' own values, kept in the file under their old names as TROUBLESHOOTING OVERRIDES that the page
     // shows no switch for: a part runs when `dock_enabled` is on AND its own value is not false (`dock/parts.rs` is the rule). Their
     // default is true. Files written before the one switch hold `false` here (the old default was written into every saved file):
@@ -1997,16 +1997,16 @@ pub struct Settings {
     /// Our desktop (the wallpaper, the icons) is drawn over Explorer's, one window per monitor, while the shell host runs. Explorer's
     /// desktop stays underneath and is visible again when the host stops.
     pub shell_desktop_cover: bool,
-    /// A tap of the Windows key alone opens rustyfiles' Start panel instead of Windows' (the shell host listens to the keyboard with a
+    /// A tap of the Windows key alone opens MoonFiles' Start panel instead of Windows' (the shell host listens to the keyboard with a
     /// system-wide hook while this or `shell_own_switcher` runs; see `shell/keylayer.rs`).
     pub shell_win_key: bool,
-    /// Alt+Tab opens rustyfiles' window switcher instead of Windows' (same hook).
+    /// Alt+Tab opens MoonFiles' window switcher instead of Windows' (same hook).
     pub shell_own_switcher: bool,
     /// The shell host owns a window of class `Shell_TrayWnd` in front of Explorer's, takes the icons programs send to the notification
     /// area, and passes every message on to Explorer's own window unchanged (see `shell/trayhost.rs`, `docs/design/tray-host.md`).
     pub shell_tray_host: bool,
     /// Explorer's taskbar windows (and with them its notification icons) are hidden while the dock runs and shown again when it stops;
-    /// only with rustyfiles-shellguard.exe running as the safety net (see `shell/taskbar_hide.rs`).
+    /// only with moonfiles-shellguard.exe running as the safety net (see `shell/taskbar_hide.rs`).
     pub shell_hide_taskbar: bool,
     /// With `shell_hide_taskbar`: Explorer's own auto-hide is NOT turned on, so the hidden taskbar does not slide up when the pointer
     /// touches the screen's edge (off: the auto-hide is turned on, as before; see `shell/taskbar_hide.rs`).
@@ -2048,7 +2048,7 @@ pub struct Settings {
     /// All four corners of every monitor, black behind them (`rf_core::desktop::corners` for the bottom pixel row). An experiment
     /// to go with the dock's round islands.
     pub desktop_corner_radius: u8,
-    /// Leaves rustyfiles' desktop cover transparent so live wallpaper / widget apps (Wallpaper Engine, Lively, Rainmeter) show
+    /// Leaves MoonFiles' desktop cover transparent so live wallpaper / widget apps (Wallpaper Engine, Lively, Rainmeter) show
     /// behind the icons, and starts the shell-mode `Progman` / `WorkerW` host when Explorer is not running (issues #1310, #961, #332).
     pub desktop_live_wallpaper: bool,
     /// `desktop_live_wallpaper` was turned on by itself once, because Wallpaper Engine or Lively was seen running (`shell::cover`), or
@@ -2056,11 +2056,11 @@ pub struct Settings {
     pub live_wallpaper_offered: bool,
     /// That turn happened and its notice (`notices`) is still to be shown.
     pub live_wallpaper_notice_due: bool,
-    /// A request, taken once: the next time rustyfiles' own desktop starts, it takes the icon positions of Windows' desktop again (as the
+    /// A request, taken once: the next time MoonFiles' own desktop starts, it takes the icon positions of Windows' desktop again (as the
     /// first start does) and clears this. Off by itself afterwards.
     pub desktop_copy_windows: bool,
 
-    // ---- Ferry (sending files to rustyfiles on the network's other devices; Settings -> "Ferry"; crates/rf-nearby and ferry.rs)
+    // ---- Ferry (sending files to MoonFiles on the network's other devices; Settings -> "Ferry"; crates/rf-nearby and ferry.rs)
     /// Ferry runs in the main process (off by default: it listens on a network port, and Windows' firewall may ask about that).
     pub ferry_enabled: bool,
     /// Who sees this PC: nobody, its trusted devices (the default), or everyone. "Everyone" lasts ten minutes and a start reads it as
@@ -2070,7 +2070,7 @@ pub struct Settings {
     pub ferry_name: String,
     /// Where received files go; empty: the Downloads folder.
     pub ferry_inbox: String,
-    /// Where HyperDownload puts what the browsers hand it; empty: the Downloads folder (HyperDownload issues 1 and 3).
+    /// Where MoonGet puts what the browsers hand it; empty: the Downloads folder (MoonGet issues 1 and 3).
     pub hd_downloads: String,
     /// Files from a trusted device are taken without asking, into the folder above (on).
     pub ferry_auto_accept_trusted: bool,
@@ -2115,7 +2115,7 @@ pub enum SidebarRecyclePlace {
     /// At the bottom of the sidebar, above Settings, staying put while the list scrolls.
     #[default]
     Bottom,
-    /// In the scrollable sidebar list, under the tags (HyperDownload moves there with it unless pinned).
+    /// In the scrollable sidebar list, under the tags (MoonGet moves there with it unless pinned).
     List,
     /// Among the pinned folders at the top of the sidebar, reorderable.
     Pinned,
@@ -2431,7 +2431,7 @@ impl Default for Settings {
             quicklook_path: String::new(),
             space_seer: false,
             look_pictures_open: false,
-            directlook_enabled: true,
+            peek_enabled: true,
             quick_search: true,
             quick_search_keys: "alt-space".into(),
             web_search: WebSearch::Google,
@@ -2477,7 +2477,7 @@ impl Default for Settings {
             dock_icon_shadow: false,
             dock_performance: false,
             dock_show_desktop: false,
-            dock_hypertask: false,
+            dock_moontask: false,
             dock_clock_seconds: false,
             dock_battery_level: false,
             dock_labels: false,
@@ -2559,7 +2559,7 @@ impl Default for Settings {
 
 impl Global for Settings {}
 
-/// The HyperGlass defaults in the order frost, tint, refraction, saturation, surface. The first four are the engine's own defaults
+/// The MoonGlass defaults in the order frost, tint, refraction, saturation, surface. The first four are the engine's own defaults
 /// (`LookParams::DEFAULT`, a test keeps them equal); the surface default is the wash the app shipped with over glass.
 pub const HG_DEFAULT: [u8; 5] = [52, 50, 67, 62, 50];
 
@@ -2600,18 +2600,18 @@ pub fn dock_on_right() -> bool {
 }
 static COMMAND_BAR_HEIGHT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 static TEXT_PERCENT: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(100);
-/// The chosen material is one a Windows without materials can still give the MAIN window (Acrylic, HyperGlass): see
+/// The chosen material is one a Windows without materials can still give the MAIN window (Acrylic, MoonGlass): see
 /// [`main_window_only`].
 static MAIN_ONLY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 static ANIM: AtomicU8 = AtomicU8::new(0);
 static FOLDER_ANIM: AtomicU8 = AtomicU8::new(0);
 
-/// [`Settings::dock_hypertask`], read by the Dock's actions (where there is no `App`).
-static DOCK_HYPERTASK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// [`Settings::dock_moontask`], read by the Dock's actions (where there is no `App`).
+static DOCK_MOONTASK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-pub fn dock_hypertask() -> bool {
-    DOCK_HYPERTASK.load(Ordering::Relaxed)
+pub fn dock_moontask() -> bool {
+    DOCK_MOONTASK.load(Ordering::Relaxed)
 }
 
 /// [`Settings::scrollbar_always`], for the scrollbars' mode (`folder_view::scrollbar_mode`).
@@ -2637,7 +2637,7 @@ pub fn folder_animations() -> FolderAnimPref {
 
 /// "Solid" background material: the palette paints an opaque window background. Also on a Windows without materials, whatever the
 /// setting says and in every process (a side process that never loads these settings asks too).
-/// Settings › Right-click menu › "rustyfiles' menu on Recent items", read by the list's selection (where there is no `App`).
+/// Settings › Right-click menu › "MoonFiles' menu on Recent items", read by the list's selection (where there is no `App`).
 pub fn home_recent_own_menu() -> bool {
     HOME_RECENT_OWN_MENU.load(Ordering::Relaxed)
 }
@@ -2703,28 +2703,28 @@ pub fn solid_backdrop() -> bool {
 }
 
 /// The materials a Windows without Windows 11's materials (Windows 10) still gives the MAIN window: Acrylic, as the old blur behind
-/// it, and HyperGlass, which rustyfiles draws itself. Menus and popups stay plain there, since the blur-behind of a popup covered its
+/// it, and MoonGlass, which MoonFiles draws itself. Menus and popups stay plain there, since the blur-behind of a popup covered its
 /// whole frame (issue 24). Mica is not among them: there it left the window see-through. Issue 78: a Windows 10 user found Acrylic
-/// right on their PC and asked for it and HyperGlass back.
+/// right on their PC and asked for it and MoonGlass back.
 pub fn main_window_only(b: BackdropPref) -> bool {
     matches!(b, BackdropPref::Acrylic | BackdropPref::Glass)
 }
 
 /// Whether Windows gives windows a material (Mica, Mica Alt, Acrylic): from Windows 11 22H2 on (`rf_win::osver`, issue 24). Where it
 /// does not, every window is the "Solid" look and every popup paints itself: see `theme::window_material` and `theme::popup_fill`.
-/// `RUSTYFILES_NO_BACKDROP=1` answers "no" on any Windows, to look at that state on a developer's PC. Read once.
+/// `MOONFILES_NO_BACKDROP=1` answers "no" on any Windows, to look at that state on a developer's PC. Read once.
 pub fn materials_available() -> bool {
     static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *V.get_or_init(|| std::env::var_os("RUSTYFILES_NO_BACKDROP").is_none() && rf_win::osver::system_backdrops())
+    *V.get_or_init(|| std::env::var_os("MOONFILES_NO_BACKDROP").is_none() && rf_win::osver::system_backdrops())
 }
 
-/// Whether rustyfiles's own HyperGlass (D3D11 + DirectComposition) may attach to the dock and glass popups.
-/// Unlike Windows's Mica and Acrylic (`materials_available`, Windows 11 22H2+), HyperGlass does not use
+/// Whether MoonFiles's own MoonGlass (D3D11 + DirectComposition) may attach to the dock and glass popups.
+/// Unlike Windows's Mica and Acrylic (`materials_available`, Windows 11 22H2+), MoonGlass does not use
 /// `DWMWA_SYSTEMBACKDROP_TYPE` and runs on Windows 10 via Desktop Duplication (as the main window already
-/// does, issue 78). `RUSTYFILES_NO_BACKDROP=1` still turns it off for testing the plain fallback.
+/// does, issue 78). `MOONFILES_NO_BACKDROP=1` still turns it off for testing the plain fallback.
 pub fn glass_available() -> bool {
     static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *V.get_or_init(|| glass_available_for(std::env::var_os("RUSTYFILES_NO_BACKDROP").is_some()))
+    *V.get_or_init(|| glass_available_for(std::env::var_os("MOONFILES_NO_BACKDROP").is_some()))
 }
 
 /// Pure check behind [`glass_available`].
@@ -2732,7 +2732,7 @@ fn glass_available_for(no_backdrop_env: bool) -> bool {
     !no_backdrop_env
 }
 
-/// How strongly the app's own washes lie over the glass, 0..=100 (Settings > HyperGlass > Surface wash).
+/// How strongly the app's own washes lie over the glass, 0..=100 (Settings > MoonGlass > Surface wash).
 pub fn hg_surface() -> u8 {
     HG_SURFACE.load(Ordering::Relaxed)
 }
@@ -3079,7 +3079,7 @@ impl Settings {
     }
 
     /// The four values the engine takes, cut to 0..=100.
-    pub fn hyperglass_look(&self) -> rf_win::glass::LookParams {
+    pub fn moonglass_look(&self) -> rf_win::glass::LookParams {
         rf_win::glass::LookParams {
             frost: f32::from(self.hg_frost.min(100)),
             tint: f32::from(self.hg_tint.min(100)),
@@ -3089,7 +3089,7 @@ impl Settings {
     }
 
     /// Back to the shipped look (the "Reset to defaults" button).
-    pub fn reset_hyperglass(&mut self) {
+    pub fn reset_moonglass(&mut self) {
         [self.hg_frost, self.hg_tint, self.hg_refraction, self.hg_saturation, self.hg_surface] = HG_DEFAULT;
     }
 
@@ -3173,10 +3173,10 @@ impl Settings {
         ANIM.store(if dock_still { AnimPref::Off as u8 } else { self.animations as u8 }, Ordering::Relaxed);
         FOLDER_ANIM.store(self.folder_animations.to_u8(), Ordering::Relaxed);
         SCROLLBAR_ALWAYS.store(self.scrollbar_always, Ordering::Relaxed);
-        DOCK_HYPERTASK.store(self.dock_hypertask, Ordering::Relaxed);
-        // HyperGlass: the engine redraws every glass window once when the look changes, and does nothing for the same look again
+        DOCK_MOONTASK.store(self.dock_moontask, Ordering::Relaxed);
+        // MoonGlass: the engine redraws every glass window once when the look changes, and does nothing for the same look again
         HG_SURFACE.store(self.hg_surface.min(100), Ordering::Relaxed);
-        rf_win::glass::set_look(self.hyperglass_look());
+        rf_win::glass::set_look(self.moonglass_look());
         rf_win::glass::set_flat_maximized(self.hg_flat_maximized);
         if crate::background::DOCK_PROCESS.load(Ordering::Relaxed) {
             rf_win::glass::set_tint_opacity_override(self.dock_opacity.map(|v| f32::from(v.min(100)) / 100.0));
@@ -3221,9 +3221,9 @@ impl Settings {
         }, Ordering::Relaxed);
         *ICON_PACK.get_or_init(|| parking_lot::RwLock::new(String::new())).write() = self.icon_theme_pack.clone();
         // the card's busy-then-CPU move of Auto is the window layer's policy, and it is off until asked; a chosen Gpu or Cpu is applied now
-        // (the interface moves within half a second), an explicit RUSTYFILES_RENDERER wins (debugging)
+        // (the interface moves within half a second), an explicit MOONFILES_RENDERER wins (debugging)
         gpui_platform_windows::hybrid::set_auto_policy(true);
-        if std::env::var_os("RUSTYFILES_RENDERER").is_none() {
+        if std::env::var_os("MOONFILES_RENDERER").is_none() {
             gpui_platform_windows::hybrid::set_mode(renderer_mode(self.renderer, crate::background::DOCK_PROCESS.load(Ordering::Relaxed)));
         }
     }
@@ -3343,8 +3343,8 @@ pub fn update(cx: &mut App, f: impl FnOnce(&mut Settings)) {
     let explorer_theme_before = old.windows_file_explorer_theme;
     cx.update_global::<Settings, _>(|s, _| f(s));
     let s = cx.global::<Settings>().clone();
-    // (DirectLook reads both from the file: the explorer theme, and background/tray settings for whether it shows its own tray icon)
-    let directlook_reload = s.windows_file_explorer_theme != explorer_theme_before
+    // (Peek reads both from the file: the explorer theme, and background/tray settings for whether it shows its own tray icon)
+    let peek_reload = s.windows_file_explorer_theme != explorer_theme_before
         || s.run_in_background != old.run_in_background
         || s.hide_tray_icon != old.hide_tray_icon;
     // the dialog DLL reads its per-app list from a file of its own (issue 371)
@@ -3360,8 +3360,8 @@ pub fn update(cx: &mut App, f: impl FnOnce(&mut Settings)) {
     let theme_changed = s.theme != old.theme;
     std::thread::spawn(move || {
         s.save();
-        // after the save, or DirectLook reads the old value (two tray icons once background mode was turned on)
-        if directlook_reload {
+        // after the save, or Peek reads the old value (two tray icons once background mode was turned on)
+        if peek_reload {
             crate::look::ipc::send(crate::look::ipc::Msg::Reload, false);
         }
         // after the save: the dock process reads the file when it is told to reload
@@ -3788,29 +3788,29 @@ show_hidden = true").unwrap();
     }
 }
 
-/// Where data that can be rebuilt lives (remembered folder sizes): `%LOCALAPPDATA%\rustyfiles`,
-/// or `RUSTYFILES_CONFIG_DIR` when set, so test copies keep their data apart.
+/// Where data that can be rebuilt lives (remembered folder sizes): `%LOCALAPPDATA%\moonfiles`,
+/// or `MOONFILES_CONFIG_DIR` when set, so test copies keep their data apart.
 pub fn local_data_dir() -> Option<std::path::PathBuf> {
-    if let Some(d) = std::env::var_os("RUSTYFILES_CONFIG_DIR").filter(|d| !d.is_empty()) {
+    if let Some(d) = std::env::var_os("MOONFILES_CONFIG_DIR").filter(|d| !d.is_empty()) {
         return Some(std::path::PathBuf::from(d));
     }
     // the portable copy keeps everything in its own folder (issue 71)
     if let Some(d) = rf_win::portable::data_dir() {
         return Some(d);
     }
-    dirs::data_local_dir().map(|d| d.join("rustyfiles"))
+    dirs::data_local_dir().map(|d| d.join("MoonFiles"))
 }
 
-/// `%APPDATA%\rustyfiles`, or `RUSTYFILES_CONFIG_DIR` when set (portable use, tests).
+/// `%APPDATA%\moonfiles`, or `MOONFILES_CONFIG_DIR` when set (portable use, tests).
 pub fn app_dir() -> Option<std::path::PathBuf> {
-    if let Some(d) = std::env::var_os("RUSTYFILES_CONFIG_DIR").filter(|d| !d.is_empty()) {
+    if let Some(d) = std::env::var_os("MOONFILES_CONFIG_DIR").filter(|d| !d.is_empty()) {
         return Some(std::path::PathBuf::from(d));
     }
     // the portable copy: its own `data` folder (`rf_win::portable`, issue 71)
     if let Some(d) = rf_win::portable::data_dir() {
         return Some(d);
     }
-    dirs::config_dir().map(|d| d.join("rustyfiles"))
+    dirs::config_dir().map(|d| d.join("MoonFiles"))
 }
 
 #[cfg(test)]
@@ -3927,17 +3927,17 @@ yeni_alan = 3").unwrap();
     }
 
     #[test]
-    fn hyperglass_defaults_match_the_engine_and_the_shipped_look() {
+    fn moonglass_defaults_match_the_engine_and_the_shipped_look() {
         let d = Settings::default();
         let engine = rf_win::glass::LookParams::DEFAULT;
-        assert_eq!(d.hyperglass_look(), engine, "the settings default is the engine's default");
+        assert_eq!(d.moonglass_look(), engine, "the settings default is the engine's default");
         assert_eq!(super::HG_DEFAULT.map(f32::from)[..4], [engine.frost, engine.tint, engine.refraction, engine.saturation]);
         assert_eq!(d.hg_surface, 50);
         assert_eq!(super::hg_surface(), 50, "the palette's atomic starts at the default as well");
     }
 
     #[test]
-    fn hyperglass_values_round_trip() {
+    fn moonglass_values_round_trip() {
         let s = Settings { hg_frost: 0, hg_tint: 100, hg_refraction: 13, hg_flat_maximized: true, hg_saturation: 77, hg_surface: 5, ..Default::default() };
         let text = toml::to_string_pretty(&s).unwrap();
         let back = Settings::parse_lenient(&text).unwrap();
@@ -3951,7 +3951,7 @@ yeni_alan = 3").unwrap();
     }
 
     #[test]
-    fn a_bad_hyperglass_value_costs_only_that_field() {
+    fn a_bad_moonglass_value_costs_only_that_field() {
         // a negative number, a word, a float and a number too big for the field: each falls back alone, the neighbours and the other
         // settings survive
         let s = Settings::parse_lenient(
@@ -3973,19 +3973,19 @@ show_hidden = true
     }
 
     #[test]
-    fn a_hyperglass_value_above_100_is_cut_when_used() {
+    fn a_moonglass_value_above_100_is_cut_when_used() {
         let s = Settings::parse_lenient("hg_frost = 200
 hg_tint = 101
 ").unwrap();
         assert_eq!((s.hg_frost, s.hg_tint), (200, 101), "the file's number is kept as it is");
-        let look = s.hyperglass_look();
+        let look = s.moonglass_look();
         assert_eq!((look.frost, look.tint), (100.0, 100.0));
     }
 
     #[test]
-    fn resetting_hyperglass_leaves_the_rest_alone() {
+    fn resetting_moonglass_leaves_the_rest_alone() {
         let mut s = Settings { hg_frost: 1, hg_tint: 2, hg_refraction: 3, hg_saturation: 4, hg_surface: 5, show_hidden: true, ..Default::default() };
-        s.reset_hyperglass();
+        s.reset_moonglass();
         assert_eq!(super::HG_DEFAULT, [s.hg_frost, s.hg_tint, s.hg_refraction, s.hg_saturation, s.hg_surface]);
         assert!(s.show_hidden);
     }
@@ -4096,7 +4096,7 @@ theme = \"dark\"
 /// so it never competes with opening the window.
 fn sync_name_index(on: bool, excluded: &[String], hard_drives: bool, drives: &[String], clouds: &[String]) {
     use std::sync::atomic::{AtomicU8, Ordering};
-    // DirectLook reads these settings too: the index is rustyfiles' (a second indexer would walk
+    // Peek reads these settings too: the index is MoonFiles' (a second indexer would walk
     // every drive again and write the same index files)
     if crate::background::side_process() {
         return;
@@ -4158,18 +4158,18 @@ fn sync_name_index(on: bool, excluded: &[String], hard_drives: bool, drives: &[S
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs(delay));
         // extra instances (tests, the speed test's) leave it to the main one
-        // (RUSTYFILES_INDEX=1 indexes there too, for testing)
-        let extra = (std::env::var_os("RUSTYFILES_MULTI_INSTANCE").is_some() || std::env::var_os("RUSTYFILES_INSTANCE").is_some()) && std::env::var_os("RUSTYFILES_INDEX").is_none();
-        if STATE.load(Ordering::Relaxed) != 2 || std::env::var_os("RUSTYFILES_NO_INDEX").is_some() || extra {
+        // (MOONFILES_INDEX=1 indexes there too, for testing)
+        let extra = (std::env::var_os("MOONFILES_MULTI_INSTANCE").is_some() || std::env::var_os("MOONFILES_INSTANCE").is_some()) && std::env::var_os("MOONFILES_INDEX").is_none();
+        if STATE.load(Ordering::Relaxed) != 2 || std::env::var_os("MOONFILES_NO_INDEX").is_some() || extra {
             return;
         }
         // a copy with its own settings folder (tests, portable) keeps its index there too
-        let dir = match std::env::var_os("RUSTYFILES_CONFIG_DIR").map(std::path::PathBuf::from).or_else(rf_win::portable::data_dir) {
+        let dir = match std::env::var_os("MOONFILES_CONFIG_DIR").map(std::path::PathBuf::from).or_else(rf_win::portable::data_dir) {
             Some(cfg) => cfg.join("index"),
-            None => std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, std::path::PathBuf::from).join("rustyfiles").join("index"),
+            None => std::env::var_os("LOCALAPPDATA").map_or_else(std::env::temp_dir, std::path::PathBuf::from).join("MoonFiles").join("index"),
         };
-        // RUSTYFILES_INDEX_ROOTS="E:\;F:\" picks the roots (testing)
-        let roots = match std::env::var("RUSTYFILES_INDEX_ROOTS") {
+        // MOONFILES_INDEX_ROOTS="E:\;F:\" picks the roots (testing)
+        let roots = match std::env::var("MOONFILES_INDEX_ROOTS") {
             Ok(v) => v.split(';').filter(|s| !s.is_empty()).map(std::path::PathBuf::from).collect(),
             // the drives picked one by one (empty: the automatic set — every local fixed
             // NTFS/ReFS drive, plus hard drives per the setting; network drives only when

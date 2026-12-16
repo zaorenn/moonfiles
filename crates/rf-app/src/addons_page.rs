@@ -1,11 +1,11 @@
-//! Settings > Eklentiler, the store: the add-ons rustyfiles can install (`addons.rs`), each with its version, licence and source, and Install,
+//! Settings > Eklentiler, the store: the add-ons MoonFiles can install (`addons.rs`), each with its version, licence and source, and Install,
 //! Update and Remove. The list is read when the page is first shown (and with "Yeniden dene" after a failure); an install runs on a
 //! thread of its own and says how far it is.
 //!
 //! UPDATES (the user, 2026-12-08: "addons'larda otomatik güncelleme, güncelleme denetleme"). The list is also read in the background,
 //! half a minute after the start and then every six hours ([`start_checks`]). A newer version of an installed add-on is shown in the
 //! status bar, where one click updates it; with "Eklentileri kendiliğinden güncelle" (off by default) it is installed by itself, once
-//! HyperDownload is not downloading anything. An update stops the running add-on first and starts it again after ([`install_blocking`]),
+//! MoonGet is not downloading anything. An update stops the running add-on first and starts it again after ([`install_blocking`]),
 //! so the new version is the one that runs.
 
 use std::collections::HashMap;
@@ -133,9 +133,9 @@ fn load(cx: &mut App) {
 /// What the add-on is for, in the user's language (the list's own words are English).
 fn description(id: &str) -> Option<&'static str> {
     match id {
-        "hyperdownload" => Some(t!("İndirme yöneticisi: bir dosyayı birçok bağlantıyla birden indirir, duraklatılıp kaldığı yerden sürdürülür; torrent ve magnet bağlantılarını da indirir")),
-        "hypertask" => Some(t!("Görev yöneticisi: çalışan işlemler, hizmetler ve işlemci, bellek, disk, ağ ve ekran kartı kullanımı")),
-        "inalterm" => Some(t!("Terminal: bölünmüş paneller, dosya ağacı, HyperGlass ve Zed temaları")),
+        "moonget" => Some(t!("İndirme yöneticisi: bir dosyayı birçok bağlantıyla birden indirir, duraklatılıp kaldığı yerden sürdürülür; torrent ve magnet bağlantılarını da indirir")),
+        "moontask" => Some(t!("Görev yöneticisi: çalışan işlemler, hizmetler ve işlemci, bellek, disk, ağ ve ekran kartı kullanımı")),
+        "MoonTerm" => Some(t!("Terminal: bölünmüş paneller, dosya ağacı, MoonGlass ve Zed temaları")),
         _ => None,
     }
 }
@@ -143,9 +143,9 @@ fn description(id: &str) -> Option<&'static str> {
 /// What the add-on does, at length: our own words for our own add-ons (in the user's language), else the list's.
 fn details(info: &AddonInfo) -> Option<String> {
     let own = match info.id.as_str() {
-        "hyperdownload" => Some(t!("Tarayıcının indirmelerini devralan indirme yöneticisi. Bir dosyayı birçok bağlantıya bölerek indirir; duraklatılan ya da kesilen indirme kaldığı yerden sürer. Torrent dosyalarını ve magnet bağlantılarını da indirir. İndirilenler rustyfiles'ın içinde, kendi sayfasında listelenir.")),
-        "hypertask" => Some(t!("Windows Görev Yöneticisi'nin yerine geçebilen görev yöneticisi: çalışan işlemleri ve hizmetleri listeler; işlemci, bellek, disk, ağ ve ekran kartı kullanımını gösterir.")),
-        "inalterm" => Some(t!("Bir terminal: panelleri bölünebilir, yanında bir dosya ağacı vardır; HyperGlass zeminini ve Zed temalarını kullanır.")),
+        "moonget" => Some(t!("Tarayıcının indirmelerini devralan indirme yöneticisi. Bir dosyayı birçok bağlantıya bölerek indirir; duraklatılan ya da kesilen indirme kaldığı yerden sürer. Torrent dosyalarını ve magnet bağlantılarını da indirir. İndirilenler MoonFiles'ın içinde, kendi sayfasında listelenir.")),
+        "moontask" => Some(t!("Windows Görev Yöneticisi'nin yerine geçebilen görev yöneticisi: çalışan işlemleri ve hizmetleri listeler; işlemci, bellek, disk, ağ ve ekran kartı kullanımını gösterir.")),
+        "MoonTerm" => Some(t!("Bir terminal: panelleri bölünebilir, yanında bir dosya ağacı vardır; MoonGlass zeminini ve Zed temalarını kullanır.")),
         _ => None,
     };
     own.map(str::to_string).or_else(|| info.description.clone()).or_else(|| info.summary.clone()).filter(|t| !t.trim().is_empty())
@@ -154,9 +154,9 @@ fn details(info: &AddonInfo) -> Option<String> {
 /// How the add-on is used once it is installed: our own words for our own add-ons, else the list's.
 fn usage(info: &AddonInfo) -> Option<String> {
     let own = match info.id.as_str() {
-        "hyperdownload" => Some(t!("Kurulunca kenar çubuğuna HyperDownload satırı gelir; indirmeler orada görünür. Tarayıcıdan indirme alması için aşağıdaki tarayıcı uzantısını tarayıcınıza yükleyin. İndirme klasörünü ve sayfanın sekmede mi ayrı pencerede mi açılacağını aşağıdaki ayarlardan seçersiniz.")),
-        "hypertask" => Some(t!("Aç düğmesiyle ya da Başlat menüsünden başlatılır; isterseniz masaüstüne kısayolu konur. Aşağıdaki ayar açıkken Dock'un sağ tık menüsündeki ve Başlat'taki Görev Yöneticisi de HyperTask'ı açar.")),
-        "inalterm" => Some(t!("Aç düğmesiyle ya da Başlat menüsünden başlatılır. Kuruluyken rustyfiles'ın terminal seçiminde de yer alır: \"Terminalde aç\" komutu klasörü inalterm'de açabilir.")),
+        "moonget" => Some(t!("Kurulunca kenar çubuğuna MoonGet satırı gelir; indirmeler orada görünür. Tarayıcıdan indirme alması için aşağıdaki tarayıcı uzantısını tarayıcınıza yükleyin. İndirme klasörünü ve sayfanın sekmede mi ayrı pencerede mi açılacağını aşağıdaki ayarlardan seçersiniz.")),
+        "moontask" => Some(t!("Aç düğmesiyle ya da Başlat menüsünden başlatılır; isterseniz masaüstüne kısayolu konur. Aşağıdaki ayar açıkken Dock'un sağ tık menüsündeki ve Başlat'taki Görev Yöneticisi de MoonTask'ı açar.")),
+        "MoonTerm" => Some(t!("Aç düğmesiyle ya da Başlat menüsünden başlatılır. Kuruluyken MoonFiles'ın terminal seçiminde de yer alır: \"Terminalde aç\" komutu klasörü MoonTerm'de açabilir.")),
         _ => None,
     };
     own.map(str::to_string).or_else(|| info.usage.clone()).filter(|t| !t.trim().is_empty())
@@ -236,36 +236,36 @@ fn decode_shot(bytes: &[u8]) -> Option<(Arc<RenderImage>, f32)> {
     Some((Arc::new(RenderImage::new(vec![image::Frame::new(buf)])), ratio))
 }
 
-/// Installs or updates `info` with the add-on stopped for it. HyperDownload, when it runs, is asked to end (it saves its list of
+/// Installs or updates `info` with the add-on stopped for it. MoonGet, when it runs, is asked to end (it saves its list of
 /// downloads and takes them up again when it starts), the new version goes in beside the old one, and it is started again when it was
 /// running. Before this an update left the old version running until the next start of the PC or of the add-on. Blocking.
 pub(crate) fn install_blocking(info: &AddonInfo, progress: &dyn Fn(u64, u64), cancelled: &dyn Fn() -> bool) -> Result<(), String> {
-    let hd = info.id == crate::hyperdownload::ID;
+    let hd = info.id == crate::moonget::ID;
     let was_running = hd
         && addons::installed(&info.id).is_some()
-        && crate::hyperdownload::running().is_some_and(|rpc| {
+        && crate::moonget::running().is_some_and(|rpc| {
             let _ = rpc.call("aria2.shutdown", vec![]);
             true
         });
     if was_running {
         let until = std::time::Instant::now() + std::time::Duration::from_secs(8);
-        while std::time::Instant::now() < until && crate::hyperdownload::running().is_some() {
+        while std::time::Instant::now() < until && crate::moonget::running().is_some() {
             std::thread::sleep(std::time::Duration::from_millis(150));
         }
     }
     let r = addons::install(info, progress, cancelled).map(|_| ());
-    // HyperDownload: the browsers learn where its host is
+    // MoonGet: the browsers learn where its host is
     if r.is_ok() && hd {
-        crate::hyperdownload::register_host();
+        crate::moonget::register_host();
     }
     // (after a failed update too: the old version is still the installed one)
     if was_running {
-        let _ = crate::hyperdownload::connect();
+        let _ = crate::moonget::connect();
     }
     r
 }
 
-/// Whether a list of downloads (HyperDownload's `aria2.tellActive`) has one still downloading. A torrent that is complete and only
+/// Whether a list of downloads (MoonGet's `aria2.tellActive`) has one still downloading. A torrent that is complete and only
 /// seeds does not count. Pure.
 fn downloading(active: &[serde_json::Value]) -> bool {
     let num = |v: &serde_json::Value| v.as_str().and_then(|s| s.parse::<u64>().ok()).or_else(|| v.as_u64()).unwrap_or(0);
@@ -275,9 +275,9 @@ fn downloading(active: &[serde_json::Value]) -> bool {
     })
 }
 
-/// Whether HyperDownload is downloading something now. Blocking.
+/// Whether MoonGet is downloading something now. Blocking.
 fn hd_busy() -> bool {
-    crate::hyperdownload::running()
+    crate::moonget::running()
         .and_then(|rpc| rpc.call("aria2.tellActive", vec![]).ok())
         .and_then(|v| v.as_array().cloned())
         .is_some_and(|list| downloading(&list))
@@ -295,18 +295,18 @@ fn updates_in(m: &Manifest) -> Vec<AddonInfo> {
 /// The updates the last background check found, until they are installed (the status bar offers them).
 static WAITING: std::sync::Mutex<Vec<AddonInfo>> = std::sync::Mutex::new(Vec::new());
 
-/// The first add-on update waiting, as "HyperDownload 0.3.0", for the status bar.
+/// The first add-on update waiting, as "MoonGet 0.3.0", for the status bar.
 pub fn update_waiting() -> Option<String> {
     WAITING.lock().ok()?.first().map(|i| format!("{} {}", i.name, i.version))
 }
 
-/// Starts the background checks for add-on updates. (A test copy with its own `RUSTYFILES_CONFIG_DIR` has its own add-ons there,
-/// so it checks and updates only those; `RUSTYFILES_ADDONS_MANIFEST` gives it a list of its own.)
+/// Starts the background checks for add-on updates. (A test copy with its own `MOONFILES_CONFIG_DIR` has its own add-ons there,
+/// so it checks and updates only those; `MOONFILES_ADDONS_MANIFEST` gives it a list of its own.)
 pub fn start_checks(cx: &mut App) {
     cx.spawn(async move |cx| {
         cx.background_executor().timer(std::time::Duration::from_secs(30)).await;
         loop {
-            if addons::installed(crate::hyperdownload::ID).is_some() {
+            if addons::installed(crate::moonget::ID).is_some() {
                 if let Ok(m) = cx.background_spawn(async { addons::fetch_manifest() }).await {
                     let ups = updates_in(&m);
                     let auto = cx.update(|cx| {
@@ -417,17 +417,17 @@ fn install(info: AddonInfo, cx: &mut App) {
 /// Removes an add-on: its running program is ended first, off the interface thread.
 ///
 /// WHY (discussions 825 and 827: "clicking the Remove button did nothing ... I had to manually open Task Manager, locate the process,
-/// and end the task before I could remove it"). HyperDownload keeps running in the background after a download, and a browser keeps
+/// and end the task before I could remove it"). MoonGet keeps running in the background after a download, and a browser keeps
 /// its host started from the same folder while the extension is on; Windows does not delete a program that is running, so the folder
-/// stayed and the button only showed an error under the card. The add-on is asked to end (HyperDownload's own shutdown call, which
+/// stayed and the button only showed an error under the card. The add-on is asked to end (MoonGet's own shutdown call, which
 /// saves its list), and whatever still runs from its folder a moment later is ended.
 fn remove(id: String, cx: &mut App) {
     let task = cx.background_spawn({
         let id = id.clone();
         async move {
-            if id == crate::hyperdownload::ID {
-                crate::hyperdownload::unregister_host();
-                if let Some(rpc) = crate::hyperdownload::running() {
+            if id == crate::moonget::ID {
+                crate::moonget::unregister_host();
+                if let Some(rpc) = crate::moonget::running() {
                     let _ = rpc.call("aria2.shutdown", vec![]);
                 }
             }
@@ -465,12 +465,12 @@ fn open_url(url: String) {
     });
 }
 
-/// HyperDownload's folder for what the browsers hand it (HyperDownload issues 1 and 3). The browser's helper reads it from
+/// MoonGet's folder for what the browsers hand it (MoonGet issues 1 and 3). The browser's helper reads it from
 /// `host.json`, written again at each change, so it holds from the next download on.
 fn download_folder_card(p: &Palette, cx: &mut App) -> AnyElement {
     let s = cx.global::<crate::settings::Settings>();
     let custom = !s.hd_downloads.trim().is_empty();
-    let shown = crate::hyperdownload::download_folder(s).map(|d| d.display().to_string()).unwrap_or_default();
+    let shown = crate::moonget::download_folder(s).map(|d| d.display().to_string()).unwrap_or_default();
     card(
         p,
         L::FolderDown,
@@ -483,7 +483,7 @@ fn download_folder_card(p: &Palette, cx: &mut App) -> AnyElement {
                     crate::settings::update(cx, |s| s.hd_downloads.clear());
                     // (off this thread: the registration waits a moment for the add-on's own)
                     let now = cx.global::<crate::settings::Settings>().clone();
-                    cx.background_spawn(async move { crate::hyperdownload::register_host_with(&now) }).detach();
+                    cx.background_spawn(async move { crate::moonget::register_host_with(&now) }).detach();
                 })
             }))
             .child(button("hd-downloads", p, t!("Değiştir…"), |_, cx| {
@@ -497,7 +497,7 @@ fn download_folder_card(p: &Palette, cx: &mut App) -> AnyElement {
                         let _ = cx.update(|cx| {
                             crate::settings::update(cx, |s| s.hd_downloads = path.to_string_lossy().into_owned());
                             let now = cx.global::<crate::settings::Settings>().clone();
-                            cx.background_spawn(async move { crate::hyperdownload::register_host_with(&now) }).detach();
+                            cx.background_spawn(async move { crate::moonget::register_host_with(&now) }).detach();
                         });
                     }
                 })
@@ -512,20 +512,20 @@ fn extension_key(id: &str) -> String {
     format!("{id}-extension")
 }
 
-/// HyperDownload's browser extension, which is not in the browsers' stores yet and so is loaded by hand. What can be done for
+/// MoonGet's browser extension, which is not in the browsers' stores yet and so is loaded by hand. What can be done for
 /// the user is done here: the extension's folder is put ready (downloaded, checked against the list's SHA-256, in a place that
 /// stays), its path is copied, and the browser is opened. The rest is theirs there (the extensions page, Developer mode, "Load
 /// unpacked", paste): a browser lets no program add an extension for it, and Chrome does not even open `chrome://extensions`
 /// when it is named on its command line (tried 2026-12-05: a new tab came up instead), so the card says the address to type.
 ///
 /// WHY (Discord, 2026-12-04: "i can't load the unpacked extension", after choosing the repository's folder instead of the one
-/// inside it; the user: "there is no way to install the extension in HyperDownload's settings").
+/// inside it; the user: "there is no way to install the extension in MoonGet's settings").
 fn extension_card(info: &AddonInfo, p: &Palette, cx: &mut App) -> Option<AnyElement> {
     info.extension.as_ref()?;
     let key = extension_key(&info.id);
     let busy = state(cx).busy.contains_key(&key);
     let error = state(cx).errors.get(&key).cloned();
-    let mut desc = t!("Tarayıcının indirmelerini HyperDownload'a verir. Henüz mağazalarda değil, elle yüklenir: tarayıcınızın düğmesine basın (klasör hazırlanır, yolu panoya kopyalanır, tarayıcı açılır). Tarayıcıda adres çubuğuna chrome://extensions yazın (Edge: edge://extensions, Brave: brave://extensions), Geliştirici modunu açın, \"Paketlenmemiş öğe yükle\"ye basın ve klasör kutusuna yolu yapıştırın.").to_string();
+    let mut desc = t!("Tarayıcının indirmelerini MoonGet'a verir. Henüz mağazalarda değil, elle yüklenir: tarayıcınızın düğmesine basın (klasör hazırlanır, yolu panoya kopyalanır, tarayıcı açılır). Tarayıcıda adres çubuğuna chrome://extensions yazın (Edge: edge://extensions, Brave: brave://extensions), Geliştirici modunu açın, \"Paketlenmemiş öğe yükle\"ye basın ve klasör kutusuna yolu yapıştırın.").to_string();
     if let (Some(v), Some(dir)) = (addons::extension_version(&info.id), addons::extension_dir(&info.id)) {
         desc.push('\n');
         desc.push_str(&format!("{} {v} · {}", t!("Hazır olan sürüm:"), dir.display()));
@@ -534,7 +534,7 @@ fn extension_card(info: &AddonInfo, p: &Palette, cx: &mut App) -> Option<AnyElem
         desc.push('\n');
         desc.push_str(e);
     }
-    let browsers = crate::hyperdownload::browsers();
+    let browsers = crate::moonget::browsers();
     if browsers.is_empty() {
         desc.push('\n');
         desc.push_str(t!("Chrome, Edge, Brave, Yandex Browser, Vivaldi ya da Opera bulunamadı."));
@@ -646,9 +646,9 @@ fn decode_logo(bytes: &[u8], url: &str) -> Option<Arc<RenderImage>> {
     Some(Arc::new(RenderImage::new(vec![image::Frame::new(buf)])))
 }
 
-/// Whether an add-on has settings of its own in rustyfiles (its card gets a "Settings" button).
+/// Whether an add-on has settings of its own in MoonFiles (its card gets a "Settings" button).
 fn has_settings(id: &str) -> bool {
-    id == crate::hyperdownload::ID || id == "hypertask"
+    id == crate::moonget::ID || id == "moontask"
 }
 
 /// "Check for updates" on one add-on's card: the list is read again now, and the card says whether there is something newer.
@@ -690,30 +690,30 @@ fn check_one(id: String, cx: &mut App) {
 fn addon_settings(id: &str, info: Option<&AddonInfo>, p: &Palette, cx: &mut App) -> Vec<AnyElement> {
     let mut out = Vec::new();
     match id {
-        crate::hyperdownload::ID => {
-            out.push(heading(p, t!("HyperDownload ayarları"), None));
+        crate::moonget::ID => {
+            out.push(heading(p, t!("MoonGet ayarları"), None));
             out.push(download_folder_card(p, cx));
             let own = cx.global::<crate::settings::Settings>().hd_own_window;
             out.push(card(
                 p,
                 L::PictureInPicture2,
                 t!("İndirilenler ayrı pencerede açılsın"),
-                Some(t!("Kenar çubuğundaki HyperDownload satırı, sayfayı sekme yerine kendi penceresinde açar")),
+                Some(t!("Kenar çubuğundaki MoonGet satırı, sayfayı sekme yerine kendi penceresinde açar")),
                 crate::settings_view::switch("hd-own-window", p, own, move |_, cx| crate::settings::update(cx, |s| s.hd_own_window = !own)),
             ));
             if let Some(info) = info {
                 out.extend(extension_card(info, p, cx));
             }
         }
-        "hypertask" => {
-            out.push(heading(p, t!("HyperTask ayarları"), None));
-            let on = cx.global::<crate::settings::Settings>().dock_hypertask;
+        "moontask" => {
+            out.push(heading(p, t!("MoonTask ayarları"), None));
+            let on = cx.global::<crate::settings::Settings>().dock_moontask;
             out.push(card(
                 p,
                 L::Activity,
-                t!("Windows Görev Yöneticisi yerine HyperTask'ı aç"),
-                Some(t!("Dock'un sağ tık menüsündeki ve Başlat'taki Görev Yöneticisi, HyperTask kuruluysa onu açar (Ayarlar › Eklentiler). Kurulu değilse Windows'un Görev Yöneticisi eskisi gibi açılır.")),
-                crate::settings_view::switch("addon-hypertask-dock", p, on, move |_, cx| crate::settings::update(cx, |s| s.dock_hypertask = !on)),
+                t!("Windows Görev Yöneticisi yerine MoonTask'ı aç"),
+                Some(t!("Dock'un sağ tık menüsündeki ve Başlat'taki Görev Yöneticisi, MoonTask kuruluysa onu açar (Ayarlar › Eklentiler). Kurulu değilse Windows'un Görev Yöneticisi eskisi gibi açılır.")),
+                crate::settings_view::switch("addon-moontask-dock", p, on, move |_, cx| crate::settings::update(cx, |s| s.dock_moontask = !on)),
             ));
         }
         _ => {}
@@ -723,9 +723,9 @@ fn addon_settings(id: &str, info: Option<&AddonInfo>, p: &Palette, cx: &mut App)
 
 fn symbol(id: &str) -> L {
     match id {
-        "hyperdownload" => L::CloudDownload,
-        "hypertask" => L::Activity,
-        "inalterm" => L::SquareTerminal,
+        "moonget" => L::CloudDownload,
+        "moontask" => L::Activity,
+        "MoonTerm" => L::SquareTerminal,
         _ => L::Package,
     }
 }
@@ -779,10 +779,10 @@ pub(crate) fn pill(p: &Palette, icon: Option<L>, text: impl Into<SharedString>, 
         .into_any_element()
 }
 
-/// The maker's badge: "rustyfiles" (accent) or "Community · author" (neutral).
+/// The maker's badge: "MoonFiles" (accent) or "Community · author" (neutral).
 pub(crate) fn maker_badge(p: &Palette, maker: addons::Maker, author: Option<&str>) -> AnyElement {
     match maker {
-        addons::Maker::Rustyfiles => pill(p, Some(L::BadgeCheck), "rustyfiles", true),
+        addons::Maker::Moonfiles => pill(p, Some(L::BadgeCheck), "MoonFiles", true),
         addons::Maker::Community => {
             let who = author.map(str::trim).filter(|a| !a.is_empty());
             let text = match who {
@@ -870,7 +870,7 @@ pub(crate) fn progress_bar(p: &Palette, fraction: Option<f32>) -> AnyElement {
 /// One add-on's row of the store. Closed, it is one line: the logo, the name, who made it, what it is, where it stands. A click
 /// opens it in place (one row at a time): what it does at length, how it is used, its pictures, its buttons, and its settings.
 ///
-/// WHY A LIST THAT OPENS (the user, 2026-12-17; before it, Discord: "hyperdownload settings button goes nowhere"). The cards showed
+/// WHY A LIST THAT OPENS (the user, 2026-12-17; before it, Discord: "moonget settings button goes nowhere"). The cards showed
 /// every add-on at the same size with every button, and an add-on's settings opened under ALL the cards, a screen further down.
 fn addon_row(info: &AddonInfo, p: &Palette, cx: &mut App) -> AnyElement {
     let id = info.id.clone();
@@ -1022,13 +1022,13 @@ fn addon_row(info: &AddonInfo, p: &Palette, cx: &mut App) -> AnyElement {
         }
         (None, Some(h)) => {
             let mut row = h_flex().gap_2().flex_wrap().items_center();
-            // a program of its own (HyperTask): opened from here. It had no other way in (Discord, 2026-12-10: "I don't even know how
-            // to start it"). HyperDownload is not: it runs in the background and its window is the app's Downloads page.
-            let program = (id != crate::hyperdownload::ID).then(|| addons::program(&id)).flatten();
+            // a program of its own (MoonTask): opened from here. It had no other way in (Discord, 2026-12-10: "I don't even know how
+            // to start it"). MoonGet is not: it runs in the background and its window is the app's Downloads page.
+            let program = (id != crate::moonget::ID).then(|| addons::program(&id)).flatten();
             let can_open = program.is_some();
             if let Some(exe) = program {
                 row = row.child(action(SharedString::from(format!("addon-open-{id}")), p, t!("Aç"), !update, move |_, cx| {
-                    // (the add-on takes rustyfiles' theme and language for its first frame: HyperTask's README)
+                    // (the add-on takes MoonFiles' theme and language for its first frame: MoonTask's README)
                     let s = cx.global::<crate::settings::Settings>();
                     let theme = match s.theme {
                         crate::settings::ThemePref::System => "system",
@@ -1433,7 +1433,7 @@ pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
     if crate::settings_view::collecting() {
         let manifest = state(cx).manifest.clone().and_then(Result::ok);
         let mut out = Vec::new();
-        for id in [crate::hyperdownload::ID, "hypertask"] {
+        for id in [crate::moonget::ID, "moontask"] {
             if addons::installed(id).is_some() {
                 let info = manifest.as_ref().and_then(|m| m.addons.iter().find(|i| i.id == id).cloned());
                 out.extend(addon_settings(id, info.as_ref(), p, cx));
@@ -1448,7 +1448,7 @@ pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
         v_flex()
             .pb_1()
             // (the page's title, "Eklenti mağazası", is the Settings shell's own)
-            .child(div().max_w(px(640.)).text_sm().text_color(p.text_secondary).child(t!("Eklentiler rustyfiles'a ayrı programlar olarak eklenir: yalnızca siz kurunca indirilir, rustyfiles'ın listesindeki parmak iziyle (SHA-256) denetlenir ve istediğiniz zaman kaldırılır.")))
+            .child(div().max_w(px(640.)).text_sm().text_color(p.text_secondary).child(t!("Eklentiler MoonFiles'a ayrı programlar olarak eklenir: yalnızca siz kurunca indirilir, MoonFiles'ın listesindeki parmak iziyle (SHA-256) denetlenir ve istediğiniz zaman kaldırılır.")))
             .into_any_element(),
     ];
     let st = state(cx);
@@ -1478,7 +1478,7 @@ pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
         p,
         L::RefreshCw,
         t!("Eklentileri kendiliğinden güncelle"),
-        Some(t!("Yeni sürüm çıkınca kendiliğinden kurulur; HyperDownload bir şey indiriyorsa indirme bitene kadar bekler. Kapalıyken yeni sürüm durum çubuğunda haber verilir.")),
+        Some(t!("Yeni sürüm çıkınca kendiliğinden kurulur; MoonGet bir şey indiriyorsa indirme bitene kadar bekler. Kapalıyken yeni sürüm durum çubuğunda haber verilir.")),
         crate::settings_view::switch("addons-auto-update", p, auto, move |_, cx| crate::settings::update(cx, |s| s.addons_auto_update = !auto)),
     ));
     out.push(heading(p, t!("Eklentiler"), (!manifest.addons.is_empty()).then(|| manifest.addons.len().to_string())));
@@ -1514,7 +1514,7 @@ mod tests {
         for a in &list.addons {
             assert!(a.icon.as_deref().is_some_and(|u| u.starts_with("https://")), "{} has no logo", a.id);
         }
-        assert!(has_settings("hyperdownload") && has_settings("hypertask") && !has_settings("inalterm"));
+        assert!(has_settings("moonget") && has_settings("moontask") && !has_settings("MoonTerm"));
     }
 
     fn theme(name: &str, author: &str, appearance: Option<&str>) -> ThemeInfo {

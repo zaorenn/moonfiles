@@ -1,4 +1,4 @@
-//! Explorer's desktop icons are hidden while rustyfiles' see-through desktop is up (issue 2782).
+//! Explorer's desktop icons are hidden while MoonFiles' see-through desktop is up (issue 2782).
 //!
 //! WHY: beside Explorer, "Live wallpaper apps" makes the cover windows transparent, so that Wallpaper Engine or Lively, drawing behind
 //! Explorer's icons, show through them. Explorer's own icons (its `SysListView32` "FolderView") showed through with them, under ours:
@@ -8,7 +8,7 @@
 //! desktop follows), not the registry. It is hidden only when it is visible, and only the window this process hid is shown again,
 //! never while Windows' "Show desktop icons" is off. Every way out gives it back: the desktop becoming opaque again or stopping
 //! ([`show_back`]), a panic ([`show_back_now`]), and for a process that was killed or crashed hard, a small record file read at the
-//! next start of any rustyfiles process ([`recover`]). Explorer starting again makes a new, visible window by itself.
+//! next start of any MoonFiles process ([`recover`]). Explorer starting again makes a new, visible window by itself.
 //!
 //! Nothing here waits for Explorer: the lookups read the window manager's own state and send no message, and the change is posted
 //! (`ShowWindowAsync`), so a hung Explorer cannot hold the interface thread.
@@ -27,7 +27,7 @@ use windows::core::{PCWSTR, w};
 /// The record file's name, in the settings folder.
 pub const RECORD_FILE: &str = "explorer-icons-hidden.txt";
 
-const HEADER: &str = "rustyfiles explorer-icons 1";
+const HEADER: &str = "MoonFiles explorer-icons 1";
 
 /// The Explorer window this process hid (0: none) and the Explorer process it belongs to.
 static HIDDEN: AtomicIsize = AtomicIsize::new(0);
@@ -108,7 +108,7 @@ fn is_explorer_view(view: isize, explorer_pid: u32) -> bool {
     }
 }
 
-/// Explorer's desktop icon window and Explorer's process id, or `None` when Explorer is not the shell (rustyfiles as the shell, whose
+/// Explorer's desktop icon window and Explorer's process id, or `None` when Explorer is not the shell (MoonFiles as the shell, whose
 /// own wallpaper host's windows are left out; `ShellAppRuntime`'s bare `Progman` has no icon window).
 fn explorer_view() -> Option<(isize, u32)> {
     // SAFETY: the calls below only read the window manager's state.
@@ -253,7 +253,7 @@ mod tests {
     fn a_record_reads_back_as_written_and_anything_else_is_refused() {
         let rec = Record { hider_pid: 4242, hider_created: 133_900_000_000_000_000, view: 0x0002_01a4, explorer_pid: 7 };
         assert_eq!(Record::parse(&rec.to_text()), Some(rec));
-        for bad in ["", "rustyfiles explorer-icons 1\n", "rustyfiles explorer-icons 2\n1 2 3 4\n", "x\n1 2 3 4\n", "rustyfiles explorer-icons 1\n1 2 3\n", "rustyfiles explorer-icons 1\n1 2 3 4 5\n", "rustyfiles explorer-icons 1\n1 2 0 4\n", "rustyfiles explorer-icons 1\n1 2 3 0\n", "rustyfiles explorer-icons 1\n-1 2 3 4\n"] {
+        for bad in ["", "MoonFiles explorer-icons 1\n", "MoonFiles explorer-icons 2\n1 2 3 4\n", "x\n1 2 3 4\n", "MoonFiles explorer-icons 1\n1 2 3\n", "MoonFiles explorer-icons 1\n1 2 3 4 5\n", "MoonFiles explorer-icons 1\n1 2 0 4\n", "MoonFiles explorer-icons 1\n1 2 3 0\n", "MoonFiles explorer-icons 1\n-1 2 3 4\n"] {
             assert_eq!(Record::parse(bad), None, "{bad:?}");
         }
     }

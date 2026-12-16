@@ -14,7 +14,7 @@
 //! `monitor_work`, `island_window`, ...) answer for the ACTIVE monitor: the one whose island was pressed or hovered last, which an open
 //! panel keeps until it is gone ([`set_active`]).
 //!
-//! THE WINDOWS ARE BIGGER THAN THE GLASS. Each island's window holds its glass plus a transparent margin (a few px; room for the shadow only with `RUSTYFILES_DOCK_SHADOW=1`; for the middle
+//! THE WINDOWS ARE BIGGER THAN THE GLASS. Each island's window holds its glass plus a transparent margin (a few px; room for the shadow only with `MOONFILES_DOCK_SHADOW=1`; for the middle
 //! island also headroom for the icons that grow out of the glass and room for the glass to widen). `layout::placements` works out
 //! both rectangles; the host keeps the result (`Dock::geo`) for the views, tells the glass engine where the glass is inside its window
 //! (`IslandGlass::set_shape`) and gives every window a REGION (`rf_win::dock::hit`) so that the margin lets the pointer through to
@@ -130,7 +130,7 @@ pub struct Prefs {
     pub app_theme: bool,
     /// ... and that theme has no glass (OLED black, the Solid material, or the Solid backdrop): the islands are a solid fill too.
     pub theme_solid: bool,
-    /// ... and the app's material is not HyperGlass: the dock's panels take the theme's surface instead of glass.
+    /// ... and the app's material is not MoonGlass: the dock's panels take the theme's surface instead of glass.
     pub popup_no_glass: bool,
     /// The islands' corner radius (logical px).
     pub radius: u8,
@@ -1262,7 +1262,7 @@ pub(super) fn backdrop_inputs(cx: &App) -> Option<Vec<super::band_backdrop::MonI
     Some(mons)
 }
 
-/// Applies per-island HyperGlass shader effects (progressive pixel-by-pixel clip rects during `MergeBar`)
+/// Applies per-island MoonGlass shader effects (progressive pixel-by-pixel clip rects during `MergeBar`)
 /// and per-island backdrop tone locks (`[Left, Middle, Right]`).
 pub(super) fn sync_island_effects(
     states: &[(
@@ -2351,7 +2351,7 @@ fn end_peek(id: MonId, cx: &mut App) {
     // A window of ours in front (the Start panel the tap opened, a menu of it): the moment goes on, and the look comes again later.
     // The look itself does not see our panel (it skips our windows) and found the game behind it at the screen's middle: the dock
     // went down 1.5 s after the tap and took the open Start panel with it ("in a game I press Start, it opens, then closes by itself").
-    // (not a window of ours that covers the screen itself: a full-screen DirectLook hides the dock as any program does)
+    // (not a window of ours that covers the screen itself: a full-screen Peek hides the dock as any program does)
     let rect = d.monitor.rect;
     if rf_win::dock::fullscreen::foreground().is_some_and(|f| f.own && !f.rect.covers(&rect)) {
         d.peek_until = Some(now + PEEK_FOR);
@@ -2421,7 +2421,7 @@ fn reload(cx: &mut App) {
 /// may be the one that writes the file. A host that only obeys the message then stays for good, with the switch off and Windows'
 /// taskbar hidden, and nothing short of Task Manager ends it. The settings file is what the switch IS, and the host reads it anyway
 /// (told to, and every 5 s by itself): when it says off, the host goes.
-/// A host that was STARTED with the switch off (by hand, `rustyfiles.exe --dock`, as the dock was tried before it had a switch) is
+/// A host that was STARTED with the switch off (by hand, `moonfiles.exe --dock`, as the dock was tried before it had a switch) is
 /// not stopped by a file that still says off: it stops once the switch has been on and goes off.
 pub fn switch_stops(was_on: bool, now_on: bool) -> bool {
     was_on && !now_on
@@ -2477,7 +2477,7 @@ fn apply_reloaded(fresh: Option<Settings>, stamp: Option<SystemTime>, cx: &mut A
     fresh.apply_side_effects();
     let new = Prefs::of(&fresh);
     cx.set_global(fresh);
-    // the accent the user chose for rustyfiles is the dock's too: its colours are read again when it changed
+    // the accent the user chose for MoonFiles is the dock's too: its colours are read again when it changed
     if let Some(env) = cx.try_global::<Env>()
         && env.accent != rf_win::accent::color()
     {
@@ -2873,7 +2873,7 @@ pub fn run(messages: Option<UnboundedReceiver<String>>, cx: &mut App) {
     }
     // (one line per start, for reading a slow sign-in from the log: see `dock::control::start_early`)
     log::info!(
-        target: "rustyfiles::start",
+        target: "moonfiles::start",
         "dock: its islands were opened {} ms after its process was created{}",
         rf_win::process_age_ms(),
         rf_win::explorer_age_ms().map_or(String::new(), |ms| format!(", {ms} ms after Explorer's"))
@@ -3005,7 +3005,7 @@ pub fn run(messages: Option<UnboundedReceiver<String>>, cx: &mut App) {
     })
     .detach();
 
-    // messages from the main rustyfiles (and from a second `--dock`): stop, reload
+    // messages from the main MoonFiles (and from a second `--dock`): stop, reload
     if let Some(mut messages) = messages {
         cx.spawn(async move |cx| {
             while let Some(line) = messages.next().await {
@@ -3093,7 +3093,7 @@ pub fn run(messages: Option<UnboundedReceiver<String>>, cx: &mut App) {
     })
     .detach();
 
-    // the settings file, for edits made by hand or by a rustyfiles that could not reach us
+    // the settings file, for edits made by hand or by a MoonFiles that could not reach us
     cx.spawn(async move |cx| {
         loop {
             cx.background_executor().timer(Duration::from_secs(5)).await;

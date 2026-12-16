@@ -30,13 +30,13 @@ pub fn first_rect(size: (f32, f32), work: Rect) -> Rect {
 /// Pencere yeni boyuta geçerken: eski merkez korunur; eski pencere bir kenara yakınsa (ve o kenara karşı kenardan belirgin biçimde
 /// daha yakınsa) o kenara yapışır; sonuç çalışma alanına sıkıştırılır.
 ///
-/// NEDEN "karşı kenardan daha yakın" (issue 178: "the DirectLook window snaps to the top edge of the screen" when going to the next
+/// NEDEN "karşı kenardan daha yakın" (issue 178: "the Peek window snaps to the top edge of the screen" when going to the next
 /// picture): a tall picture is fitted to 80% of the screen and opened in the middle, which leaves a gap of 10% above and below, just
 /// at the snapping distance. A pixel less (the frame, the rounding) and the centred window counted as "at the top edge" and stuck to
 /// it with the next picture. A window as far from both edges is in the middle, not at an edge.
 /// The outer size a window needs for a client area of `client`, given its outer rectangle `old_outer` and its client size `old_client`
 /// now: the frame around the client area (the invisible resize borders) stays as it is. Issue 1262: the picture's size was given as
-/// the OUTER size when DirectLook moved to the next file, the client area came out 16 px narrower and 8 px lower than the picture,
+/// the OUTER size when Peek moved to the next file, the client area came out 16 px narrower and 8 px lower than the picture,
 /// and bars stood beside it (a freshly opened window is made by its client size, so the first picture fitted).
 pub fn outer_for_client(client: (f32, f32), old_outer: Rect, old_client: (f32, f32)) -> (f32, f32) {
     let frame = ((old_outer.w - old_client.0).clamp(0.0, 64.0), (old_outer.h - old_client.1).clamp(0.0, 64.0));

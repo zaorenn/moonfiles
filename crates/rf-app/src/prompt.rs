@@ -1,5 +1,5 @@
 //! A small Fluent dialog (title, message, optional text box, buttons) drawn by the app, so
-//! questions look like the rest of rustyfiles instead of a Win32 message box. One at a time;
+//! questions look like the rest of MoonFiles instead of a Win32 message box. One at a time;
 //! the workspace of its window paints it on top — unless that window could not hold it (see
 //! `show_inner`).
 
@@ -99,7 +99,7 @@ pub struct DialogView {
     snap_at: Rc<Cell<Option<Bounds<Pixels>>>>,
     /// The layout around a big symbol (see [`Rich`]); `None`: the plain one.
     rich: Option<Rich>,
-    /// The window the dialog belongs to, when it is a window of its own on HyperGlass (see [`show_windowed`]); `None`: it is drawn
+    /// The window the dialog belongs to, when it is a window of its own on MoonGlass (see [`show_windowed`]); `None`: it is drawn
     /// inside that window. The buttons' work runs in the owner either way.
     owner: Option<AnyWindowHandle>,
     /// The top a dialog with a [`Body`] keeps while fields open and close below, so what was clicked stays under the pointer
@@ -280,7 +280,7 @@ fn show_inner(
     crate::hover_tip::dismiss(cx);
     let restore = window.focused(cx);
     let parts = Parts { title: title.into(), message, input, masked, choices, checks, buttons, rich, side, body, default };
-    // on HyperGlass the dialog is a window of its own on the same glass: a dialog drawn inside the window can
+    // on MoonGlass the dialog is a window of its own on the same glass: a dialog drawn inside the window can
     // only be a plain card over it. The same when the window could not hold a card above other programs' windows:
     // the desktop's cover window is below every one of them, so a delete asked there would sink under whatever
     // was opened over the desktop (issue 1026); and a card over a window that is itself always-on-top would go
@@ -314,7 +314,7 @@ struct Parts {
 }
 
 /// The dialog as a window of its own over `window` (its owner: it stays above it and minimizes with it), centred on it, on
-/// HyperGlass, as tall as its content. The owner shows a dim veil that takes the clicks meanwhile (`current`). `topmost` keeps the
+/// MoonGlass, as tall as its content. The owner shows a dim veil that takes the clicks meanwhile (`current`). `topmost` keeps the
 /// window above every other program's window until the question is answered, for an owner that could not hold a card above them
 /// (the desktop's cover window, or a window that is itself always-on-top, issue 1026).
 fn show_windowed(parts: Parts, restore: Option<FocusHandle>, owner_hwnd: isize, topmost: bool, window: &mut Window, cx: &mut App) {

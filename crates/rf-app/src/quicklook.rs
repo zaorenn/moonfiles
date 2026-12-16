@@ -1,5 +1,5 @@
-//! QuickLook (QL-Win) as the Space previewer instead of DirectLook: Settings › DirectLook › "Space opens QuickLook" (asked on
-//! Discord). QuickLook watches Explorer's windows only, so rustyfiles hands it the file itself.
+//! QuickLook (QL-Win) as the Space previewer instead of Peek: Settings › Peek › "Space opens QuickLook" (asked on
+//! Discord). QuickLook watches Explorer's windows only, so MoonFiles hands it the file itself.
 //!
 //! QuickLook listens on the pipe `\\.\pipe\QuickLook.App.Pipe.<the user's SID>` for one line per connection:
 //! `Message|path|options`. `Toggle` opens a preview of the file, or closes the preview when it already shows that file; `Switch`
@@ -124,7 +124,7 @@ static USED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(
 static FOLLOWED: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 
 /// The real file QuickLook can open for `path`: an item inside an archive has no file of its own
-/// on disk so it is extracted first and the copy is handed over (issue 2998). DirectLook already
+/// on disk so it is extracted first and the copy is handed over (issue 2998). Peek already
 /// did this through `archive_view::look_send`. Blocking: call it on a worker.
 fn real_path(path: PathBuf) -> Option<PathBuf> {
     if path.exists() || crate::archive_view::split_inside(&path).is_none() {
@@ -134,7 +134,7 @@ fn real_path(path: PathBuf) -> Option<PathBuf> {
 }
 
 /// Whether following the selection to `path` is worth extracting it: passing over a big member
-/// of an archive must not decode it on the way. The same limit DirectLook follows with.
+/// of an archive must not decode it on the way. The same limit Peek follows with.
 fn follow_worth_extracting(path: &Path, size: u64) -> bool {
     crate::archive_view::split_inside(path).is_none() || size <= crate::archive_view::PREVIEW_EXTRACT_MAX
 }

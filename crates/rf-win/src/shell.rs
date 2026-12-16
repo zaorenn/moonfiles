@@ -13,7 +13,7 @@ use windows::core::PCWSTR;
 use crate::wide::wide;
 
 /// The monitor under the pointer, as `ShellExecuteExW` wants it (`SEE_MASK_HMONITOR` and the handle): a program started from
-/// rustyfiles opens where the user clicked. Without it a window that takes Windows' default place comes up on the primary monitor,
+/// MoonFiles opens where the user clicked. Without it a window that takes Windows' default place comes up on the primary monitor,
 /// over a full-screen window there, and the Dock shows itself over it for as long as that window is in front (issue 3216).
 /// `(0, default)` when the pointer cannot be read: the shell then chooses as before.
 pub fn launch_monitor() -> (u32, SHELLEXECUTEINFOW_0) {
@@ -45,7 +45,7 @@ thread_local! {
     static UI_THREAD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// Marks the calling thread as the interface's (the GPUI thread of the app, DirectLook, the dock), first thing when the app runs.
+/// Marks the calling thread as the interface's (the GPUI thread of the app, Peek, the dock), first thing when the app runs.
 pub fn mark_ui_thread() {
     UI_THREAD.with(|c| c.set(true));
 }
@@ -159,7 +159,7 @@ fn is_run_dialog_path(path: &Path) -> bool {
 /// A file whose type no program opens gets Windows' "Pick an app" chooser straight away ([`open_with`]), as File Explorer does,
 /// instead of the shell's "open" on it. That "open" goes through the fallback verb of unknown types (`HKCR\Unknown\shell\openas`),
 /// which other programs rewrite: 360 Total Security points it at its own program and renames its `DelegateExecute`, after which the
-/// chooser never appeared from rustyfiles while it still did from Explorer (issue 1147, found by the reporter).
+/// chooser never appeared from MoonFiles while it still did from Explorer (issue 1147, found by the reporter).
 pub fn open(path: &Path) -> anyhow::Result<()> {
     // A file straight under `\\server` can only be a shared printer (disk shares are folders): connect it as File Explorer's double
     // click does (issue 2488).
@@ -198,7 +198,7 @@ pub fn open(path: &Path) -> anyhow::Result<()> {
     }
     match exec(path, None, None) {
         // The type has a command, but its program is gone (an uninstalled program left its entry behind): Windows answers "no
-        // application" and File Explorer shows the chooser, so does rustyfiles now (issue 1520: `.inp` still pointed at a removed
+        // application" and File Explorer shows the chooser, so does MoonFiles now (issue 1520: `.inp` still pointed at a removed
         // MobaRTE.exe, and a double click did nothing at all).
         Err(e) if app_missing(&e) => {
             log::info!("open {}: its program is gone ({e:#}); showing Open with", path.display());
@@ -321,16 +321,16 @@ pub fn is_windows_terminal(program: &str) -> bool {
     matches!(name.as_str(), "wt" | "wt.exe" | "windowsterminal" | "windowsterminal.exe")
 }
 
-/// Whether a terminal program (its path or name) is the inalterm add-on.
-pub fn is_inalterm(program: &str) -> bool {
+/// Whether a terminal program (its path or name) is the MoonTerm add-on.
+pub fn is_moonterm(program: &str) -> bool {
     let name = Path::new(program.trim().trim_matches('"')).file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
-    matches!(name.as_str(), "inalterm" | "inalterm.exe")
+    matches!(name.as_str(), "MoonTerm" | "moonterm.exe")
 }
 
-/// Whether the currently configured terminal in Settings is inalterm.
-pub fn is_inalterm_selected() -> bool {
+/// Whether the currently configured terminal in Settings is MoonTerm.
+pub fn is_moonterm_selected() -> bool {
     let chosen = &TERMINAL.lock().unwrap_or_else(|e| e.into_inner()).0;
-    is_inalterm(chosen)
+    is_moonterm(chosen)
 }
 
 /// `-p <profile>` for Windows Terminal, before its other arguments; nothing for the default profile. (`;` is escaped as in a folder:
@@ -349,7 +349,7 @@ fn terminal_dir_args(program: &str, dir: &str, wt_ps: bool) -> Vec<String> {
         "conemu.exe" | "conemu64.exe" => vec!["-Dir".into(), dir.into()],
         "wt.exe" | "windowsterminal.exe" => wt_start_args(dir, wt_ps),
         "wezterm.exe" | "wezterm-gui.exe" => vec!["start".into(), "--cwd".into(), dir.into()],
-        "inalterm.exe" => vec!["--cwd".into(), dir.into()],
+        "moonterm.exe" => vec!["--cwd".into(), dir.into()],
         "alacritty.exe" => vec!["--working-directory".into(), dir.into()],
         // Rex ignores the folder it is started in and takes it as its argument (issue 2056)
         "rexapp.exe" => vec![dir.into()],

@@ -10,7 +10,7 @@
 //! `--scale` is device px per CSS px (default 1), `--radius` the corner radius in device px (default 8 x scale, like a window).
 //! `--lens` puts a lens (a selection pill) on the glass: x, y, w, h, radius in device px relative to the glass; it can be given up to eight
 //! times. `--clip` cuts all the lenses to a rectangle (default: the whole glass).
-//! `--frost`, `--tint`, `--refraction` and `--saturation` are the four values of the HyperGlass settings, each 0 to 100 (defaults 52, 50,
+//! `--frost`, `--tint`, `--refraction` and `--saturation` are the four values of the MoonGlass settings, each 0 to 100 (defaults 52, 50,
 //! 67, 62: the shipped look). `--no-calm` draws a small piece with the rim of a window, as it was before the rim of small pieces was bounded.
 //! `--shape X,Y,W,H` makes `--rect` a larger transparent WINDOW and the glass only this rectangle of it (device px from the window's top
 //! left corner), as the dock's islands are drawn live; `--radius` is then the shape's. `--shadow` adds the dock's soft shadow outside the

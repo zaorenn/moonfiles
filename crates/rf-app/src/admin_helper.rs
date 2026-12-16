@@ -1,6 +1,6 @@
 //! The one switch for the jobs that need administrator rights (Settings › Advanced, off by default). On: Windows asks once and the
 //! helper (`rf_elevate`) is set up; the features that need the rights ask the helper from then on, without a prompt. Off: everything
-//! is removed and rustyfiles never asks for the rights. Design and the reasons: notes/design/2026-12-05-yonetici-anahtari.md.
+//! is removed and MoonFiles never asks for the rights. Design and the reasons: notes/design/2026-12-05-yonetici-anahtari.md.
 //!
 //! The switch shows what is true (the helper's task is there), not a setting: a task removed from outside reads as off.
 
@@ -31,7 +31,7 @@ static BUSY: AtomicBool = AtomicBool::new(false);
 
 /// The helper set up for this user is older than this build's: the window's notice strip asks to update it (`notices`).
 ///
-/// WHY: the helper is a copy in Program Files that a scheduled task runs; an update of rustyfiles does not touch it. A helper with a
+/// WHY: the helper is a copy in Program Files that a scheduled task runs; an update of MoonFiles does not touch it. A helper with a
 /// fault fixed in a newer build (version 4: a shortcut's command changed without asking, a file table sent whole to any program of
 /// the user, reported privately) stays registered and answers any program of the user until it is set up again, which takes
 /// Windows' prompt. So the app asks, once per start, and says so until it is done or the switch is turned off.
@@ -256,10 +256,10 @@ pub fn delete_shared(paths: &[std::path::PathBuf]) -> SharedDelete {
     }
 }
 
-/// Whether the demo hook is on (`RUSTYFILES_EJECT_FAKE=1`): a made-up removable `Z:` drive stands in for a USB drive, so the
+/// Whether the demo hook is on (`MOONFILES_EJECT_FAKE=1`): a made-up removable `Z:` drive stands in for a USB drive, so the
 /// force-stop and reconnect paths can be tried without real hardware. One place for the switch, so every caller agrees.
 pub(crate) fn eject_fake() -> bool {
-    std::env::var_os("RUSTYFILES_EJECT_FAKE").is_some()
+    std::env::var_os("MOONFILES_EJECT_FAKE").is_some()
 }
 
 /// Force-stops the USB device behind drive `letter` through the administrator helper (#3065): the helper disables the disk's

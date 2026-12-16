@@ -212,7 +212,7 @@ float3 SampleAcrylicTent(float2 uv, float lod, float strength)
 }
 
 // Shared translucent Acrylic frosted grade & tint parameters (`darkMix`: 1.0 = dark Acrylic, 0.0 = light Acrylic).
-// Lighter, clearer frost veil than Solid while staying distinctly softer and blurrier than regular HyperGlass (issue 1065).
+// Lighter, clearer frost veil than Solid while staying distinctly softer and blurrier than regular MoonGlass (issue 1065).
 void AcrylicGradeParams(float darkMix, out float sat, out float lum, out float con, out float4 acTint)
 {
     static const float4 DARK_TINT  = float4( 30.0 / 255.0,  34.0 / 255.0,  42.0 / 255.0, 0.32);

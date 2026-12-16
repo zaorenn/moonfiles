@@ -1,5 +1,0 @@
-Repository: https://github.com/diogopereiradev/zord-theme
-File: themes/zord-dark.json
-Commit: d6c616e5ac5a9b543e87f6fdc5c51f977901fa75
-Zed extension: zord-theme
-Licence: MIT (Copyright (c) 2025 Diogo Pereira)

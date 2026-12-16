@@ -76,8 +76,8 @@ fn not_listed(apps: &[App], shortcuts: Vec<(String, PathBuf)>) -> Vec<(String, P
 
 /// Start menu shortcuts that "All apps" does not list yet, as entries of their own (their id is the shortcut file).
 ///
-/// WHY: the AppsFolder takes in a new Start menu shortcut only while Explorer runs. With rustyfiles as the shell, inalterm's and
-/// HyperTask's entries made at 02:27 were still missing from it minutes later (2026-12-16), so a program installed in shell mode
+/// WHY: the AppsFolder takes in a new Start menu shortcut only while Explorer runs. With MoonFiles as the shell, MoonTerm's and
+/// MoonTask's entries made at 02:27 were still missing from it minutes later (2026-12-16), so a program installed in shell mode
 /// was never found by Start's search. A shortcut to a document or web page is left out, as in [`list`].
 fn unlisted_shortcuts(apps: &[App]) -> Vec<App> {
     not_listed(apps, start_menu_shortcuts(&crate::apps_direct::start_menu_roots()))
@@ -379,14 +379,14 @@ mod tests {
         let apps = vec![super::App { name: "Sunbird".into(), id: r"C:\x\sunbird.exe".into() }];
         let found = vec![
             ("sunbird".to_string(), PathBuf::from(r"C:\sm\Sunbird.lnk")),
-            ("inalterm".to_string(), PathBuf::from(r"C:\sm\inalterm.lnk")),
-            ("inalterm".to_string(), PathBuf::from(r"C:\all\inalterm.lnk")),
+            ("MoonTerm".to_string(), PathBuf::from(r"C:\sm\moonterm.lnk")),
+            ("MoonTerm".to_string(), PathBuf::from(r"C:\all\moonterm.lnk")),
             ("Uninstall Foo".to_string(), PathBuf::from(r"C:\sm\Uninstall Foo.lnk")),
         ];
         let got = super::not_listed(&apps, found);
-        assert_eq!(got, vec![("inalterm".to_string(), PathBuf::from(r"C:\sm\inalterm.lnk"))]);
-        let app = super::App { name: "inalterm".into(), id: r"C:\sm\inalterm.lnk".into() };
-        assert_eq!(app.parsing(), r"C:\sm\inalterm.lnk", "started and drawn from the shortcut itself");
+        assert_eq!(got, vec![("MoonTerm".to_string(), PathBuf::from(r"C:\sm\moonterm.lnk"))]);
+        let app = super::App { name: "MoonTerm".into(), id: r"C:\sm\moonterm.lnk".into() };
+        assert_eq!(app.parsing(), r"C:\sm\moonterm.lnk", "started and drawn from the shortcut itself");
         assert_eq!(super::App { name: "a".into(), id: "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App".into() }.parsing(), r"shell:AppsFolder\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App");
     }
 

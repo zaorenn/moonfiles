@@ -309,7 +309,7 @@ impl IslandGlass {
         if self.plain {
             return;
         }
-        // HyperGlass draws itself via DirectComposition + Desktop Duplication on Windows 10 rather than Windows 11's
+        // MoonGlass draws itself via DirectComposition + Desktop Duplication on Windows 10 rather than Windows 11's
         // `DWMWA_SYSTEMBACKDROP_TYPE` (`settings::materials_available`), so gate it on `glass_available` instead.
         // Users who prefer a solid dock still have Settings > Dock > "Solid background" (`look::plain`), and any
         // capture failure falls back to `look::fallback_fill` via `Machine`.

@@ -191,7 +191,7 @@ impl StartView {
         let input = f.input.clone();
         let (hover, border) = (pal.hover_fill().hsla(), pal.separator().hsla());
         let dark = pal.mix < 0.5;
-        // HyperGlass: the card is the glass's own wash, as the panel's menus over the glass are, and the grid under it fades out while it
+        // MoonGlass: the card is the glass's own wash, as the panel's menus over the glass are, and the grid under it fades out while it
         // is open (`render_home`) so that only the glass shows through; without the glass it is the plain panel
         let plain = self.popup.as_ref().is_none_or(|g| g.fallback());
         let fill = glass_watch::dock_panel_fill(dark, plain);

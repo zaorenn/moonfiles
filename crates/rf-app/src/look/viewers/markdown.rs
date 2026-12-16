@@ -121,9 +121,9 @@ pub(crate) fn html_blocks_as_text(md: &str) -> String {
     out
 }
 
-/// A whole HTML page as Markdown text, for DirectLook's document view.
+/// A whole HTML page as Markdown text, for Peek's document view.
 ///
-/// WHY (issue 802: DirectLook closed on a saved web page, its crash.log `inline_flow.rs:498:32: index out of bounds`). It is the
+/// WHY (issue 802: Peek closed on a saved web page, its crash.log `inline_flow.rs:498:32: index out of bounds`). It is the
 /// panic of issue 955: the toolkit's HTML parser gives every paragraph the same element id. 955's way round it covered Markdown
 /// only, and an .html file still went to that parser whole. Here the page goes the same way as a README's HTML blocks: every
 /// block-level tag starts a line of its own, each line loses its tags (links, bold, italic and headings stay, pictures leave their
@@ -419,7 +419,7 @@ mod tests {
         assert!(super::notebook(b"{}").is_err() && super::notebook(b"not json").is_err());
     }
 
-    /// Issue 802: a saved web page reaches DirectLook as Markdown with no tag left; headings, links and paragraphs stay.
+    /// Issue 802: a saved web page reaches Peek as Markdown with no tag left; headings, links and paragraphs stay.
     #[test]
     fn a_web_page_becomes_markdown_with_no_tag_left() {
         let html = "<html><body>\n<!-- saved by SingleFile -->\n<div class=\"x\"><h2>Title</h2><p>First <b>bold</b> line,\n    with an <a href=\"https://e.com/a\">anchor</a>.</p><p>Second</p>\n<ul><li>one</li><li>two</li></ul>\n<img alt=\"Chart\" src=\"data:image/png;base64,AAAA\"></div></body></html>";
@@ -435,9 +435,9 @@ mod tests {
     /// Issue 955: a README's centred header (several HTML blocks) closed the app; it reaches the view as Markdown.
     #[test]
     fn html_blocks_become_markdown_and_the_rest_stays_as_it_is() {
-        let md = "<p align=\"center\">\n  <a href=\"README.md\">English</a> ·\n  <b>Русский</b> ·\n</p>\n\n<h1 align=\"center\">rustyfiles</h1>\n\n<img alt=\"Cover\" src=\"c.png\" width=\"100%\">\n\n# Title\n\nText with <sub>inline</sub> HTML.\n";
+        let md = "<p align=\"center\">\n  <a href=\"README.md\">English</a> ·\n  <b>Русский</b> ·\n</p>\n\n<h1 align=\"center\">MoonFiles</h1>\n\n<img alt=\"Cover\" src=\"c.png\" width=\"100%\">\n\n# Title\n\nText with <sub>inline</sub> HTML.\n";
         let got = tame(md);
-        assert_eq!(got, "[English](README.md) ·\n**Русский** ·\n\n# rustyfiles\n\nCover\n\n# Title\n\nText with <sub>inline</sub> HTML.\n");
+        assert_eq!(got, "[English](README.md) ·\n**Русский** ·\n\n# moonfiles\n\nCover\n\n# Title\n\nText with <sub>inline</sub> HTML.\n");
         assert!(!got.lines().any(|l| l.trim_start().starts_with('<')), "no HTML block is left");
     }
 

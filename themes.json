@@ -3,8 +3,8 @@
     {
       "id": "deep-tide",
       "name": "Deep Tide",
-      "author": "rustyfiles",
-      "by": "rustyfiles",
+      "author": "MoonFiles",
+      "by": "MoonFiles",
       "version": "1.0.0",
       "description": "Deep sea blues with a teal accent, dark first; its light side is pale sea glass.",
       "colors": [
@@ -21,8 +21,8 @@
     {
       "id": "glacier",
       "name": "Glacier",
-      "author": "rustyfiles",
-      "by": "rustyfiles",
+      "author": "MoonFiles",
+      "by": "MoonFiles",
       "version": "1.0.0",
       "description": "Cool greys with a clear blue accent, light first; its dark side is slate.",
       "colors": [
@@ -39,8 +39,8 @@
     {
       "id": "charcoal",
       "name": "Charcoal",
-      "author": "rustyfiles",
-      "by": "rustyfiles",
+      "author": "MoonFiles",
+      "by": "MoonFiles",
       "version": "1.0.0",
       "description": "A neutral charcoal a step darker than the default, with a warm amber accent; its light side is warm stone.",
       "colors": [
@@ -57,8 +57,8 @@
     {
       "id": "ink",
       "name": "Ink",
-      "author": "rustyfiles",
-      "by": "rustyfiles",
+      "author": "MoonFiles",
+      "by": "MoonFiles",
       "version": "1.0.0",
       "description": "Blue-black ink with a cobalt accent, darker than the default but not black; its light side is ink on paper.",
       "colors": [
@@ -75,8 +75,8 @@
     {
       "id": "vampire",
       "name": "Vampire",
-      "author": "rustyfiles",
-      "by": "rustyfiles",
+      "author": "MoonFiles",
+      "by": "MoonFiles",
       "version": "1.0.0",
       "description": "Deep plum with a pink-crimson accent, dark first; its light side is a pale rose.",
       "colors": [
@@ -93,8 +93,8 @@
     {
       "id": "fjord",
       "name": "Fjord",
-      "author": "rustyfiles",
-      "by": "rustyfiles",
+      "author": "MoonFiles",
+      "by": "MoonFiles",
       "version": "1.0.0",
       "description": "Arctic slate with a frost-blue accent, calm and low in contrast, dark first; its light side is snow.",
       "colors": [
@@ -111,8 +111,8 @@
     {
       "id": "paper",
       "name": "Paper",
-      "author": "rustyfiles",
-      "by": "rustyfiles",
+      "author": "MoonFiles",
+      "by": "MoonFiles",
       "version": "1.0.0",
       "description": "Warm cream paper with a terracotta accent, light first; its dark side is sepia night.",
       "colors": [
@@ -129,8 +129,8 @@
     {
       "id": "sage",
       "name": "Sage",
-      "author": "rustyfiles",
-      "by": "rustyfiles",
+      "author": "MoonFiles",
+      "by": "MoonFiles",
       "version": "1.0.0",
       "description": "Soft green-grey with a forest-green accent, light first; its dark side is a deep forest.",
       "colors": [
@@ -147,8 +147,8 @@
     {
       "id": "graphite",
       "name": "Graphite",
-      "author": "rustyfiles",
-      "by": "rustyfiles",
+      "author": "MoonFiles",
+      "by": "MoonFiles",
       "version": "1.0.0",
       "description": "A cool graphite grey a step darker than the default, with a calm sea-green accent; its light side is pale grey.",
       "colors": [
@@ -165,8 +165,8 @@
     {
       "id": "onyx",
       "name": "Onyx",
-      "author": "rustyfiles",
-      "by": "rustyfiles",
+      "author": "MoonFiles",
+      "by": "MoonFiles",
       "version": "1.0.0",
       "description": "A warm near-black, darker than Charcoal but never pure black, with a soft gold accent; its light side is warm ivory.",
       "colors": [
@@ -183,8 +183,8 @@
     {
       "id": "smoke",
       "name": "Smoke",
-      "author": "rustyfiles",
-      "by": "rustyfiles",
+      "author": "MoonFiles",
+      "by": "MoonFiles",
       "version": "1.0.0",
       "description": "A soft charcoal, the lightest of the dark greys, with a gentle lavender accent; its light side is misty lilac grey.",
       "colors": [
@@ -201,8 +201,8 @@
     {
       "id": "espresso",
       "name": "Espresso",
-      "author": "rustyfiles",
-      "by": "rustyfiles",
+      "author": "MoonFiles",
+      "by": "MoonFiles",
       "version": "1.0.0",
       "description": "A brown-tinted charcoal with a copper accent, warm and easy on the eyes at night; its light side is latte.",
       "colors": [
@@ -219,8 +219,8 @@
     {
       "id": "obsidian",
       "name": "Obsidian",
-      "author": "rustyfiles",
-      "by": "rustyfiles",
+      "author": "MoonFiles",
+      "by": "MoonFiles",
       "version": "1.0.0",
       "description": "A deep blue-black with a violet accent; its light side is cool lilac.",
       "colors": [
@@ -237,8 +237,8 @@
     {
       "id": "carbon",
       "name": "Carbon",
-      "author": "rustyfiles",
-      "by": "rustyfiles",
+      "author": "MoonFiles",
+      "by": "MoonFiles",
       "version": "1.0.0",
       "description": "A plain neutral charcoal with no tint at all and a fresh lime accent; its light side is neutral grey.",
       "colors": [
@@ -255,8 +255,8 @@
     {
       "id": "storm",
       "name": "Storm",
-      "author": "rustyfiles",
-      "by": "rustyfiles",
+      "author": "MoonFiles",
+      "by": "MoonFiles",
       "version": "1.0.0",
       "description": "A blue-grey charcoal with a sky-blue accent; its light side is cool and clear.",
       "colors": [

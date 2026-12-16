@@ -1,12 +1,12 @@
-//! rustyfiles' helper for the jobs that need administrator rights.
+//! MoonFiles' helper for the jobs that need administrator rights.
 //!
 //! WHY ONE HELPER BEHIND ONE SWITCH: some features need administrator rights (reading a drive's file table for fast scans, the
 //! Open/Save window in elevated programs, the shortcuts shared by all users...). The user decided on one switch in Settings, off by
-//! default: off, rustyfiles never asks for administrator rights; on, Windows asks once and every such feature works from then on
+//! default: off, MoonFiles never asks for administrator rights; on, Windows asks once and every such feature works from then on
 //! (design: notes/design/2026-12-05-yonetici-anahtari.md).
 //!
 //! HOW "ONCE" STAYS SAFE: "once" means a scheduled task that runs this helper with the highest rights whenever the app asks, without
-//! asking again. rustyfiles itself lies in the user's own folder (`%LOCALAPPDATA%\rustyfiles`), where every program of the user can
+//! asking again. MoonFiles itself lies in the user's own folder (`%LOCALAPPDATA%\moonfiles`), where every program of the user can
 //! write: a task that ran a file from there would let any of them become administrator by replacing that file. So
 //! 1. the switch's one prompt copies this helper into Program Files, where only administrators write, and the task runs that copy only;
 //! 2. the helper does named, narrow jobs only, each checked here ([`Request::parse`]), never a command line or a path of the caller's
@@ -36,11 +36,11 @@ pub mod mft;
 /// 7: the `usbstop` and `usbresume` requests (force-stopping an in-use USB drive and bringing it back, #3065).
 pub const HELPER_VERSION: u32 = 7;
 
-/// The helper's file name, beside `rustyfiles.exe` in the app's folder and in Program Files.
-pub const EXE_NAME: &str = "rustyfiles-elevated.exe";
+/// The helper's file name, beside `moonfiles.exe` in the app's folder and in Program Files.
+pub const EXE_NAME: &str = "moonfiles-elevated.exe";
 
 /// The folder in Program Files that holds the copy the task runs.
-pub const INSTALL_DIR_NAME: &str = "rustyfiles-helper";
+pub const INSTALL_DIR_NAME: &str = "moonfiles-helper";
 
 /// How long the helper waits for the next request before it exits (it is started again by the next request).
 pub const IDLE_EXIT_MS: u64 = 60_000;
@@ -55,12 +55,12 @@ pub mod exit {
 
 /// The scheduled task's name: one per user (another user of the machine turns the switch on for themselves).
 pub fn task_name(sid: &str) -> String {
-    format!("rustyfiles helper {sid}")
+    format!("MoonFiles helper {sid}")
 }
 
 /// The pipe the helper listens on, one per user.
 pub fn pipe_name(sid: &str) -> String {
-    format!(r"\\.\pipe\rustyfiles-elevated-{sid}")
+    format!(r"\\.\pipe\moonfiles-elevated-{sid}")
 }
 
 /// A user's security identifier as Windows writes it (`S-1-5-21-…`): only these characters may go into the task's definition, its
@@ -95,7 +95,7 @@ pub fn task_xml(sid: &str, exe: &str) -> String {
         r#"<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>rustyfiles: does the jobs that need administrator rights when the app asks for one (Settings, Advanced). Turning the switch off there removes this task.</Description>
+    <Description>MoonFiles: does the jobs that need administrator rights when the app asks for one (Settings, Advanced). Turning the switch off there removes this task.</Description>
   </RegistrationInfo>
   <Principals>
     <Principal id="Author">
@@ -533,10 +533,10 @@ mod tests {
 
     #[test]
     fn the_task_runs_the_program_files_copy_with_serve_for_that_user_only() {
-        let x = task_xml(SID, r"C:\Program Files\rustyfiles-helper\rustyfiles-elevated.exe");
+        let x = task_xml(SID, r"C:\Program Files\moonfiles-helper\moonfiles-elevated.exe");
         assert!(x.contains(&format!("<UserId>{SID}</UserId>")));
         assert!(x.contains("<RunLevel>HighestAvailable</RunLevel>"));
-        assert!(x.contains(r"<Command>C:\Program Files\rustyfiles-helper\rustyfiles-elevated.exe</Command>"));
+        assert!(x.contains(r"<Command>C:\Program Files\moonfiles-helper\moonfiles-elevated.exe</Command>"));
         assert!(x.contains("<Arguments>serve</Arguments>"));
         assert!(!x.contains("<Triggers>"), "only started by the app");
         // a path can't break out of the XML

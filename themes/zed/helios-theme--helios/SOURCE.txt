@@ -1,5 +1,0 @@
-Repository: https://github.com/heliosgraphics/helios-theme
-File: themes/helios-theme.json
-Commit: d86df3026824887659f1356ef3828dfeb4ff7eae
-Zed extension: helios-theme
-Licence: MIT (Copyright (c) 2026 Chris Puska)

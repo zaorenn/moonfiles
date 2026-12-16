@@ -537,7 +537,7 @@ impl FolderView {
         if send_to_fits(items, cx) {
             v.push(Item::Sub { hint: None, mnemonic: None, label: t!("Gönder").into(), icon: icon(L::Send), items: Sub::Pending { key: "sendto", fallback: None }, click: None });
         }
-        // (Home's recent item with rustyfiles' own menu too: the folder a recent file is in)
+        // (Home's recent item with MoonFiles' own menu too: the folder a recent file is in)
         if (self.is_search() || matches!(self.location(), Location::Home)) && items.len() == 1 {
             let p = items[0].clone();
             v.push(Item::action(t!("Dosya konumunu aç"), icon(L::FolderOpen), act(me, move |v, _, cx| v.show_location(&p, cx))));
@@ -765,16 +765,16 @@ impl FolderView {
         if mp.convert && !in_archive && let Some(rows) = convert_rows(items) {
             v.push(Item::sub(t!("Dönüştür"), icon(L::Replace), rows));
         }
-        // a .torrent file, with HyperDownload installed: downloaded next to it
+        // a .torrent file, with MoonGet installed: downloaded next to it
         if items.len() == 1
             && items[0].extension().is_some_and(|e| e.eq_ignore_ascii_case("torrent"))
             && items[0].is_file()
-            && crate::addons::installed(crate::hyperdownload::ID).is_some()
+            && crate::addons::installed(crate::moonget::ID).is_some()
         {
             let file = items[0].clone();
-            v.push(Item::action(t!("HyperDownload ile indir"), icon(L::Download), move |_, cx| {
+            v.push(Item::action(t!("MoonGet ile indir"), icon(L::Download), move |_, cx| {
                 let dir = file.parent().map(|d| d.to_path_buf()).unwrap_or_default();
-                crate::hyperdownload::download_torrent(file.clone(), dir, cx)
+                crate::moonget::download_torrent(file.clone(), dir, cx)
             }));
         }
         let extract_from = v.len();
@@ -852,9 +852,9 @@ impl FolderView {
                     .side(L::ShieldCheck, t!("Terminalde yönetici olarak aç"), true, move |_, _| open_terminal_admin(da.clone())),
             );
         }
-        if single_dir && can_open_terminal(&target_dir) && crate::addons::installed(INALTERM).is_some() {
+        if single_dir && can_open_terminal(&target_dir) && crate::addons::installed(MOONTERM).is_some() {
             let d = target_dir.clone();
-            v.push(Item::action(t!("inalterm'de aç"), icon(L::SquareTerminal), move |_, _| open_in_inalterm(d.clone())));
+            v.push(Item::action(t!("MoonTerm'de aç"), icon(L::SquareTerminal), move |_, _| open_in_moonterm(d.clone())));
         }
         if self.home_target().is_some() {
             // Home's recent items: take one off this list (issue 2360). The file stays, and Windows' own recent items are left
@@ -951,8 +951,8 @@ impl FolderView {
         if !in_archive {
             v.push(Item::action(t!("Kısayol yapıştır"), icon(L::ClipboardPaste), act(me, |v, w, cx| v.paste_shortcuts(w, cx))).enabled(rf_win::clipboard::has_files()));
         }
-        // HyperDownload installed: a link downloaded into this folder (it was only in the command palette)
-        if !in_archive && !rf_win::ftp::is_remote(dir) && crate::addons::installed(crate::hyperdownload::ID).is_some() {
+        // MoonGet installed: a link downloaded into this folder (it was only in the command palette)
+        if !in_archive && !rf_win::ftp::is_remote(dir) && crate::addons::installed(crate::moonget::ID).is_some() {
             v.push(Item::action(t!("Bağlantıdan indir…"), icon(L::Download), act(me, |v, w, cx| v.download_from_link(w, cx))));
         }
         let d = dir.to_path_buf();
@@ -981,9 +981,9 @@ impl FolderView {
                     .hint(crate::keymap_editor::menu_keys("Ctrl+Shift+`", cx))
                     .side(L::ShieldCheck, t!("Terminalde yönetici olarak aç"), true, move |_, _| open_terminal_admin(da.clone())),
             );
-            if crate::addons::installed(INALTERM).is_some() {
+            if crate::addons::installed(MOONTERM).is_some() {
                 let d = dir.to_path_buf();
-                v.push(Item::action(t!("inalterm'de aç"), icon(L::SquareTerminal), move |_, _| open_in_inalterm(d.clone())));
+                v.push(Item::action(t!("MoonTerm'de aç"), icon(L::SquareTerminal), move |_, _| open_in_moonterm(d.clone())));
             }
         }
         // the folder organizer: only where the folder has rules
@@ -1317,7 +1317,7 @@ impl FolderView {
                         |w, cx| w.dispatch_action(Box::new(crate::actions::GoSettings), cx),
                     )
                     .hint(crate::keymap_editor::menu_keys("Ctrl+,", cx))),
-                    // (closing the window leaves rustyfiles running with background mode or the Dock: issue 410)
+                    // (closing the window leaves MoonFiles running with background mode or the Dock: issue 410)
                     (MORE_EXIT, Item::action(t!("Çıkış"), icon(L::LogOut), |_, cx| cx.defer(crate::background::quit_all))),
                 ];
                 crate::fluent_menu::without_stray_separators(keyed.into_iter().filter(|(k, _)| k.is_empty() || !left_out(k)).map(|(_, it)| it).collect())
@@ -1535,7 +1535,7 @@ fn convert_targets(items: &[PathBuf]) -> Vec<rf_convert::PictureFormat> {
 }
 
 /// The archive formats a selection of archives can be turned into: zip, 7z and tar.zst, less the one every item already is. Empty
-/// when an item is no archive rustyfiles reads (told by the name, as for pictures).
+/// when an item is no archive MoonFiles reads (told by the name, as for pictures).
 fn archive_convert_targets(items: &[PathBuf]) -> Vec<rf_archive::Format> {
     use rf_archive::Format;
     if items.is_empty() || !items.iter().all(|p| crate::archive_view::is_browsable(p)) {
@@ -2043,8 +2043,8 @@ pub(crate) fn can_open_terminal(dir: &std::path::Path) -> bool {
 }
 
 pub(crate) fn open_terminal(d: PathBuf) {
-    if rf_win::shell::is_inalterm_selected() && crate::addons::installed(INALTERM).is_some() {
-        open_in_inalterm(d);
+    if rf_win::shell::is_moonterm_selected() && crate::addons::installed(MOONTERM).is_some() {
+        open_in_moonterm(d);
         return;
     }
     std::thread::spawn(move || {
@@ -2054,25 +2054,25 @@ pub(crate) fn open_terminal(d: PathBuf) {
     });
 }
 
-/// The terminal add-on's id in `addons.json` (inalterm, `gelenmedya/inalterm`).
-pub(crate) const INALTERM: &str = "inalterm";
+/// The terminal add-on's id in `addons.json` (MoonTerm, `gelenmedya/inalterm`).
+pub(crate) const MOONTERM: &str = "MoonTerm";
 
-/// What inalterm is started with: the folder, and rustyfiles' theme and language, so its window matches from its first frame (as
-/// HyperTask is started, `dock::actions::addon_launch`). The folder is an argument of its own, so a space in it needs no quoting.
-fn inalterm_args(dir: &std::path::Path, lang: &str, theme: crate::settings::ThemePref) -> Vec<std::ffi::OsString> {
+/// What MoonTerm is started with: the folder, and MoonFiles' theme and language, so its window matches from its first frame (as
+/// MoonTask is started, `dock::actions::addon_launch`). The folder is an argument of its own, so a space in it needs no quoting.
+fn moonterm_args(dir: &std::path::Path, lang: &str, theme: crate::settings::ThemePref) -> Vec<std::ffi::OsString> {
     vec!["--cwd".into(), dir.as_os_str().to_owned(), "--theme".into(), theme.code().into(), "--lang".into(), lang.into()]
 }
 
-/// "Open in inalterm": the terminal add-on, started in `d`. Off the UI thread, as [`open_terminal`]; only where a terminal can start.
-pub(crate) fn open_in_inalterm(d: PathBuf) {
-    let args = inalterm_args(&d, crate::i18n::active().code(), crate::settings::theme_override());
+/// "Open in MoonTerm": the terminal add-on, started in `d`. Off the UI thread, as [`open_terminal`]; only where a terminal can start.
+pub(crate) fn open_in_moonterm(d: PathBuf) {
+    let args = moonterm_args(&d, crate::i18n::active().code(), crate::settings::theme_override());
     std::thread::spawn(move || {
         if !can_open_terminal(&d) {
             return;
         }
-        let Some(exe) = crate::addons::program(INALTERM) else { return };
+        let Some(exe) = crate::addons::program(MOONTERM) else { return };
         if let Err(e) = std::process::Command::new(&exe).args(&args).spawn() {
-            log::warn!("inalterm: could not start {}: {e}", exe.display());
+            log::warn!("MoonTerm: could not start {}: {e}", exe.display());
         }
     });
 }
@@ -2310,7 +2310,7 @@ pub(crate) enum CommandOrigin {
 }
 
 thread_local! {
-    /// The programs' commands seen in menus since rustyfiles started, by plain name: their name as shown and the menu they came from.
+    /// The programs' commands seen in menus since MoonFiles started, by plain name: their name as shown and the menu they came from.
     static SEEN: std::cell::RefCell<std::collections::BTreeMap<String, (String, CommandOrigin)>> =
         const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
 }
@@ -2368,7 +2368,7 @@ pub(crate) fn command_key(title: &str, names: &[String]) -> (String, String) {
     (plain_title(&shown), shown)
 }
 
-/// The programs' commands seen in menus since rustyfiles started (Settings › Menu lists them to be hidden): (plain name, name as
+/// The programs' commands seen in menus since MoonFiles started (Settings › Menu lists them to be hidden): (plain name, name as
 /// shown, its menu), in plain name order.
 pub(crate) fn seen_commands() -> Vec<(String, String, CommandOrigin)> {
     SEEN.with(|s| s.borrow().iter().map(|(k, (shown, o))| (k.clone(), shown.clone(), *o)).collect())
@@ -2487,9 +2487,9 @@ mod terminal_tests {
     }
 
     #[test]
-    fn inalterm_gets_the_folder_theme_and_language() {
+    fn moonterm_gets_the_folder_theme_and_language() {
         let dir = Path::new(r"C:\Users\x\a folder");
-        let args = super::inalterm_args(dir, "ru-RU", crate::settings::ThemePref::Black);
+        let args = super::moonterm_args(dir, "ru-RU", crate::settings::ThemePref::Black);
         let want: Vec<std::ffi::OsString> = ["--cwd", r"C:\Users\x\a folder", "--theme", "black", "--lang", "ru-RU"].iter().map(Into::into).collect();
         assert_eq!(args, want, "the folder stays one argument, spaces and all");
     }

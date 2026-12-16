@@ -2,7 +2,7 @@
 //! pure motion/clip helpers for progressive island wiping in [`Style::MergeBar`].
 //!
 //! BACKDROP MODES ([`Style`]):
-//! * [`Style::MergeBar`]: liquid HyperGlass bar that starts from the middle island's exact rounded, bordered glass, stretches smoothly
+//! * [`Style::MergeBar`]: liquid MoonGlass bar that starts from the middle island's exact rounded, bordered glass, stretches smoothly
 //!   outward past the left and right islands (dissolving their facing inner borders and wiping their individual glasses pixel-by-pixel)
 //!   until its rounded ends glide off the screen edges, while expanding vertically to the exact top and bottom pixels of the reserved
 //!   band and dissolving its top/bottom borders to zero — leaving a completely gapless, borderless glass bar.
@@ -46,13 +46,13 @@ use super::layout::{DockEdge, Rect};
 
 const MA_NOACTIVATE: isize = 3;
 
-const CLASS_LAYERED: PCWSTR = w!("rustyfiles.DockBackdropLayered");
-const CLASS_GLASS: PCWSTR = w!("rustyfiles.DockBackdropGlass");
+const CLASS_LAYERED: PCWSTR = w!("MoonFiles.DockBackdropLayered");
+const CLASS_GLASS: PCWSTR = w!("MoonFiles.DockBackdropGlass");
 
 /// Visual style of the backdrop behind the Dock when a window is maximised.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Style {
-    /// Liquid HyperGlass bar stretching from the middle island's bordered capsule to fill the entire reserved band borderlessly.
+    /// Liquid MoonGlass bar stretching from the middle island's bordered capsule to fill the entire reserved band borderlessly.
     MergeBar,
     /// Borderless GPU frosted blur via `rf_win::glass` (with a layered fallback when glass is disabled or unavailable).
     Blur,
@@ -83,7 +83,7 @@ pub struct Spec {
     pub edge: DockEdge,
     pub style: Style,
     pub dark: bool,
-    /// Whether HyperGlass should be used for [`Style::MergeBar`] and [`Style::Blur`] (false when "Solid background" is on).
+    /// Whether MoonGlass should be used for [`Style::MergeBar`] and [`Style::Blur`] (false when "Solid background" is on).
     pub use_glass: bool,
     /// Local shape `[x, y, w, h]` inside `rect` (device px).
     pub shape: [f32; 4],
@@ -93,7 +93,7 @@ pub struct Spec {
     pub rim_edges: [f32; 4],
     /// Overall opacity `0.0..=1.0` (shader opacity for GPU glass backdrops, hardware layered alpha for [`Style::Solid`] and fallback).
     pub alpha: f32,
-    /// Optional RustyFiles theme RGB `(fill_rgb, border_rgb)` for [`Style::Solid`] (None: default system dark/light gradient).
+    /// Optional MoonFiles theme RGB `(fill_rgb, border_rgb)` for [`Style::Solid`] (None: default system dark/light gradient).
     pub solid_theme: Option<(u32, u32)>,
     /// Lowest Dock island HWND on this monitor, so the backdrop sits strictly behind all islands while remaining above maximised windows.
     pub behind_hwnd: isize,
@@ -428,7 +428,7 @@ pub fn lowest_island(hwnds: &[isize]) -> isize {
     lowest
 }
 
-/// Returns whether the HyperGlass backdrop window on `mon` is attached and has presented its first frame (`GlassState::Running`),
+/// Returns whether the MoonGlass backdrop window on `mon` is attached and has presented its first frame (`GlassState::Running`),
 /// or `true` when it already failed (so fallback can proceed without hanging).
 pub fn glass_ready(mon: u32) -> bool {
     let hwnd = list().iter().find(|w| w.mon == mon && w.kind == SurfaceKind::Glass).map(|w| w.hwnd);
@@ -458,7 +458,7 @@ fn lerp_u8(a: u8, b: u8, num: usize, den: usize) -> u8 {
 }
 
 /// Pure pixel renderer for [`Style::Solid`] (painted once at full opacity; borderless seamless gradient from the inner edge out,
-/// or RustyFiles theme fill with a 1 px hairline inner border when `solid_theme` is `Some((fill_rgb, border_rgb))`).
+/// or MoonFiles theme fill with a 1 px hairline inner border when `solid_theme` is `Some((fill_rgb, border_rgb))`).
 pub fn render_solid_pixels(width: usize, height: usize, edge: DockEdge, dark: bool) -> Vec<u32> {
     render_solid_pixels_themed(width, height, edge, dark, None)
 }
@@ -633,7 +633,7 @@ pub fn sync(want: &[Spec]) {
     }
 }
 
-/// Destroys all backdrop windows immediately (detaching any HyperGlass targets cleanly).
+/// Destroys all backdrop windows immediately (detaching any MoonGlass targets cleanly).
 pub fn clear() {
     sync(&[]);
 }

@@ -1,4 +1,4 @@
-//! Settings > Appearance > "App icon": the user's icon on rustyfiles' own shortcuts (the work is `rf_win::app_icon`).
+//! Settings > Appearance > "App icon": the user's icon on MoonFiles' own shortcuts (the work is `rf_win::app_icon`).
 
 use gpui_kit::*;
 

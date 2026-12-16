@@ -1,6 +1,6 @@
 //! Glass: a window background that bends and frosts the live screen behind the window (the experimental "Glass" backdrop).
 //!
-//! ITS OWN CRATE (2026-12-12): it uses nothing of rf-win, and HyperTask, the task manager add-on, draws the same glass through a git
+//! ITS OWN CRATE (2026-12-12): it uses nothing of rf-win, and MoonTask, the task manager add-on, draws the same glass through a git
 //! dependency on this crate alone instead of all of rf-win. rf-win re-exports it, so `rf_win::glass::...` still works everywhere.
 //!
 //! HOW IT WORKS. The screen is captured, the window itself is kept out of that capture (otherwise the glass would bend its own picture),
@@ -57,7 +57,7 @@
 //! backdrop; the mean brightness of the part under the glass is worked out from the same bytes (`luma.rs`), kept per window and given
 //! to the app by [`backdrop_luma`] (the dock picks light or dark text with it). It costs no GPU time: no pass, no copy, no wait.
 //!
-//! `RUSTYFILES_GLASS_STATS=1` makes the engine log, every 5 s per window, how many frames it acquired, how many carried an image, how
+//! `MOONFILES_GLASS_STATS=1` makes the engine log, every 5 s per window, how many frames it acquired, how many carried an image, how
 //! many draws it presented and how many the loop guard skipped, and the average time of the prep and of the glass pass.
 
 // All the D3D / DXGI / DirectComposition calls are `unsafe`; a block around every single one inside the `unsafe fn`s adds noise, not safety.
@@ -226,7 +226,7 @@ pub struct GlassEffects {
     pub clip_rect: Option<[f32; 4]>,
     /// Overall opacity multiplier in 0.0..=1.0 (default 1.0, leaving existing glass unchanged).
     pub opacity: f32,
-    /// Acrylic frosted-blur intensity in `0.0..=1.0` (default `0.0`: regular HyperGlass unchanged; `1.0`: deep creamy Acrylic blur,
+    /// Acrylic frosted-blur intensity in `0.0..=1.0` (default `0.0`: regular MoonGlass unchanged; `1.0`: deep creamy Acrylic blur,
     /// muted saturation, smoky/frost tint, and subtle micro-grain for `Style::Blur`, issue 1065).
     pub acrylic: f32,
     /// Underlying `Style::Blur` Acrylic bar blend in `0.0..=1.0` (default `0.0`: disabled, bit-for-bit unchanged).
@@ -377,7 +377,7 @@ pub(crate) enum Cmd {
 }
 
 impl Cmd {
-    /// A short name for the engine's per-cause turn counters (`RUSTYFILES_GLASS_STATS=1`).
+    /// A short name for the engine's per-cause turn counters (`MOONFILES_GLASS_STATS=1`).
     pub(crate) fn name(&self) -> &'static str {
         match self {
             Cmd::Attach { .. } => "attach",
@@ -415,7 +415,7 @@ static ENGINE: Mutex<Option<Sender<Cmd>>> = Mutex::new(None);
 static LENSES_SENT: Mutex<BTreeMap<(isize, u8), LensSpec>> = Mutex::new(BTreeMap::new());
 /// The look of the glass, one value for the whole process: the engine reads it at every draw, so a window attached later has it too.
 static LOOK: Mutex<LookParams> = Mutex::new(LookParams::DEFAULT);
-/// True while `CaptureMode::Affinity` has temporarily lifted `WDA_EXCLUDEFROMCAPTURE` for Rustyfiles's own snip capture.
+/// True while `CaptureMode::Affinity` has temporarily lifted `WDA_EXCLUDEFROMCAPTURE` for Moonfiles's own snip capture.
 static REVEALING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 pub(crate) fn is_revealing() -> bool {

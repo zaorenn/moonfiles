@@ -47,11 +47,11 @@ fn remembered() -> Option<u32> {
 /// dock has several windows (its islands and panels); the switch to the card's device went through for four of its six windows
 /// ("new GPU device ready" six times, "new swap chain committed" four times in its log), the islands drew nothing, two empty panels
 /// stood in the middle of the screen, and with Explorer's taskbar hidden by the dock there was no taskbar at all. The fast start
-/// was measured with one window only. Every other kind of process (the dock, DirectLook, the Open/Save picker, previews) opens on
+/// was measured with one window only. Every other kind of process (the dock, Peek, the Open/Save picker, previews) opens on
 /// the card, as before 0.8.6.
 pub fn before_app(main_window: bool) {
-    // (`RUSTYFILES_FAST_START=1|0` decides when set: the speed tests and the screen checks pin it either way)
-    let asked = match std::env::var("RUSTYFILES_FAST_START").ok().as_deref().map(str::trim) {
+    // (`MOONFILES_FAST_START=1|0` decides when set: the speed tests and the screen checks pin it either way)
+    let asked = match std::env::var("MOONFILES_FAST_START").ok().as_deref().map(str::trim) {
         Some("1") => true,
         Some("0") => false,
         _ => main_window && wanted(remembered()),

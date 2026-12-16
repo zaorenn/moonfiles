@@ -159,7 +159,7 @@ pub struct Glance {
 }
 
 /// How far an operation is in percent: by its bytes when its engine counts them (a big file, a download), else by its items.
-/// (Discord, a HyperDownload torrent: the status bar said 0% at half way, as a download is one item until it ends; its card, which
+/// (Discord, a MoonGet torrent: the status bar said 0% at half way, as a download is one item until it ends; its card, which
 /// goes by the bytes, said 55%.)
 fn percent_of(done: u32, total: u32, (bytes_done, bytes_total): (u64, u64)) -> Option<u32> {
     if bytes_total > 0 {
@@ -254,7 +254,7 @@ impl Ops {
     }
 
     /// Takes away the finished operations that ended longer ago than Settings › Advanced › "Clear finished operations" allows
-    /// (discussion 700: a rustyfiles that stays open for days kept every card).
+    /// (discussion 700: a MoonFiles that stays open for days kept every card).
     fn drop_old(&mut self, cx: &mut Context<Self>) {
         let hours = cx.global::<crate::settings::Settings>().status_clear_hours;
         if hours > 0 {
@@ -2837,7 +2837,7 @@ fn open_popup(ops: &Entity<Ops>, owner: AnyWindowHandle, cx: &mut App) -> Option
         .ok()?;
     // the popup menus' material when it is not Automatic, as the menus have it (issue 380); an opaque one draws the card
     let material = cx.global::<crate::settings::Settings>().menu_material;
-    // on HyperGlass the panel is on the same glass as the menus (it was Acrylic there)
+    // on MoonGlass the panel is on the same glass as the menus (it was Acrylic there)
     let (liquid, bg) = material.resolve(crate::glass::liquid(owner_hwnd), explorer_style, crate::settings::materials_available(), crate::settings::glass_available());
     let explorer_style = bg == WindowBackgroundAppearance::Opaque;
     let backdrop = if bg == WindowBackgroundAppearance::Blurred { crate::theme::window_material(bg) } else { bg };
@@ -2882,7 +2882,7 @@ struct ScView {
     ops: Entity<Ops>,
     explorer_style: bool,
     focus: FocusHandle,
-    /// The glass behind it on HyperGlass (`None`: Acrylic, or the plain card).
+    /// The glass behind it on MoonGlass (`None`: Acrylic, or the plain card).
     glass: Option<crate::glass_watch::PopupGlass>,
     _glass_watch: Option<Task<()>>,
     _subs: Vec<Subscription>,
@@ -3017,8 +3017,8 @@ fn update_row(p: &Palette) -> Option<AnyElement> {
     use crate::installer::State;
     let store = matches!(crate::installer::state(), State::StoreUpdate);
     let (title, detail, pct, ready) = match crate::installer::state() {
-        State::Downloading(v, pct) => (t!("rustyfiles {v} indiriliyor").replace("{v}", &v), crate::i18n::pct(pct as f32), Some(pct), false),
-        State::Ready(v) => (t!("rustyfiles {v} hazır").replace("{v}", &v), t!("Yeniden başlatınca kurulur").to_string(), None, true),
+        State::Downloading(v, pct) => (t!("MoonFiles {v} indiriliyor").replace("{v}", &v), crate::i18n::pct(pct as f32), Some(pct), false),
+        State::Ready(v) => (t!("MoonFiles {v} hazır").replace("{v}", &v), t!("Yeniden başlatınca kurulur").to_string(), None, true),
         // (the Store edition: told here too; its button opens the Store page instead of restarting)
         State::StoreUpdate => (t!("Microsoft Store'da yeni sürüm var.").to_string(), String::new(), None, true),
         _ => return None,
@@ -3093,9 +3093,9 @@ pub fn update_toast(p: &Palette, picker: bool, dismissed: Option<&str>) -> Optio
     let important = crate::installer::is_important(&v);
     let (edge, sign) = if important { (p.danger, L::TriangleAlert) } else { (p.accent, L::RefreshCw) };
     let (title, line) = if important {
-        (t!("Önemli güncelleme: rustyfiles {v}").replace("{v}", &v), t!("Önemli düzeltmeler içeriyor. Şimdi yeniden başlatın.").to_string())
+        (t!("Önemli güncelleme: MoonFiles {v}").replace("{v}", &v), t!("Önemli düzeltmeler içeriyor. Şimdi yeniden başlatın.").to_string())
     } else {
-        (t!("rustyfiles {v} hazır").replace("{v}", &v), t!("Yeniden başlatınca kurulur").to_string())
+        (t!("MoonFiles {v} hazır").replace("{v}", &v), t!("Yeniden başlatınca kurulur").to_string())
     };
     Some(
         div()

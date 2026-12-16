@@ -1,6 +1,6 @@
-//! What HyperDownload has finished: the "Finished" list of the Downloads page (`downloads_view.rs`). rustyfiles keeps it itself (the
-//! add-on forgets a download once rustyfiles has taken its result), in `<local data>\hyperdownload-history.json`, newest first, at
-//! most [`MAX`] entries. A download's card writes its entry when the file is complete (`hyperdownload::download_source`).
+//! What MoonGet has finished: the "Finished" list of the Downloads page (`downloads_view.rs`). MoonFiles keeps it itself (the
+//! add-on forgets a download once MoonFiles has taken its result), in `<local data>\moonget-history.json`, newest first, at
+//! most [`MAX`] entries. A download's card writes its entry when the file is complete (`moonget::download_source`).
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -31,7 +31,7 @@ pub struct Entry {
 }
 
 fn file() -> Option<PathBuf> {
-    crate::settings::local_data_dir().map(|d| d.join("hyperdownload-history.json"))
+    crate::settings::local_data_dir().map(|d| d.join("moonget-history.json"))
 }
 
 /// The list's change counter.

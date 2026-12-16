@@ -43,7 +43,7 @@ pub const SIZE: (i32, i32) = (1200, 800);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum AppKind {
-    Rustyfiles,
+    Moonfiles,
     Explorer,
     Files,
     FilePilot,
@@ -61,7 +61,7 @@ pub enum AppKind {
 impl AppKind {
     pub fn name(self) -> &'static str {
         match self {
-            AppKind::Rustyfiles => "rustyfiles",
+            AppKind::Moonfiles => "MoonFiles",
             AppKind::Explorer => "File Explorer",
             AppKind::Files => "Files",
             AppKind::FilePilot => "File Pilot",
@@ -395,9 +395,9 @@ impl Drop for Proc {
 }
 
 /// The process `root` and every process whose parent chain leads to it, from one snapshot: the app as the speed test counts it.
-/// Arke keeps its icon, thumbnail and menu work in a child `--shell-host` process, rustyfiles its video thumbnails in a helper:
+/// Arke keeps its icon, thumbnail and menu work in a child `--shell-host` process, MoonFiles its video thumbnails in a helper:
 /// counting the window's own process only left that work out for one and not the other (2026-12-16). Programs an app starts on
-/// their own (rustyfiles' DirectLook, its shell guard) are not its children and are not counted, for any app. A child is only
+/// their own (MoonFiles' Peek, its shell guard) are not its children and are not counted, for any app. A child is only
 /// taken when it was started after its parent, so a parent id that Windows reused does not pull in an unrelated process.
 fn tree(root: u32) -> Vec<u32> {
     use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS};
@@ -473,7 +473,7 @@ pub struct OpenResult {
     /// which counted the owning process only).
     #[serde(default)]
     pub processes: u32,
-    /// The owning process's id: the speed test ends its own background copy of rustyfiles by it, and only that one.
+    /// The owning process's id: the speed test ends its own background copy of MoonFiles by it, and only that one.
     #[serde(default, skip_serializing)]
     pub pid: u32,
 }
@@ -507,7 +507,7 @@ pub fn measure_launch(app: &App, arg: &std::ffi::OsStr, title: &str, quiet: Dura
         cmd.env(k, v);
     }
     // File Explorer's window is the one measured: "Catch Explorer windows" must leave it alone (issue 1326: it was taken over and
-    // opened in rustyfiles, so Explorer's half measured nothing)
+    // opened in MoonFiles, so Explorer's half measured nothing)
     if app.kind == AppKind::Explorer {
         crate::explorer_catch::quiet_for(timeout + Duration::from_secs(2));
     }
@@ -523,12 +523,12 @@ pub fn measure_launch(app: &App, arg: &std::ffi::OsStr, title: &str, quiet: Dura
             anyhow::bail!("{}: no window within {:?}", app.kind.name(), timeout);
         }
         let found = windows().into_iter().find(|w| {
-            // rustyfiles started as its own instance must show its own window, never one of the
+            // MoonFiles started as its own instance must show its own window, never one of the
             // user's copy; started as a single instance, it hands the folder to the running one
             // (the test's own, with the test's settings)
             !before.contains(&w.hwnd)
                 && if app.kind.titles_its_folder() { w.title.contains(&leaf) } else { (w.pid == child_pid || runs_exe(w.pid, &app.exe)) && big_window(w.hwnd) }
-                && (app.kind != AppKind::Rustyfiles || !app.env.iter().any(|(k, _)| k == "RUSTYFILES_MULTI_INSTANCE") || w.pid == child_pid)
+                && (app.kind != AppKind::Moonfiles || !app.env.iter().any(|(k, _)| k == "MOONFILES_MULTI_INSTANCE") || w.pid == child_pid)
         });
         if let Some(w) = found {
             break w;
@@ -628,8 +628,8 @@ pub fn measure_launch(app: &App, arg: &std::ffi::OsStr, title: &str, quiet: Dura
     })
 }
 
-/// Ends the process `pid` if its program is `exe` and it is not this process: the speed test's own copy of rustyfiles that kept
-/// running in the background between its runs (the user's rustyfiles, a different process, is never touched).
+/// Ends the process `pid` if its program is `exe` and it is not this process: the speed test's own copy of MoonFiles that kept
+/// running in the background between its runs (the user's MoonFiles, a different process, is never touched).
 pub fn end_process(pid: u32, exe: &Path) -> bool {
     if pid == 0 || pid == std::process::id() || !runs_exe(pid, exe) {
         return false;
@@ -644,12 +644,12 @@ pub fn exe_version(exe: &Path) -> Option<String> {
     (!v.is_empty()).then(|| v.to_string())
 }
 
-/// Closes the window this run opened; waits up to 5 s. Our own child (rustyfiles started as its own instance) is ended if it is
-/// still there; other apps' processes never are, and neither is a rustyfiles that runs on in the background by its settings (the
+/// Closes the window this run opened; waits up to 5 s. Our own child (MoonFiles started as its own instance) is ended if it is
+/// still there; other apps' processes never are, and neither is a MoonFiles that runs on in the background by its settings (the
 /// "already running" measurement: ending it made every start a cold one).
 fn close(win: isize, child: &mut std::process::Child, app: &App) {
     let kind = app.kind;
-    let own_instance = app.env.iter().any(|(k, _)| k == "RUSTYFILES_MULTI_INSTANCE");
+    let own_instance = app.env.iter().any(|(k, _)| k == "MOONFILES_MULTI_INSTANCE");
     let h = hwnd(win);
     unsafe {
         let _ = PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0));
@@ -658,7 +658,7 @@ fn close(win: isize, child: &mut std::process::Child, app: &App) {
     while unsafe { IsWindow(Some(h)) }.as_bool() && t.elapsed() < Duration::from_secs(5) {
         std::thread::sleep(Duration::from_millis(30));
     }
-    if kind == AppKind::Rustyfiles && own_instance {
+    if kind == AppKind::Moonfiles && own_instance {
         if t.elapsed() >= Duration::from_secs(5) || matches!(child.try_wait(), Ok(None)) {
             let deadline = Instant::now() + Duration::from_secs(3);
             while matches!(child.try_wait(), Ok(None)) && Instant::now() < deadline {
@@ -726,13 +726,13 @@ pub fn shell_copy_quiet(sources: &[PathBuf], dest_dir: &Path) -> anyhow::Result<
 
 #[cfg(test)]
 mod tests {
-    /// Issue 1326: with "Catch Explorer windows" on, a test folder opened in rustyfiles itself, its window was titled "rf-bench ..."
+    /// Issue 1326: with "Catch Explorer windows" on, a test folder opened in MoonFiles itself, its window was titled "rf-bench ..."
     /// and the end of the open phase closed it with the others: the app quit in the middle of the test. Our own windows never go.
     #[test]
-    fn the_test_never_closes_rustyfiles_own_windows() {
+    fn the_test_never_closes_moonfiles_own_windows() {
         use super::{Win, to_close};
         let w = |hwnd, pid, title: &str| Win { hwnd, pid, title: title.into() };
-        let wins = [w(1, 10, "rf-bench 100000 - File Explorer"), w(2, 20, "bench/rf-bench 100000 - rustyfiles"), w(3, 10, "Downloads")];
+        let wins = [w(1, 10, "rf-bench 100000 - File Explorer"), w(2, 20, "bench/rf-bench 100000 - MoonFiles"), w(3, 10, "Downloads")];
         assert_eq!(to_close(&wins, 20), vec![1]);
     }
 
@@ -930,7 +930,7 @@ pub fn close_test_windows() -> usize {
 }
 
 /// The test folders' windows of other programs: never one of this process (issue 1326: a folder the Explorer catch had opened in
-/// rustyfiles itself carries the test folder's name too, and closing it quit the app in the middle of the test).
+/// MoonFiles itself carries the test folder's name too, and closing it quit the app in the middle of the test).
 fn to_close(wins: &[Win], own_pid: u32) -> Vec<isize> {
     wins.iter().filter(|w| w.pid != own_pid && is_test_title(&w.title)).map(|w| w.hwnd).collect()
 }

@@ -1,7 +1,7 @@
-//! Issue #3: memory left behind by each closed window while rustyfiles keeps running in the
+//! Issue #3: memory left behind by each closed window while MoonFiles keeps running in the
 //! background. Opens a window on `<folder>` through a second launch, closes it with WM_CLOSE,
 //! and prints the primary process' private bytes / working set / handles after every close.
-//! `cargo run --release -p rf-win --example window_leak -- <rustyfiles.exe> <folder> <windows>`
+//! `cargo run --release -p rf-win --example window_leak -- <moonfiles.exe> <folder> <windows>`
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -11,7 +11,7 @@ use rf_win::bench::{post_close, process_memory, windows_of};
 
 fn main() -> anyhow::Result<()> {
     let mut a = std::env::args().skip(1);
-    let exe = PathBuf::from(a.next().expect("rustyfiles.exe"));
+    let exe = PathBuf::from(a.next().expect("moonfiles.exe"));
     let folder = PathBuf::from(a.next().expect("folder"));
     let count: usize = a.next().map_or(12, |s| s.parse().unwrap());
     let cfg = std::env::temp_dir().join("rf-window-leak-cfg");
@@ -19,12 +19,12 @@ fn main() -> anyhow::Result<()> {
     std::fs::create_dir_all(&cfg)?;
     std::fs::write(
         cfg.join("settings.toml"),
-        "restore_session = false\nrun_in_background = true\nauto_update = false\nstar_asked = true\nstarts = 5\nname_index = false\ndirectlook_enabled = false\n",
+        "restore_session = false\nrun_in_background = true\nauto_update = false\nstar_asked = true\nstarts = 5\nname_index = false\npeek_enabled = false\n",
     )?;
     let log = std::env::temp_dir().join("rf-window-leak.log");
     let launch = |first: bool| -> anyhow::Result<std::process::Child> {
         let mut c = Command::new(&exe);
-        c.arg(&folder).env("RUSTYFILES_CONFIG_DIR", &cfg).env("RUSTYFILES_MUTE", "1");
+        c.arg(&folder).env("MOONFILES_CONFIG_DIR", &cfg).env("MOONFILES_MUTE", "1");
         if first {
             c.env("RUST_LOG", "info").stderr(std::fs::File::create(&log)?);
         }

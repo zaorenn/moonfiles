@@ -119,7 +119,7 @@ fn on_drive(root: &Path, letter: char) -> bool {
 /// showed this process holding `\\?\D:\` as "a folder being watched"). A volume with no change journal (exFAT, FAT32) is followed
 /// with a recursive watcher on its root, which keeps the root open for good. A tab on the drive goes Home when the drive is to be
 /// removed; this watcher did not hear of it, so an indexed external disk without a journal could never be ejected while
-/// rustyfiles ran, from its own sidebar or from Windows. Not covered: a walk of the drive that is running at that moment (it
+/// MoonFiles ran, from its own sidebar or from Windows. Not covered: a walk of the drive that is running at that moment (it
 /// holds folders open until it ends).
 pub fn release_drive(letter: char) -> usize {
     let slots: Vec<Arc<Slot>> = service().lock().as_ref().map(|s| s.slots.clone()).unwrap_or_default();
@@ -144,7 +144,7 @@ fn release(slot: &Slot) {
 
 /// How long nobody has touched the keyboard or mouse before a walk that can wait starts: a walk reads the whole drive (minutes and
 /// audible on a hard drive, a burst on every core on an SSD). WHY (Discord, 2026-11-23: fans at full speed for days on an older PC
-/// with hard drives, gone once rustyfiles was uninstalled).
+/// with hard drives, gone once MoonFiles was uninstalled).
 const IDLE_BEFORE_WALK: Duration = Duration::from_secs(60);
 
 /// How often a network root (SMB) is walked again whole: its change reports cannot be counted on
@@ -192,7 +192,7 @@ fn wait_until_idle(root: &Path, cancel: &AtomicBool) -> bool {
 /// nothing is walked again inside that window, so a machine that is busy for its own reasons
 /// is never whole-walked over and over by us.
 ///
-/// WHY (issue 2839: rustyfiles burning CPU and metadata I/O for hours while sitting idle in
+/// WHY (issue 2839: MoonFiles burning CPU and metadata I/O for hours while sitting idle in
 /// the dock, no file operation by the user, ~157k "other" I/O operations a second and
 /// several cores). A non-journaled root is followed by a recursive watcher and refreshed
 /// once a second from it, and a volume that is busy for its own reasons (a sync client's
@@ -757,7 +757,7 @@ fn is_cloud_drive(root: &Path) -> bool {
 ///
 /// NOT AN EXTERNAL DISK (issue 622: "the drive is in use" at every eject). Windows calls a USB hard disk fixed, so it was indexed
 /// like an internal one, and the index keeps a handle on the root of every drive it follows (seen on this PC with a handle list:
-/// one on each indexed drive's root for as long as rustyfiles runs). A drive with an open handle cannot be ejected. A disk picked
+/// one on each indexed drive's root for as long as MoonFiles runs). A drive with an open handle cannot be ejected. A disk picked
 /// by its letter in Settings is still indexed, whatever it is.
 fn indexed_by_itself(d: &crate::drives::Drive) -> bool {
     d.kind == crate::drives::DriveKind::Fixed && !d.external && matches!(d.fs.to_ascii_uppercase().as_str(), "NTFS" | "REFS")

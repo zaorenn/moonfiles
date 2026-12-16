@@ -110,7 +110,7 @@ impl Wallpaper {
 
     /// [`Self::pictures`] with the disk asked (`readable`: the file can be opened), for whoever draws the picture.
     ///
-    /// WHY (Discord, 2026-12-16: a black desktop on every screen with rustyfiles as the shell, whatever picture was set). The desktop's
+    /// WHY (Discord, 2026-12-16: a black desktop on every screen with MoonFiles as the shell, whatever picture was set). The desktop's
     /// own value is written by Explorer. With no Explorer nothing updates it: a picture set through the system call only reaches
     /// `WallPaper`, and the desktop's value went on naming an older picture that was no longer there, so the colour was drawn for
     /// good. Two rules follow. A `WallPaper` that is not Windows' transcoded copy is an original itself and the last word. And a

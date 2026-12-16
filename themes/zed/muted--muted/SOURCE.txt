@@ -1,5 +1,0 @@
-Repository: https://github.com/arifzeeshan/Muted
-File: themes/Muted.json
-Commit: 9af5222add325a10314f54d2269a5f7ced238a6c
-Zed extension: muted
-Licence: MIT (see LICENSE)

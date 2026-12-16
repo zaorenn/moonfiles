@@ -1141,16 +1141,16 @@
   "en": "Default file manager (experimental)"
  },
  {
-  "id": "e67eea17",
-  "key": "Klasörler ve Win+E rustyfiles ile açılır. Önce scripts\\install.ps1 ile kurun (şu an derleme klasöründen çalışıyor).",
-  "tr": "Klasörler ve Win+E rustyfiles ile açılır. Önce scripts\\install.ps1 ile kurun (şu an derleme klasöründen çalışıyor).",
-  "en": "Folders and Win+E open in rustyfiles. Install it first with scripts\\install.ps1 (currently running from the build folder)."
+  "id": "6ef0d7e5",
+  "key": "Klasörler ve Win+E MoonFiles ile açılır. Önce scripts\\install.ps1 ile kurun (şu an derleme klasöründen çalışıyor).",
+  "tr": "Klasörler ve Win+E MoonFiles ile açılır. Önce scripts\\install.ps1 ile kurun (şu an derleme klasöründen çalışıyor).",
+  "en": "Folders and Win+E open in MoonFiles. Install it first with scripts\\install.ps1 (currently running from the build folder)."
  },
  {
-  "id": "86ffdbca",
-  "key": "Klasörler ve Win+E rustyfiles ile açılır. Yalnızca bu kullanıcı için, istediğiniz an geri alınır.",
-  "tr": "Klasörler ve Win+E rustyfiles ile açılır. Yalnızca bu kullanıcı için, istediğiniz an geri alınır.",
-  "en": "Folders and Win+E open in rustyfiles. Applies to this user only and can be reverted at any time."
+  "id": "ae8a652c",
+  "key": "Klasörler ve Win+E MoonFiles ile açılır. Yalnızca bu kullanıcı için, istediğiniz an geri alınır.",
+  "tr": "Klasörler ve Win+E MoonFiles ile açılır. Yalnızca bu kullanıcı için, istediğiniz an geri alınır.",
+  "en": "Folders and Win+E open in MoonFiles. Applies to this user only and can be reverted at any time."
  },
  {
   "id": "e733698e",
@@ -1255,16 +1255,16 @@
   "en": "Copying from archive:"
  },
  {
-  "id": "ca7298dc",
-  "key": "Arşivleri rustyfiles ile aç",
-  "tr": "Arşivleri rustyfiles ile aç",
-  "en": "Open archives with rustyfiles"
+  "id": "e3886c5e",
+  "key": "Arşivleri MoonFiles ile aç",
+  "tr": "Arşivleri MoonFiles ile aç",
+  "en": "Open archives with MoonFiles"
  },
  {
-  "id": "ea38eca8",
-  "key": "Zip, 7z, rar, tar için varsayılan uygulama Windows'ta seçilir. Açılan sayfada rustyfiles'ı varsayılan yapın.",
-  "tr": "Zip, 7z, rar, tar için varsayılan uygulama Windows'ta seçilir. Açılan sayfada rustyfiles'ı varsayılan yapın.",
-  "en": "The default app for zip, 7z, rar and tar is chosen in Windows. Make rustyfiles the default on the page that opens."
+  "id": "db31c38a",
+  "key": "Zip, 7z, rar, tar için varsayılan uygulama Windows'ta seçilir. Açılan sayfada MoonFiles'ı varsayılan yapın.",
+  "tr": "Zip, 7z, rar, tar için varsayılan uygulama Windows'ta seçilir. Açılan sayfada MoonFiles'ı varsayılan yapın.",
+  "en": "The default app for zip, 7z, rar and tar is chosen in Windows. Make MoonFiles the default on the page that opens."
  },
  {
   "id": "819bdc03",
@@ -2473,16 +2473,16 @@
   "en": "Self-reported result · free and open source · Windows"
  },
  {
-  "id": "2220b7a5",
-  "key": "rustyfiles {v} indiriliyor",
-  "tr": "rustyfiles {v} indiriliyor",
-  "en": "Downloading rustyfiles {v}"
+  "id": "0df76f6f",
+  "key": "MoonFiles {v} indiriliyor",
+  "tr": "MoonFiles {v} indiriliyor",
+  "en": "Downloading MoonFiles {v}"
  },
  {
-  "id": "7daa795d",
-  "key": "rustyfiles {v} hazır",
-  "tr": "rustyfiles {v} hazır",
-  "en": "rustyfiles {v} is ready"
+  "id": "3e463963",
+  "key": "MoonFiles {v} hazır",
+  "tr": "MoonFiles {v} hazır",
+  "en": "MoonFiles {v} is ready"
  },
  {
   "id": "099cc52a",
@@ -2797,28 +2797,28 @@
   "en": "Couldn't copy to the clipboard"
  },
  {
-  "id": "cf1e0c2e",
-  "key": "rustyfiles bilgisayarımda 100.000 dosyalık klasörü {ours} sürede açtı, Dosya Gezgini {theirs}.",
-  "tr": "rustyfiles bilgisayarımda 100.000 dosyalık klasörü {ours} sürede açtı, Dosya Gezgini {theirs}.",
-  "en": "rustyfiles opened a 100,000-file folder on my PC in {ours}. File Explorer took {theirs}."
+  "id": "3a4b0ea0",
+  "key": "MoonFiles bilgisayarımda 100.000 dosyalık klasörü {ours} sürede açtı, Dosya Gezgini {theirs}.",
+  "tr": "MoonFiles bilgisayarımda 100.000 dosyalık klasörü {ours} sürede açtı, Dosya Gezgini {theirs}.",
+  "en": "MoonFiles opened a 100,000-file folder on my PC in {ours}. File Explorer took {theirs}."
  },
  {
-  "id": "f8fbf8fa",
-  "key": "rustyfiles bu bilgisayarda büyük klasörü Dosya Gezgini'nden {x} hızlı açtı.",
-  "tr": "rustyfiles bu bilgisayarda büyük klasörü Dosya Gezgini'nden {x} hızlı açtı.",
-  "en": "On this PC, rustyfiles opened the big folder {x} faster than File Explorer."
+  "id": "fe3d5934",
+  "key": "MoonFiles bu bilgisayarda büyük klasörü Dosya Gezgini'nden {x} hızlı açtı.",
+  "tr": "MoonFiles bu bilgisayarda büyük klasörü Dosya Gezgini'nden {x} hızlı açtı.",
+  "en": "On this PC, MoonFiles opened the big folder {x} faster than File Explorer."
  },
  {
-  "id": "cee01668",
-  "key": "rustyfiles motorları ve Windows",
-  "tr": "rustyfiles motorları ve Windows",
-  "en": "rustyfiles' engines and Windows'"
+  "id": "f3a45c7a",
+  "key": "MoonFiles motorları ve Windows",
+  "tr": "MoonFiles motorları ve Windows",
+  "en": "MoonFiles' engines and Windows'"
  },
  {
-  "id": "8fcddc58",
-  "key": "rustyfiles: Windows için hızlı, ücretsiz ve açık kaynak dosya yöneticisi.",
-  "tr": "rustyfiles: Windows için hızlı, ücretsiz ve açık kaynak dosya yöneticisi.",
-  "en": "rustyfiles: a fast, free and open-source file manager for Windows."
+  "id": "8cb7e99a",
+  "key": "MoonFiles: Windows için hızlı, ücretsiz ve açık kaynak dosya yöneticisi.",
+  "tr": "MoonFiles: Windows için hızlı, ücretsiz ve açık kaynak dosya yöneticisi.",
+  "en": "MoonFiles: a fast, free and open-source file manager for Windows."
  },
  {
   "id": "74633f5a",
@@ -2923,10 +2923,10 @@
   "en": "Each app opens the same folders in turn; time, CPU and memory are measured. Other apps' windows open and close during the test: don't touch the mouse or keyboard. It takes about 5–10 minutes; the test files are made the first time (~1.3 GB, in local app data)."
  },
  {
-  "id": "252ff602",
-  "key": "rustyfiles ücretsiz ve tek kişinin emeği. Beğendiysen GitHub'da bir yıldız ver: başkalarının da bulmasına yardım eder.",
-  "tr": "rustyfiles ücretsiz ve tek kişinin emeği. Beğendiysen GitHub'da bir yıldız ver: başkalarının da bulmasına yardım eder.",
-  "en": "rustyfiles is free and made by one person. If you like it, star it on GitHub: it helps others find it."
+  "id": "88774b54",
+  "key": "MoonFiles ücretsiz ve tek kişinin emeği. Beğendiysen GitHub'da bir yıldız ver: başkalarının da bulmasına yardım eder.",
+  "tr": "MoonFiles ücretsiz ve tek kişinin emeği. Beğendiysen GitHub'da bir yıldız ver: başkalarının da bulmasına yardım eder.",
+  "en": "MoonFiles is free and made by one person. If you like it, star it on GitHub: it helps others find it."
  },
  {
   "id": "c0ac6ae1",
@@ -3523,10 +3523,10 @@
   "en": "Checking…"
  },
  {
-  "id": "a28aaea5",
-  "key": "rustyfiles güncel.",
-  "tr": "rustyfiles güncel.",
-  "en": "rustyfiles is up to date."
+  "id": "226015a7",
+  "key": "MoonFiles güncel.",
+  "tr": "MoonFiles güncel.",
+  "en": "MoonFiles is up to date."
  },
  {
   "id": "809a61d8",
@@ -3595,10 +3595,10 @@
   "en": "Star it on GitHub"
  },
  {
-  "id": "30b905e5",
-  "key": "rustyfiles işinize yarıyorsa başkalarının da bulmasına yardım eder.",
-  "tr": "rustyfiles işinize yarıyorsa başkalarının da bulmasına yardım eder.",
-  "en": "If rustyfiles is useful to you, it helps others find it."
+  "id": "d0657c13",
+  "key": "MoonFiles işinize yarıyorsa başkalarının da bulmasına yardım eder.",
+  "tr": "MoonFiles işinize yarıyorsa başkalarının da bulmasına yardım eder.",
+  "en": "If MoonFiles is useful to you, it helps others find it."
  },
  {
   "id": "fb2db8ea",
@@ -3619,10 +3619,10 @@
   "en": "Update ready"
  },
  {
-  "id": "bc982215",
-  "key": "rustyfiles işinize yarıyor mu? GitHub'da bir yıldız, başkalarının da bulmasına yardım eder.",
-  "tr": "rustyfiles işinize yarıyor mu? GitHub'da bir yıldız, başkalarının da bulmasına yardım eder.",
-  "en": "Enjoying rustyfiles? A star on GitHub helps others find it."
+  "id": "1a774913",
+  "key": "MoonFiles işinize yarıyor mu? GitHub'da bir yıldız, başkalarının da bulmasına yardım eder.",
+  "tr": "MoonFiles işinize yarıyor mu? GitHub'da bir yıldız, başkalarının da bulmasına yardım eder.",
+  "en": "Enjoying MoonFiles? A star on GitHub helps others find it."
  },
  {
   "id": "86fc237f",
@@ -3637,22 +3637,22 @@
   "en": "Don't show again"
  },
  {
-  "id": "6685455e",
-  "key": "Aç / Kaydet pencerelerinde rustyfiles",
-  "tr": "Aç / Kaydet pencerelerinde rustyfiles",
-  "en": "rustyfiles in Open / Save dialogs"
+  "id": "5ad2c74a",
+  "key": "Aç / Kaydet pencerelerinde MoonFiles",
+  "tr": "Aç / Kaydet pencerelerinde MoonFiles",
+  "en": "MoonFiles in Open / Save dialogs"
  },
  {
-  "id": "17d99477",
-  "key": "Uygulamaların dosya açma, kaydetme ve klasör seçme pencereleri rustyfiles ile açılır. Pencereye kendi seçeneklerini ekleyen uygulamalarda Windows'un penceresi açılır. Açık uygulamalarda, yeniden başlatınca geçerli olur.",
-  "tr": "Uygulamaların dosya açma, kaydetme ve klasör seçme pencereleri rustyfiles ile açılır. Pencereye kendi seçeneklerini ekleyen uygulamalarda Windows'un penceresi açılır. Açık uygulamalarda, yeniden başlatınca geçerli olur.",
-  "en": "Apps' open, save and select-folder dialogs open in rustyfiles. Apps that add their own options to the dialog keep Windows' one. Apps already running pick it up once restarted."
+  "id": "b4a9dd0b",
+  "key": "Uygulamaların dosya açma, kaydetme ve klasör seçme pencereleri MoonFiles ile açılır. Pencereye kendi seçeneklerini ekleyen uygulamalarda Windows'un penceresi açılır. Açık uygulamalarda, yeniden başlatınca geçerli olur.",
+  "tr": "Uygulamaların dosya açma, kaydetme ve klasör seçme pencereleri MoonFiles ile açılır. Pencereye kendi seçeneklerini ekleyen uygulamalarda Windows'un penceresi açılır. Açık uygulamalarda, yeniden başlatınca geçerli olur.",
+  "en": "Apps' open, save and select-folder dialogs open in MoonFiles. Apps that add their own options to the dialog keep Windows' one. Apps already running pick it up once restarted."
  },
  {
-  "id": "dc29599a",
-  "key": "rustyfiles_dialog.dll bulunamadı: rustyfiles'ı kurulum betiğiyle kurun.",
-  "tr": "rustyfiles_dialog.dll bulunamadı: rustyfiles'ı kurulum betiğiyle kurun.",
-  "en": "rustyfiles_dialog.dll is missing: install rustyfiles with the install script."
+  "id": "3eb49528",
+  "key": "moonfiles_dialog.dll bulunamadı: MoonFiles'ı kurulum betiğiyle kurun.",
+  "tr": "moonfiles_dialog.dll bulunamadı: MoonFiles'ı kurulum betiğiyle kurun.",
+  "en": "moonfiles_dialog.dll is missing: install MoonFiles with the install script."
  },
  {
   "id": "95e66d77",
@@ -3739,10 +3739,10 @@
   "en": "pages"
  },
  {
-  "id": "3c2c53b2",
-  "key": "Bu PDF parola ile korunuyor; DirectLook parolalı PDF'leri henüz açmıyor.",
-  "tr": "Bu PDF parola ile korunuyor; DirectLook parolalı PDF'leri henüz açmıyor.",
-  "en": "This PDF is protected with a password; DirectLook doesn't open those yet."
+  "id": "20f14bcd",
+  "key": "Bu PDF parola ile korunuyor; Peek parolalı PDF'leri henüz açmıyor.",
+  "tr": "Bu PDF parola ile korunuyor; Peek parolalı PDF'leri henüz açmıyor.",
+  "en": "This PDF is protected with a password; Peek doesn't open those yet."
  },
  {
   "id": "3d70725f",
@@ -4364,10 +4364,10 @@
   "en": "settings.toml opens in a text editor"
  },
  {
-  "id": "346e8945",
-  "key": "Windows başladığında rustyfiles'ı aç",
-  "tr": "Windows başladığında rustyfiles'ı aç",
-  "en": "Open rustyfiles when Windows starts"
+  "id": "bbc7eab9",
+  "key": "Windows başladığında MoonFiles'ı aç",
+  "tr": "Windows başladığında MoonFiles'ı aç",
+  "en": "Open MoonFiles when Windows starts"
  },
  {
   "id": "e6672c8e",
@@ -4982,16 +4982,16 @@
   "en": "Notify when long operations finish"
  },
  {
-  "id": "05fcfc72",
-  "key": "Kopyalama, taşıma, sıkıştırma 10 saniyeden uzun sürdüyse ve rustyfiles önde değilse",
-  "tr": "Kopyalama, taşıma, sıkıştırma 10 saniyeden uzun sürdüyse ve rustyfiles önde değilse",
-  "en": "When copying, moving or compressing took over 10 seconds and rustyfiles isn't in front"
+  "id": "890571bc",
+  "key": "Kopyalama, taşıma, sıkıştırma 10 saniyeden uzun sürdüyse ve MoonFiles önde değilse",
+  "tr": "Kopyalama, taşıma, sıkıştırma 10 saniyeden uzun sürdüyse ve MoonFiles önde değilse",
+  "en": "When copying, moving or compressing took over 10 seconds and MoonFiles isn't in front"
  },
  {
-  "id": "bcbb332c",
-  "key": "rustyfiles'ı aç",
-  "tr": "rustyfiles'ı aç",
-  "en": "Open rustyfiles"
+  "id": "5581bbd6",
+  "key": "MoonFiles'ı aç",
+  "tr": "MoonFiles'ı aç",
+  "en": "Open MoonFiles"
  },
  {
   "id": "26a92876",
@@ -5408,10 +5408,10 @@
   "en": "This image could not be opened"
  },
  {
-  "id": "7c98a34c",
-  "key": "rustyfiles'ta aç",
-  "tr": "rustyfiles'ta aç",
-  "en": "Open in rustyfiles"
+  "id": "a057a396",
+  "key": "MoonFiles'ta aç",
+  "tr": "MoonFiles'ta aç",
+  "en": "Open in MoonFiles"
  },
  {
   "id": "69c2d458",
@@ -5469,10 +5469,10 @@
   "en": "Preview with Space in Explorer and on the desktop too"
  },
  {
-  "id": "effdf47b",
-  "key": "Açılınca rustyfiles arka planda çalışır ve Windows başladığında açılır (bildirim alanında simge)",
-  "tr": "Açılınca rustyfiles arka planda çalışır ve Windows başladığında açılır (bildirim alanında simge)",
-  "en": "When on, rustyfiles keeps running in the background and opens when Windows starts (icon in the notification area)"
+  "id": "2cbadb77",
+  "key": "Açılınca MoonFiles arka planda çalışır ve Windows başladığında açılır (bildirim alanında simge)",
+  "tr": "Açılınca MoonFiles arka planda çalışır ve Windows başladığında açılır (bildirim alanında simge)",
+  "en": "When on, MoonFiles keeps running in the background and opens when Windows starts (icon in the notification area)"
  },
  {
   "id": "38e53d30",
@@ -5613,40 +5613,40 @@
   "en": "settings.toml: look_ext_blocklist (e.g. \".insv;.iso\")"
  },
  {
-  "id": "665a6660",
-  "key": "DirectLook ayarları",
-  "tr": "DirectLook ayarları",
-  "en": "DirectLook settings"
+  "id": "3d408101",
+  "key": "Peek ayarları",
+  "tr": "Peek ayarları",
+  "en": "Peek settings"
  },
  {
-  "id": "f7b48006",
-  "key": "DirectLook'u kullan",
-  "tr": "DirectLook'u kullan",
-  "en": "Use DirectLook"
+  "id": "c75ee139",
+  "key": "Peek'u kullan",
+  "tr": "Peek'u kullan",
+  "en": "Use Peek"
  },
  {
-  "id": "1a86cf38",
-  "key": "Boşluk ile önizleme. Ayrı bir program olarak çalışır: rustyfiles'ı yavaşlatmaz, biri kapanınca öteki etkilenmez.",
-  "tr": "Boşluk ile önizleme. Ayrı bir program olarak çalışır: rustyfiles'ı yavaşlatmaz, biri kapanınca öteki etkilenmez.",
-  "en": "Preview with Space. Runs as a separate program: it doesn't slow rustyfiles down, and if one closes the other is unaffected."
+  "id": "3c1277f4",
+  "key": "Boşluk ile önizleme. Ayrı bir program olarak çalışır: MoonFiles'ı yavaşlatmaz, biri kapanınca öteki etkilenmez.",
+  "tr": "Boşluk ile önizleme. Ayrı bir program olarak çalışır: MoonFiles'ı yavaşlatmaz, biri kapanınca öteki etkilenmez.",
+  "en": "Preview with Space. Runs as a separate program: it doesn't slow MoonFiles down, and if one closes the other is unaffected."
  },
  {
-  "id": "8a926ab5",
-  "key": "DirectLook arka planda çalışır ve Windows başladığında açılır (bildirim alanında simge); rustyfiles kapalıyken de",
-  "tr": "DirectLook arka planda çalışır ve Windows başladığında açılır (bildirim alanında simge); rustyfiles kapalıyken de",
-  "en": "DirectLook keeps running in the background and opens when Windows starts (icon in the notification area), even while rustyfiles is closed"
+  "id": "d0fbcda4",
+  "key": "Peek arka planda çalışır ve Windows başladığında açılır (bildirim alanında simge); MoonFiles kapalıyken de",
+  "tr": "Peek arka planda çalışır ve Windows başladığında açılır (bildirim alanında simge); MoonFiles kapalıyken de",
+  "en": "Peek keeps running in the background and opens when Windows starts (icon in the notification area), even while MoonFiles is closed"
  },
  {
-  "id": "9605c848",
-  "key": "directlook.toml: look_ext_blocklist (ör. \".insv;.iso\")",
-  "tr": "directlook.toml: look_ext_blocklist (ör. \".insv;.iso\")",
-  "en": "directlook.toml: look_ext_blocklist (e.g. \".insv;.iso\")"
+  "id": "62af3773",
+  "key": "peek.toml: look_ext_blocklist (ör. \".insv;.iso\")",
+  "tr": "peek.toml: look_ext_blocklist (ör. \".insv;.iso\")",
+  "en": "peek.toml: look_ext_blocklist (e.g. \".insv;.iso\")"
  },
  {
-  "id": "14192177",
-  "key": "DirectLook",
-  "tr": "DirectLook",
-  "en": "DirectLook"
+  "id": "15f4983e",
+  "key": "Peek",
+  "tr": "Peek",
+  "en": "Peek"
  },
  {
   "id": "36808bc4",
@@ -6098,10 +6098,10 @@
   "en": "Log file"
  },
  {
-  "id": "badacddf",
-  "key": "Uyarılar ve hatalar rustyfiles.log dosyasına yazılır (en çok 1 MB; dolunca eskisi .old olur). Bir sorunu bildirirken eklenebilir.",
-  "tr": "Uyarılar ve hatalar rustyfiles.log dosyasına yazılır (en çok 1 MB; dolunca eskisi .old olur). Bir sorunu bildirirken eklenebilir.",
-  "en": "Warnings and errors are written to rustyfiles.log (1 MB at most; a full one becomes .old). It can be attached when reporting a problem."
+  "id": "23a8c3db",
+  "key": "Uyarılar ve hatalar moonfiles.log dosyasına yazılır (en çok 1 MB; dolunca eskisi .old olur). Bir sorunu bildirirken eklenebilir.",
+  "tr": "Uyarılar ve hatalar moonfiles.log dosyasına yazılır (en çok 1 MB; dolunca eskisi .old olur). Bir sorunu bildirirken eklenebilir.",
+  "en": "Warnings and errors are written to moonfiles.log (1 MB at most; a full one becomes .old). It can be attached when reporting a problem."
  },
  {
   "id": "234605c0",
@@ -6374,10 +6374,10 @@
   "en": "Show the dock (experimental)"
  },
  {
-  "id": "c9f93dc1",
-  "key": "Ekranın altında üç yüzen ada: Başlat ve arama, uygulamalar, sistem simgeleri ve saat. Ayrı bir süreç olarak çalışır ve rustyfiles kapansa da açık kalır; Windows görev çubuğuna dokunmaz.",
-  "tr": "Ekranın altında üç yüzen ada: Başlat ve arama, uygulamalar, sistem simgeleri ve saat. Ayrı bir süreç olarak çalışır ve rustyfiles kapansa da açık kalır; Windows görev çubuğuna dokunmaz.",
-  "en": "Three floating islands at the bottom of the screen: Start and search, apps, system icons and the clock. It runs as a process of its own and stays open when rustyfiles closes; the Windows taskbar is left as it is."
+  "id": "84180ecd",
+  "key": "Ekranın altında üç yüzen ada: Başlat ve arama, uygulamalar, sistem simgeleri ve saat. Ayrı bir süreç olarak çalışır ve MoonFiles kapansa da açık kalır; Windows görev çubuğuna dokunmaz.",
+  "tr": "Ekranın altında üç yüzen ada: Başlat ve arama, uygulamalar, sistem simgeleri ve saat. Ayrı bir süreç olarak çalışır ve MoonFiles kapansa da açık kalır; Windows görev çubuğuna dokunmaz.",
+  "en": "Three floating islands at the bottom of the screen: Start and search, apps, system icons and the clock. It runs as a process of its own and stays open when MoonFiles closes; the Windows taskbar is left as it is."
  },
  {
   "id": "3fdc09d4",
@@ -6476,10 +6476,10 @@
   "en": "How vivid the colours seen through the glass are."
  },
  {
-  "id": "d7c96bc0",
-  "key": "HyperGlass ayarları",
-  "tr": "HyperGlass ayarları",
-  "en": "HyperGlass settings"
+  "id": "05565b77",
+  "key": "MoonGlass ayarları",
+  "tr": "MoonGlass ayarları",
+  "en": "MoonGlass settings"
  },
  {
   "id": "af04a10d",
@@ -6506,10 +6506,10 @@
   "en": "Bends and frosts what is behind the window like real glass. It watches the screen live and redraws on every change, so it uses more GPU and battery than Mica."
  },
  {
-  "id": "dc8493b0",
-  "key": "Bu Windows sürümünde ya da ekran görüntüsü kenarlığı izni kapalıyken rustyfiles pencereleri ekran görüntülerinde, kayıtlarda ve ekran paylaşımında görünmez.",
-  "tr": "Bu Windows sürümünde ya da ekran görüntüsü kenarlığı izni kapalıyken rustyfiles pencereleri ekran görüntülerinde, kayıtlarda ve ekran paylaşımında görünmez.",
-  "en": "On this version of Windows, or while the screenshot border permission is off, rustyfiles windows do not appear in screenshots, recordings or screen sharing."
+  "id": "ab8493b4",
+  "key": "Bu Windows sürümünde ya da ekran görüntüsü kenarlığı izni kapalıyken MoonFiles pencereleri ekran görüntülerinde, kayıtlarda ve ekran paylaşımında görünmez.",
+  "tr": "Bu Windows sürümünde ya da ekran görüntüsü kenarlığı izni kapalıyken MoonFiles pencereleri ekran görüntülerinde, kayıtlarda ve ekran paylaşımında görünmez.",
+  "en": "On this version of Windows, or while the screenshot border permission is off, MoonFiles windows do not appear in screenshots, recordings or screen sharing."
  },
  {
   "id": "ae35b06a",
@@ -6524,10 +6524,10 @@
   "en": "All apps"
  },
  {
-  "id": "7aaebf4d",
-  "key": "Dosyaları aramak için rustyfiles'ı arka planda başlat",
-  "tr": "Dosyaları aramak için rustyfiles'ı arka planda başlat",
-  "en": "Start rustyfiles in the background to search files"
+  "id": "e1a31df9",
+  "key": "Dosyaları aramak için MoonFiles'ı arka planda başlat",
+  "tr": "Dosyaları aramak için MoonFiles'ı arka planda başlat",
+  "en": "Start MoonFiles in the background to search files"
  },
  {
   "id": "4c46d867",
@@ -6686,28 +6686,28 @@
   "en": "Brightness"
  },
  {
-  "id": "c42ebb7e",
-  "key": "rustyfiles Başlat menüsünü kullan",
-  "tr": "rustyfiles Başlat menüsünü kullan",
-  "en": "Use the rustyfiles Start menu"
+  "id": "14a70b44",
+  "key": "MoonFiles Başlat menüsünü kullan",
+  "tr": "MoonFiles Başlat menüsünü kullan",
+  "en": "Use the MoonFiles Start menu"
  },
  {
-  "id": "d95f3c3f",
-  "key": "Dock'taki logo ve arama alanı Windows'un Başlat menüsü yerine rustyfiles'ın kendi panelini açar. Kapalıyken Windows'un Başlat menüsü ve hızlı arama açılır.",
-  "tr": "Dock'taki logo ve arama alanı Windows'un Başlat menüsü yerine rustyfiles'ın kendi panelini açar. Kapalıyken Windows'un Başlat menüsü ve hızlı arama açılır.",
-  "en": "The dock's logo and search field open the rustyfiles Start panel instead of Windows' Start menu. When off, Windows' Start menu and the quick search open."
+  "id": "a3983025",
+  "key": "Dock'taki logo ve arama alanı Windows'un Başlat menüsü yerine MoonFiles'ın kendi panelini açar. Kapalıyken Windows'un Başlat menüsü ve hızlı arama açılır.",
+  "tr": "Dock'taki logo ve arama alanı Windows'un Başlat menüsü yerine MoonFiles'ın kendi panelini açar. Kapalıyken Windows'un Başlat menüsü ve hızlı arama açılır.",
+  "en": "The dock's logo and search field open the MoonFiles Start panel instead of Windows' Start menu. When off, Windows' Start menu and the quick search open."
  },
  {
-  "id": "7dbe8ecc",
-  "key": "rustyfiles denetim merkezini kullan",
-  "tr": "rustyfiles denetim merkezini kullan",
-  "en": "Use the rustyfiles control centre"
+  "id": "38e0f3fe",
+  "key": "MoonFiles denetim merkezini kullan",
+  "tr": "MoonFiles denetim merkezini kullan",
+  "en": "Use the MoonFiles control centre"
  },
  {
-  "id": "77b68886",
-  "key": "Dock'taki ağ ve ses simgeleri Windows'un hızlı ayarları yerine rustyfiles'ın panelini açar: ses, ağ, Bluetooth, şimdi çalan, parlaklık. Kapalıyken Windows'un hızlı ayarları açılır.",
-  "tr": "Dock'taki ağ ve ses simgeleri Windows'un hızlı ayarları yerine rustyfiles'ın panelini açar: ses, ağ, Bluetooth, şimdi çalan, parlaklık. Kapalıyken Windows'un hızlı ayarları açılır.",
-  "en": "The dock's network and volume symbols open the rustyfiles panel instead of Windows' quick settings: sound, network, Bluetooth, now playing, brightness. When off, Windows' quick settings open."
+  "id": "d6fa431c",
+  "key": "Dock'taki ağ ve ses simgeleri Windows'un hızlı ayarları yerine MoonFiles'ın panelini açar: ses, ağ, Bluetooth, şimdi çalan, parlaklık. Kapalıyken Windows'un hızlı ayarları açılır.",
+  "tr": "Dock'taki ağ ve ses simgeleri Windows'un hızlı ayarları yerine MoonFiles'ın panelini açar: ses, ağ, Bluetooth, şimdi çalan, parlaklık. Kapalıyken Windows'un hızlı ayarları açılır.",
+  "en": "The dock's network and volume symbols open the MoonFiles panel instead of Windows' quick settings: sound, network, Bluetooth, now playing, brightness. When off, Windows' quick settings open."
  },
  {
   "id": "a839a55a",
@@ -7136,16 +7136,16 @@
   "en": "Rules start with an empty list."
  },
  {
-  "id": "11bc9f8f",
-  "key": "Kural dosyası okunamadı ve yan yana alınamadı; kurallar kaydedilmeyecek. rustyfiles'ı yeniden başlatın.",
-  "tr": "Kural dosyası okunamadı ve yan yana alınamadı; kurallar kaydedilmeyecek. rustyfiles'ı yeniden başlatın.",
-  "en": "The rules file could not be read or set aside; rules will not be saved. Restart rustyfiles."
+  "id": "c02f4ba3",
+  "key": "Kural dosyası okunamadı ve yan yana alınamadı; kurallar kaydedilmeyecek. MoonFiles'ı yeniden başlatın.",
+  "tr": "Kural dosyası okunamadı ve yan yana alınamadı; kurallar kaydedilmeyecek. MoonFiles'ı yeniden başlatın.",
+  "en": "The rules file could not be read or set aside; rules will not be saved. Restart MoonFiles."
  },
  {
-  "id": "4bd0c988",
-  "key": "Kural dosyası şu an okunamıyor; yazmak onu ezebileceğinden kurallar kaydedilmeyecek. rustyfiles'ı yeniden başlatın.",
-  "tr": "Kural dosyası şu an okunamıyor; yazmak onu ezebileceğinden kurallar kaydedilmeyecek. rustyfiles'ı yeniden başlatın.",
-  "en": "The rules file cannot be read right now; writing could overwrite it, so rules will not be saved. Restart rustyfiles."
+  "id": "0337bd8a",
+  "key": "Kural dosyası şu an okunamıyor; yazmak onu ezebileceğinden kurallar kaydedilmeyecek. MoonFiles'ı yeniden başlatın.",
+  "tr": "Kural dosyası şu an okunamıyor; yazmak onu ezebileceğinden kurallar kaydedilmeyecek. MoonFiles'ı yeniden başlatın.",
+  "en": "The rules file cannot be read right now; writing could overwrite it, so rules will not be saved. Restart MoonFiles."
  },
  {
   "id": "d5724b8b",
@@ -7364,10 +7364,10 @@
   "en": "The AppData folder cannot be organized: apps keep their settings there"
  },
  {
-  "id": "9f4ea023",
-  "key": "rustyfiles'ın kendi ayar ve veri klasörü düzenlenemez",
-  "tr": "rustyfiles'ın kendi ayar ve veri klasörü düzenlenemez",
-  "en": "rustyfiles' own settings and data folder cannot be organized"
+  "id": "c0226e0d",
+  "key": "MoonFiles'ın kendi ayar ve veri klasörü düzenlenemez",
+  "tr": "MoonFiles'ın kendi ayar ve veri klasörü düzenlenemez",
+  "en": "MoonFiles' own settings and data folder cannot be organized"
  },
  {
   "id": "7def4607",
@@ -7604,10 +7604,10 @@
   "en": "File organizer"
  },
  {
-  "id": "ce92e96d",
-  "key": "Klasör bulunamadı ya da açılamadı; kural kendiliğinden çalışmıyor. Klasör yerine gelince kuralı kaydedin ya da rustyfiles'ı yeniden başlatın.",
-  "tr": "Klasör bulunamadı ya da açılamadı; kural kendiliğinden çalışmıyor. Klasör yerine gelince kuralı kaydedin ya da rustyfiles'ı yeniden başlatın.",
-  "en": "The folder was not found or cannot be opened; the rule is not running by itself. Save the rule once the folder is back, or restart rustyfiles."
+  "id": "bd87ef49",
+  "key": "Klasör bulunamadı ya da açılamadı; kural kendiliğinden çalışmıyor. Klasör yerine gelince kuralı kaydedin ya da MoonFiles'ı yeniden başlatın.",
+  "tr": "Klasör bulunamadı ya da açılamadı; kural kendiliğinden çalışmıyor. Klasör yerine gelince kuralı kaydedin ya da MoonFiles'ı yeniden başlatın.",
+  "en": "The folder was not found or cannot be opened; the rule is not running by itself. Save the rule once the folder is back, or restart MoonFiles."
  },
  {
   "id": "72318c2f",
@@ -7958,16 +7958,16 @@
   "en": "Not available for these items"
  },
  {
-  "id": "4b46b10d",
-  "key": "rustyfiles masaüstü (önizleme, deneme klasörü)",
-  "tr": "rustyfiles masaüstü (önizleme, deneme klasörü)",
-  "en": "rustyfiles desktop (preview, scratch folder)"
+  "id": "c0a5d817",
+  "key": "MoonFiles masaüstü (önizleme, deneme klasörü)",
+  "tr": "MoonFiles masaüstü (önizleme, deneme klasörü)",
+  "en": "MoonFiles desktop (preview, scratch folder)"
  },
  {
-  "id": "70095f3c",
-  "key": "rustyfiles masaüstü (önizleme)",
-  "tr": "rustyfiles masaüstü (önizleme)",
-  "en": "rustyfiles desktop (preview)"
+  "id": "8f687c32",
+  "key": "MoonFiles masaüstü (önizleme)",
+  "tr": "MoonFiles masaüstü (önizleme)",
+  "en": "MoonFiles desktop (preview)"
  },
  {
   "id": "33e5715f",
@@ -8042,10 +8042,10 @@
   "en": "Medium"
  },
  {
-  "id": "b28bcc80",
-  "key": "Masaüstünü rustyfiles çizsin (deneysel)",
-  "tr": "Masaüstünü rustyfiles çizsin (deneysel)",
-  "en": "Let rustyfiles draw the desktop (experimental)"
+  "id": "d7f5f532",
+  "key": "Masaüstünü MoonFiles çizsin (deneysel)",
+  "tr": "Masaüstünü MoonFiles çizsin (deneysel)",
+  "en": "Let MoonFiles draw the desktop (experimental)"
  },
  {
   "id": "f542bb4a",
@@ -8054,10 +8054,10 @@
   "en": "Explorer's desktop stays underneath and is visible again when the dock stops."
  },
  {
-  "id": "74012269",
-  "key": "Gerçek masaüstü korumalı: deneme kopyasına RUSTYFILES_DESKTOP_DIR verilmedi",
-  "tr": "Gerçek masaüstü korumalı: deneme kopyasına RUSTYFILES_DESKTOP_DIR verilmedi",
-  "en": "The real Desktop is protected: this test copy was not given RUSTYFILES_DESKTOP_DIR"
+  "id": "1b896693",
+  "key": "Gerçek masaüstü korumalı: deneme kopyasına MOONFILES_DESKTOP_DIR verilmedi",
+  "tr": "Gerçek masaüstü korumalı: deneme kopyasına MOONFILES_DESKTOP_DIR verilmedi",
+  "en": "The real Desktop is protected: this test copy was not given MOONFILES_DESKTOP_DIR"
  },
  {
   "id": "341083b0",
@@ -8144,22 +8144,22 @@
   "en": "Notification access is off. Allow it in Windows."
  },
  {
-  "id": "c920928a",
-  "key": "rustyfiles takvimini kullan",
-  "tr": "rustyfiles takvimini kullan",
-  "en": "Use rustyfiles' calendar"
+  "id": "745768b4",
+  "key": "MoonFiles takvimini kullan",
+  "tr": "MoonFiles takvimini kullan",
+  "en": "Use MoonFiles' calendar"
  },
  {
-  "id": "2a186a48",
-  "key": "rustyfiles bildirim panelini kullan",
-  "tr": "rustyfiles bildirim panelini kullan",
-  "en": "Use rustyfiles' notification panel"
+  "id": "0b8196e6",
+  "key": "MoonFiles bildirim panelini kullan",
+  "tr": "MoonFiles bildirim panelini kullan",
+  "en": "Use MoonFiles' notification panel"
  },
  {
-  "id": "a6c4a1fe",
-  "key": "Dock'taki saate tıklayınca Windows'un takvimi yerine rustyfiles'ın paneli açılır: ay, hafta numarasız gün tablosu, saniyeli saat. Kapalıyken Windows'un bildirim merkezi ve takvimi açılır.",
-  "tr": "Dock'taki saate tıklayınca Windows'un takvimi yerine rustyfiles'ın paneli açılır: ay, hafta numarasız gün tablosu, saniyeli saat. Kapalıyken Windows'un bildirim merkezi ve takvimi açılır.",
-  "en": "Clicking the clock in the dock opens rustyfiles' own panel instead of Windows' calendar: the month, a grid of days without week numbers, the time with seconds. When off, Windows' notification centre and calendar open."
+  "id": "d6b74760",
+  "key": "Dock'taki saate tıklayınca Windows'un takvimi yerine MoonFiles'ın paneli açılır: ay, hafta numarasız gün tablosu, saniyeli saat. Kapalıyken Windows'un bildirim merkezi ve takvimi açılır.",
+  "tr": "Dock'taki saate tıklayınca Windows'un takvimi yerine MoonFiles'ın paneli açılır: ay, hafta numarasız gün tablosu, saniyeli saat. Kapalıyken Windows'un bildirim merkezi ve takvimi açılır.",
+  "en": "Clicking the clock in the dock opens MoonFiles' own panel instead of Windows' calendar: the month, a grid of days without week numbers, the time with seconds. When off, Windows' notification centre and calendar open."
  },
  {
   "id": "1d7d8489",
@@ -8174,28 +8174,28 @@
   "en": "(untitled)"
  },
  {
-  "id": "fa8f574a",
-  "key": "Windows tuşu rustyfiles Başlat'ını açsın (deneysel)",
-  "tr": "Windows tuşu rustyfiles Başlat'ını açsın (deneysel)",
-  "en": "Windows key opens rustyfiles' Start (experimental)"
+  "id": "296130de",
+  "key": "Windows tuşu MoonFiles Başlat'ını açsın (deneysel)",
+  "tr": "Windows tuşu MoonFiles Başlat'ını açsın (deneysel)",
+  "en": "Windows key opens MoonFiles' Start (experimental)"
  },
  {
-  "id": "7eb53d49",
-  "key": "Açıkken rustyfiles klavyeyi sistem genelinde bir kancayla dinler ve yalnızca Windows tuşuna tek başına basıp bırakmaya bakar; başka hiçbir tuşu saklamaz, kaydetmez ya da başka yere göndermez. Windows'un kendi Başlat menüsü açılmasın diye tek bir görünmez, hiçbir şey yapmayan tuş gönderir. Windows tuşlu kısayollara dokunmaz. rustyfiles durursa ya da takılırsa Windows eski davranışına döner.",
-  "tr": "Açıkken rustyfiles klavyeyi sistem genelinde bir kancayla dinler ve yalnızca Windows tuşuna tek başına basıp bırakmaya bakar; başka hiçbir tuşu saklamaz, kaydetmez ya da başka yere göndermez. Windows'un kendi Başlat menüsü açılmasın diye tek bir görünmez, hiçbir şey yapmayan tuş gönderir. Windows tuşlu kısayollara dokunmaz. rustyfiles durursa ya da takılırsa Windows eski davranışına döner.",
-  "en": "While on, rustyfiles listens to the keyboard with a system-wide hook and looks only at a tap of the Windows key by itself; it does not store, record or forward any other key. To keep Windows' own Start menu from opening it sends one invisible key that does nothing. Shortcuts that use the Windows key are left alone. If rustyfiles stops or stalls, Windows goes back to its own behaviour."
+  "id": "065b7d09",
+  "key": "Açıkken MoonFiles klavyeyi sistem genelinde bir kancayla dinler ve yalnızca Windows tuşuna tek başına basıp bırakmaya bakar; başka hiçbir tuşu saklamaz, kaydetmez ya da başka yere göndermez. Windows'un kendi Başlat menüsü açılmasın diye tek bir görünmez, hiçbir şey yapmayan tuş gönderir. Windows tuşlu kısayollara dokunmaz. MoonFiles durursa ya da takılırsa Windows eski davranışına döner.",
+  "tr": "Açıkken MoonFiles klavyeyi sistem genelinde bir kancayla dinler ve yalnızca Windows tuşuna tek başına basıp bırakmaya bakar; başka hiçbir tuşu saklamaz, kaydetmez ya da başka yere göndermez. Windows'un kendi Başlat menüsü açılmasın diye tek bir görünmez, hiçbir şey yapmayan tuş gönderir. Windows tuşlu kısayollara dokunmaz. MoonFiles durursa ya da takılırsa Windows eski davranışına döner.",
+  "en": "While on, MoonFiles listens to the keyboard with a system-wide hook and looks only at a tap of the Windows key by itself; it does not store, record or forward any other key. To keep Windows' own Start menu from opening it sends one invisible key that does nothing. Shortcuts that use the Windows key are left alone. If MoonFiles stops or stalls, Windows goes back to its own behaviour."
  },
  {
-  "id": "0d6e292d",
-  "key": "Alt+Tab rustyfiles pencere değiştiricisini açsın (deneysel)",
-  "tr": "Alt+Tab rustyfiles pencere değiştiricisini açsın (deneysel)",
-  "en": "Alt+Tab opens rustyfiles' window switcher (experimental)"
+  "id": "7a05b441",
+  "key": "Alt+Tab MoonFiles pencere değiştiricisini açsın (deneysel)",
+  "tr": "Alt+Tab MoonFiles pencere değiştiricisini açsın (deneysel)",
+  "en": "Alt+Tab opens MoonFiles' window switcher (experimental)"
  },
  {
-  "id": "147cbee7",
-  "key": "Açıkken rustyfiles klavyeyi sistem genelinde bir kancayla dinler ve yalnızca Alt+Tab'a (ve açıkken Sekme, oklar, Enter, Esc, Alt'ı bırakmaya) bakar; başka hiçbir tuşu saklamaz, kaydetmez ya da başka yere göndermez. Alt bırakılırken öndeki programın menü çubuğu etkinleşmesin diye tek bir görünmez, hiçbir şey yapmayan tuş gönderir. rustyfiles durursa ya da takılırsa Windows'un kendi Alt+Tab'ı geri gelir.",
-  "tr": "Açıkken rustyfiles klavyeyi sistem genelinde bir kancayla dinler ve yalnızca Alt+Tab'a (ve açıkken Sekme, oklar, Enter, Esc, Alt'ı bırakmaya) bakar; başka hiçbir tuşu saklamaz, kaydetmez ya da başka yere göndermez. Alt bırakılırken öndeki programın menü çubuğu etkinleşmesin diye tek bir görünmez, hiçbir şey yapmayan tuş gönderir. rustyfiles durursa ya da takılırsa Windows'un kendi Alt+Tab'ı geri gelir.",
-  "en": "While on, rustyfiles listens to the keyboard with a system-wide hook and looks only at Alt+Tab (and, while the switcher is open, Tab, the arrows, Enter, Esc and letting go of Alt); it does not store, record or forward any other key. To keep the menu bar of the program in front from activating when Alt is released it sends one invisible key that does nothing. If rustyfiles stops or stalls, Windows' own Alt+Tab comes back."
+  "id": "a9e07ff1",
+  "key": "Açıkken MoonFiles klavyeyi sistem genelinde bir kancayla dinler ve yalnızca Alt+Tab'a (ve açıkken Sekme, oklar, Enter, Esc, Alt'ı bırakmaya) bakar; başka hiçbir tuşu saklamaz, kaydetmez ya da başka yere göndermez. Alt bırakılırken öndeki programın menü çubuğu etkinleşmesin diye tek bir görünmez, hiçbir şey yapmayan tuş gönderir. MoonFiles durursa ya da takılırsa Windows'un kendi Alt+Tab'ı geri gelir.",
+  "tr": "Açıkken MoonFiles klavyeyi sistem genelinde bir kancayla dinler ve yalnızca Alt+Tab'a (ve açıkken Sekme, oklar, Enter, Esc, Alt'ı bırakmaya) bakar; başka hiçbir tuşu saklamaz, kaydetmez ya da başka yere göndermez. Alt bırakılırken öndeki programın menü çubuğu etkinleşmesin diye tek bir görünmez, hiçbir şey yapmayan tuş gönderir. MoonFiles durursa ya da takılırsa Windows'un kendi Alt+Tab'ı geri gelir.",
+  "en": "While on, MoonFiles listens to the keyboard with a system-wide hook and looks only at Alt+Tab (and, while the switcher is open, Tab, the arrows, Enter, Esc and letting go of Alt); it does not store, record or forward any other key. To keep the menu bar of the program in front from activating when Alt is released it sends one invisible key that does nothing. If MoonFiles stops or stalls, Windows' own Alt+Tab comes back."
  },
  {
   "id": "8395560c",
@@ -8246,10 +8246,10 @@
   "en": "Right-click menu on icons"
  },
  {
-  "id": "35b8fa67",
-  "key": "Dock'taki bir uygulamanın simgesine sağ tıklayınca rustyfiles'ın kendi menüsü açılır: uygulamanın adı, Dock'a sabitle / Dock'tan kaldır ve pencereleri kapat. Dock'un sabitleme listesi kendisinindir; Windows'un görev çubuğu sabitlerine yazılmaz.",
-  "tr": "Dock'taki bir uygulamanın simgesine sağ tıklayınca rustyfiles'ın kendi menüsü açılır: uygulamanın adı, Dock'a sabitle / Dock'tan kaldır ve pencereleri kapat. Dock'un sabitleme listesi kendisinindir; Windows'un görev çubuğu sabitlerine yazılmaz.",
-  "en": "A right click on an app's icon in the dock opens rustyfiles' own menu: the app's name, pin to / remove from the dock, and close windows. The dock keeps its own list of pins; the Windows taskbar's pins are never written."
+  "id": "7f4e18f5",
+  "key": "Dock'taki bir uygulamanın simgesine sağ tıklayınca MoonFiles'ın kendi menüsü açılır: uygulamanın adı, Dock'a sabitle / Dock'tan kaldır ve pencereleri kapat. Dock'un sabitleme listesi kendisinindir; Windows'un görev çubuğu sabitlerine yazılmaz.",
+  "tr": "Dock'taki bir uygulamanın simgesine sağ tıklayınca MoonFiles'ın kendi menüsü açılır: uygulamanın adı, Dock'a sabitle / Dock'tan kaldır ve pencereleri kapat. Dock'un sabitleme listesi kendisinindir; Windows'un görev çubuğu sabitlerine yazılmaz.",
+  "en": "A right click on an app's icon in the dock opens MoonFiles' own menu: the app's name, pin to / remove from the dock, and close windows. The dock keeps its own list of pins; the Windows taskbar's pins are never written."
  },
  {
   "id": "fca9e5c0",
@@ -8522,16 +8522,16 @@
   "en": "Not specified"
  },
  {
-  "id": "ee680141",
-  "key": "Tepsi simgelerini rustyfiles de toplasın (deneysel)",
-  "tr": "Tepsi simgelerini rustyfiles de toplasın (deneysel)",
-  "en": "Let rustyfiles collect tray icons too (experimental)"
+  "id": "bfded8bd",
+  "key": "Tepsi simgelerini MoonFiles de toplasın (deneysel)",
+  "tr": "Tepsi simgelerini MoonFiles de toplasın (deneysel)",
+  "en": "Let MoonFiles collect tray icons too (experimental)"
  },
  {
-  "id": "4c5c2d8f",
-  "key": "Açıkken rustyfiles, programların bildirim alanına gönderdiği simge iletilerini Explorer'ın görev çubuğu penceresinin önünde bir pencereyle karşılar, kendine kaydeder ve her iletiyi değiştirmeden Explorer'a da iletir; Explorer'ın kendi tepsisi aynen çalışır. Dock simgeleri henüz göstermez. Kapatınca ya da rustyfiles durunca bu pencere kaldırılır ve programlardan simgelerini yeniden eklemeleri istenir. Her ileti Explorer'a da gittiği için Explorer'ın kendi listesi eksiksiz kalır.",
-  "tr": "Açıkken rustyfiles, programların bildirim alanına gönderdiği simge iletilerini Explorer'ın görev çubuğu penceresinin önünde bir pencereyle karşılar, kendine kaydeder ve her iletiyi değiştirmeden Explorer'a da iletir; Explorer'ın kendi tepsisi aynen çalışır. Dock simgeleri henüz göstermez. Kapatınca ya da rustyfiles durunca bu pencere kaldırılır ve programlardan simgelerini yeniden eklemeleri istenir. Her ileti Explorer'a da gittiği için Explorer'ın kendi listesi eksiksiz kalır.",
-  "en": "When on, rustyfiles receives the icon messages that programs send to the notification area with a window placed in front of the Explorer taskbar's window, keeps them, and also passes every message on to Explorer unchanged; Explorer's own tray works exactly as before. The dock does not show the icons yet. When you turn it off, or when rustyfiles stops, this window is removed and programs are asked to add their icons again. Because every message also goes to Explorer, Explorer's own list stays complete."
+  "id": "29e9f899",
+  "key": "Açıkken MoonFiles, programların bildirim alanına gönderdiği simge iletilerini Explorer'ın görev çubuğu penceresinin önünde bir pencereyle karşılar, kendine kaydeder ve her iletiyi değiştirmeden Explorer'a da iletir; Explorer'ın kendi tepsisi aynen çalışır. Dock simgeleri henüz göstermez. Kapatınca ya da MoonFiles durunca bu pencere kaldırılır ve programlardan simgelerini yeniden eklemeleri istenir. Her ileti Explorer'a da gittiği için Explorer'ın kendi listesi eksiksiz kalır.",
+  "tr": "Açıkken MoonFiles, programların bildirim alanına gönderdiği simge iletilerini Explorer'ın görev çubuğu penceresinin önünde bir pencereyle karşılar, kendine kaydeder ve her iletiyi değiştirmeden Explorer'a da iletir; Explorer'ın kendi tepsisi aynen çalışır. Dock simgeleri henüz göstermez. Kapatınca ya da MoonFiles durunca bu pencere kaldırılır ve programlardan simgelerini yeniden eklemeleri istenir. Her ileti Explorer'a da gittiği için Explorer'ın kendi listesi eksiksiz kalır.",
+  "en": "When on, MoonFiles receives the icon messages that programs send to the notification area with a window placed in front of the Explorer taskbar's window, keeps them, and also passes every message on to Explorer unchanged; Explorer's own tray works exactly as before. The dock does not show the icons yet. When you turn it off, or when MoonFiles stops, this window is removed and programs are asked to add their icons again. Because every message also goes to Explorer, Explorer's own list stays complete."
  },
  {
   "id": "445037c1",
@@ -8540,10 +8540,10 @@
   "en": "Hide the Windows taskbar (experimental)"
  },
  {
-  "id": "cb8c604c",
-  "key": "Dock çalıştığı sürece Windows'un görev çubuğu ve bildirim alanı simgeleri gizlenir; dock durunca geri gelir. Windows'un hiçbir görev çubuğu ayarı değiştirilmez. rustyfiles beklenmedik biçimde durursa küçük bir yardımcı program (rustyfiles-shellguard.exe) görev çubuğunu bir iki saniye içinde geri getirir; yardımcı çalışmıyorsa görev çubuğu gizlenmez. Windows tuşu ve Windows'un kendi açılır pencereleri (Başlat, hızlı ayarlar, saat) hâlâ gizli görev çubuğunun yerine göre açılır; Windows tuşunun rustyfiles Başlat'ını açması için aşağıdaki Windows tuşu anahtarını da açmanız önerilir.",
-  "tr": "Dock çalıştığı sürece Windows'un görev çubuğu ve bildirim alanı simgeleri gizlenir; dock durunca geri gelir. Windows'un hiçbir görev çubuğu ayarı değiştirilmez. rustyfiles beklenmedik biçimde durursa küçük bir yardımcı program (rustyfiles-shellguard.exe) görev çubuğunu bir iki saniye içinde geri getirir; yardımcı çalışmıyorsa görev çubuğu gizlenmez. Windows tuşu ve Windows'un kendi açılır pencereleri (Başlat, hızlı ayarlar, saat) hâlâ gizli görev çubuğunun yerine göre açılır; Windows tuşunun rustyfiles Başlat'ını açması için aşağıdaki Windows tuşu anahtarını da açmanız önerilir.",
-  "en": "While the dock runs, the Windows taskbar and its notification-area icons are hidden; they come back when the dock stops. None of Windows' taskbar settings is changed. If rustyfiles stops unexpectedly, a small helper program (rustyfiles-shellguard.exe) brings the taskbar back within a second or two; if the helper is not running, the taskbar is not hidden. The Windows key and Windows' own flyouts (Start, quick settings, clock) still open where the hidden taskbar was; to have the Windows key open the rustyfiles Start panel, turn on the Windows key switch below as well."
+  "id": "89072be0",
+  "key": "Dock çalıştığı sürece Windows'un görev çubuğu ve bildirim alanı simgeleri gizlenir; dock durunca geri gelir. Windows'un hiçbir görev çubuğu ayarı değiştirilmez. MoonFiles beklenmedik biçimde durursa küçük bir yardımcı program (moonfiles-shellguard.exe) görev çubuğunu bir iki saniye içinde geri getirir; yardımcı çalışmıyorsa görev çubuğu gizlenmez. Windows tuşu ve Windows'un kendi açılır pencereleri (Başlat, hızlı ayarlar, saat) hâlâ gizli görev çubuğunun yerine göre açılır; Windows tuşunun MoonFiles Başlat'ını açması için aşağıdaki Windows tuşu anahtarını da açmanız önerilir.",
+  "tr": "Dock çalıştığı sürece Windows'un görev çubuğu ve bildirim alanı simgeleri gizlenir; dock durunca geri gelir. Windows'un hiçbir görev çubuğu ayarı değiştirilmez. MoonFiles beklenmedik biçimde durursa küçük bir yardımcı program (moonfiles-shellguard.exe) görev çubuğunu bir iki saniye içinde geri getirir; yardımcı çalışmıyorsa görev çubuğu gizlenmez. Windows tuşu ve Windows'un kendi açılır pencereleri (Başlat, hızlı ayarlar, saat) hâlâ gizli görev çubuğunun yerine göre açılır; Windows tuşunun MoonFiles Başlat'ını açması için aşağıdaki Windows tuşu anahtarını da açmanız önerilir.",
+  "en": "While the dock runs, the Windows taskbar and its notification-area icons are hidden; they come back when the dock stops. None of Windows' taskbar settings is changed. If MoonFiles stops unexpectedly, a small helper program (moonfiles-shellguard.exe) brings the taskbar back within a second or two; if the helper is not running, the taskbar is not hidden. The Windows key and Windows' own flyouts (Start, quick settings, clock) still open where the hidden taskbar was; to have the Windows key open the MoonFiles Start panel, turn on the Windows key switch below as well."
  },
  {
   "id": "7719c317",
@@ -8876,10 +8876,10 @@
   "en": "Follow Windows' setting"
  },
  {
-  "id": "edda4d66",
-  "key": "Windows'un ayarları yalnızca okunur, hiçbir zaman değiştirilmez. \"Windows ayarını izle\" seçiliyken simge Windows'un kendi ayarına göre görünür; \"Göster\" ve \"Gizle\" yalnızca rustyfiles masaüstünü etkiler, Explorer'ın masaüstüne dokunmaz.",
-  "tr": "Windows'un ayarları yalnızca okunur, hiçbir zaman değiştirilmez. \"Windows ayarını izle\" seçiliyken simge Windows'un kendi ayarına göre görünür; \"Göster\" ve \"Gizle\" yalnızca rustyfiles masaüstünü etkiler, Explorer'ın masaüstüne dokunmaz.",
-  "en": "Windows' settings are only read and never changed. With \"Follow Windows' setting\" an icon appears as Windows' own setting says; \"Show\" and \"Hide\" affect only the rustyfiles desktop and leave Explorer's desktop alone."
+  "id": "9df18a62",
+  "key": "Windows'un ayarları yalnızca okunur, hiçbir zaman değiştirilmez. \"Windows ayarını izle\" seçiliyken simge Windows'un kendi ayarına göre görünür; \"Göster\" ve \"Gizle\" yalnızca MoonFiles masaüstünü etkiler, Explorer'ın masaüstüne dokunmaz.",
+  "tr": "Windows'un ayarları yalnızca okunur, hiçbir zaman değiştirilmez. \"Windows ayarını izle\" seçiliyken simge Windows'un kendi ayarına göre görünür; \"Göster\" ve \"Gizle\" yalnızca MoonFiles masaüstünü etkiler, Explorer'ın masaüstüne dokunmaz.",
+  "en": "Windows' settings are only read and never changed. With \"Follow Windows' setting\" an icon appears as Windows' own setting says; \"Show\" and \"Hide\" affect only the MoonFiles desktop and leave Explorer's desktop alone."
  },
  {
   "id": "0d0746d6",
@@ -8888,10 +8888,10 @@
   "en": "Icon size, align to grid, auto arrange and sorting belong to the desktop's layout: change them from the menu that opens when you right-click the desktop."
  },
  {
-  "id": "688c5828",
-  "key": "rustyfiles masaüstü kapalı: seçimleriniz kaydedilir ve masaüstü açılınca uygulanır.",
-  "tr": "rustyfiles masaüstü kapalı: seçimleriniz kaydedilir ve masaüstü açılınca uygulanır.",
-  "en": "The rustyfiles desktop is off: your choices are saved and applied when the desktop is turned on."
+  "id": "9ebbd5aa",
+  "key": "MoonFiles masaüstü kapalı: seçimleriniz kaydedilir ve masaüstü açılınca uygulanır.",
+  "tr": "MoonFiles masaüstü kapalı: seçimleriniz kaydedilir ve masaüstü açılınca uygulanır.",
+  "en": "The MoonFiles desktop is off: your choices are saved and applied when the desktop is turned on."
  },
  {
   "id": "71329280",
@@ -8912,10 +8912,10 @@
   "en": "This PC"
  },
  {
-  "id": "00ab9813",
-  "key": "Çift tıklayınca rustyfiles'ta açılır; sağ tık menüsünde Özellikler (Sistem) vardır.",
-  "tr": "Çift tıklayınca rustyfiles'ta açılır; sağ tık menüsünde Özellikler (Sistem) vardır.",
-  "en": "A double click opens it in rustyfiles; its right-click menu has Properties (System)."
+  "id": "87e6093d",
+  "key": "Çift tıklayınca MoonFiles'ta açılır; sağ tık menüsünde Özellikler (Sistem) vardır.",
+  "tr": "Çift tıklayınca MoonFiles'ta açılır; sağ tık menüsünde Özellikler (Sistem) vardır.",
+  "en": "A double click opens it in MoonFiles; its right-click menu has Properties (System)."
  },
  {
   "id": "1c9b0657",
@@ -9266,10 +9266,10 @@
   "en": "The dock is off: this setting does nothing now and can only be turned off. To turn it on again, first turn on the dock switch on the Dock page."
  },
  {
-  "id": "ac337139",
-  "key": "Explorer kabuk olarak çalışmıyorsa Windows tuşu hiçbir şey açmaz: Windows tuşunun rustyfiles Başlat'ını açması için bu anahtar GEREKLİDİR (Explorer çalışırken de Windows'un Başlat'ı yerine rustyfiles'ınki açılır). Açıkken rustyfiles klavyeyi sistem genelinde bir kancayla dinler ve yalnızca Windows tuşuna tek başına basıp bırakmaya (ve Windows tuşuyla E ya da D'ye) bakar; başka hiçbir tuşu saklamaz, kaydetmez ya da başka yere göndermez. Windows'un kendi Başlat menüsü açılmasın diye tek bir görünmez, hiçbir şey yapmayan tuş gönderir. Explorer kabuk değilken Win+E bir rustyfiles penceresi açar, Win+D masaüstünü gösterir; Windows tuşlu diğer kısayollara dokunmaz. rustyfiles durursa ya da takılırsa Windows eski davranışına döner.",
-  "tr": "Explorer kabuk olarak çalışmıyorsa Windows tuşu hiçbir şey açmaz: Windows tuşunun rustyfiles Başlat'ını açması için bu anahtar GEREKLİDİR (Explorer çalışırken de Windows'un Başlat'ı yerine rustyfiles'ınki açılır). Açıkken rustyfiles klavyeyi sistem genelinde bir kancayla dinler ve yalnızca Windows tuşuna tek başına basıp bırakmaya (ve Windows tuşuyla E ya da D'ye) bakar; başka hiçbir tuşu saklamaz, kaydetmez ya da başka yere göndermez. Windows'un kendi Başlat menüsü açılmasın diye tek bir görünmez, hiçbir şey yapmayan tuş gönderir. Explorer kabuk değilken Win+E bir rustyfiles penceresi açar, Win+D masaüstünü gösterir; Windows tuşlu diğer kısayollara dokunmaz. rustyfiles durursa ya da takılırsa Windows eski davranışına döner.",
-  "en": "While Explorer is not the shell, the Windows key opens nothing: this switch is NEEDED for the Windows key to open the rustyfiles Start panel (with Explorer running, rustyfiles' Start opens instead of Windows'). While on, rustyfiles listens to the keyboard with a system-wide hook and looks only at a tap of the Windows key by itself (and at the Windows key with E or D); it does not store, record or forward any other key. To keep Windows' own Start menu from opening it sends one invisible key that does nothing. While Explorer is not the shell, Win+E opens a rustyfiles window and Win+D shows the desktop; other shortcuts that use the Windows key are left alone. If rustyfiles stops or stalls, Windows goes back to its own behaviour."
+  "id": "52e87d9f",
+  "key": "Explorer kabuk olarak çalışmıyorsa Windows tuşu hiçbir şey açmaz: Windows tuşunun MoonFiles Başlat'ını açması için bu anahtar GEREKLİDİR (Explorer çalışırken de Windows'un Başlat'ı yerine MoonFiles'ınki açılır). Açıkken MoonFiles klavyeyi sistem genelinde bir kancayla dinler ve yalnızca Windows tuşuna tek başına basıp bırakmaya (ve Windows tuşuyla E ya da D'ye) bakar; başka hiçbir tuşu saklamaz, kaydetmez ya da başka yere göndermez. Windows'un kendi Başlat menüsü açılmasın diye tek bir görünmez, hiçbir şey yapmayan tuş gönderir. Explorer kabuk değilken Win+E bir MoonFiles penceresi açar, Win+D masaüstünü gösterir; Windows tuşlu diğer kısayollara dokunmaz. MoonFiles durursa ya da takılırsa Windows eski davranışına döner.",
+  "tr": "Explorer kabuk olarak çalışmıyorsa Windows tuşu hiçbir şey açmaz: Windows tuşunun MoonFiles Başlat'ını açması için bu anahtar GEREKLİDİR (Explorer çalışırken de Windows'un Başlat'ı yerine MoonFiles'ınki açılır). Açıkken MoonFiles klavyeyi sistem genelinde bir kancayla dinler ve yalnızca Windows tuşuna tek başına basıp bırakmaya (ve Windows tuşuyla E ya da D'ye) bakar; başka hiçbir tuşu saklamaz, kaydetmez ya da başka yere göndermez. Windows'un kendi Başlat menüsü açılmasın diye tek bir görünmez, hiçbir şey yapmayan tuş gönderir. Explorer kabuk değilken Win+E bir MoonFiles penceresi açar, Win+D masaüstünü gösterir; Windows tuşlu diğer kısayollara dokunmaz. MoonFiles durursa ya da takılırsa Windows eski davranışına döner.",
+  "en": "While Explorer is not the shell, the Windows key opens nothing: this switch is NEEDED for the Windows key to open the MoonFiles Start panel (with Explorer running, MoonFiles' Start opens instead of Windows'). While on, MoonFiles listens to the keyboard with a system-wide hook and looks only at a tap of the Windows key by itself (and at the Windows key with E or D); it does not store, record or forward any other key. To keep Windows' own Start menu from opening it sends one invisible key that does nothing. While Explorer is not the shell, Win+E opens a MoonFiles window and Win+D shows the desktop; other shortcuts that use the Windows key are left alone. If MoonFiles stops or stalls, Windows goes back to its own behaviour."
  },
  {
   "id": "5efd64a5",
@@ -9368,10 +9368,10 @@
   "en": "Save every snip to Pictures > Screenshots"
  },
  {
-  "id": "87967897",
-  "key": "Kapalıyken alıntı yalnızca panoya kopyalanır; bildirimdeki Kaydet düğmesi onu elle kaydeder. Açıkken her alıntı ayrıca Ekran alıntısı YYYY-AA-GG SSddss.png adıyla kaydedilir. Ekran alıntısı Explorer çalışmıyorken Win+Shift+S ile (Windows tuşu anahtarı açıkken), Dock'un denetim merkezindeki düğmeyle ya da rustyfiles.exe --snip ile başlar.",
-  "tr": "Kapalıyken alıntı yalnızca panoya kopyalanır; bildirimdeki Kaydet düğmesi onu elle kaydeder. Açıkken her alıntı ayrıca Ekran alıntısı YYYY-AA-GG SSddss.png adıyla kaydedilir. Ekran alıntısı Explorer çalışmıyorken Win+Shift+S ile (Windows tuşu anahtarı açıkken), Dock'un denetim merkezindeki düğmeyle ya da rustyfiles.exe --snip ile başlar.",
-  "en": "When off, a snip is only copied to the clipboard; the Save button in the notice saves it by hand. When on, every snip is also saved as Screen snip YYYY-MM-DD HHmmss.png. The snip starts with Win+Shift+S while Explorer is not running (with the Windows key switch on), with the button in the dock's control centre, or with rustyfiles.exe --snip."
+  "id": "f535bb65",
+  "key": "Kapalıyken alıntı yalnızca panoya kopyalanır; bildirimdeki Kaydet düğmesi onu elle kaydeder. Açıkken her alıntı ayrıca Ekran alıntısı YYYY-AA-GG SSddss.png adıyla kaydedilir. Ekran alıntısı Explorer çalışmıyorken Win+Shift+S ile (Windows tuşu anahtarı açıkken), Dock'un denetim merkezindeki düğmeyle ya da moonfiles.exe --snip ile başlar.",
+  "tr": "Kapalıyken alıntı yalnızca panoya kopyalanır; bildirimdeki Kaydet düğmesi onu elle kaydeder. Açıkken her alıntı ayrıca Ekran alıntısı YYYY-AA-GG SSddss.png adıyla kaydedilir. Ekran alıntısı Explorer çalışmıyorken Win+Shift+S ile (Windows tuşu anahtarı açıkken), Dock'un denetim merkezindeki düğmeyle ya da moonfiles.exe --snip ile başlar.",
+  "en": "When off, a snip is only copied to the clipboard; the Save button in the notice saves it by hand. When on, every snip is also saved as Screen snip YYYY-MM-DD HHmmss.png. The snip starts with Win+Shift+S while Explorer is not running (with the Windows key switch on), with the button in the dock's control centre, or with moonfiles.exe --snip."
  },
  {
   "id": "3ef71575",
@@ -9452,10 +9452,10 @@
   "en": "The settings file holds these off, so they are not running:"
  },
  {
-  "id": "54113b92",
-  "key": "Başlat, arama ve denetim merkeziyle ekranın altında üç yüzen ada.\nKendi masaüstümüz (duvar kâğıdı ve simgeler), Explorer'ınkinin üstünde.\nProgramların tepsi simgeleri Dock'ta.\nDock çalıştığı sürece Windows görev çubuğu gizlenir; Dock durunca geri gelir.\nWindows tuşu ve Alt+Tab, Windows'unkini değil rustyfiles'ınkini açar.",
-  "tr": "Başlat, arama ve denetim merkeziyle ekranın altında üç yüzen ada.\nKendi masaüstümüz (duvar kâğıdı ve simgeler), Explorer'ınkinin üstünde.\nProgramların tepsi simgeleri Dock'ta.\nDock çalıştığı sürece Windows görev çubuğu gizlenir; Dock durunca geri gelir.\nWindows tuşu ve Alt+Tab, Windows'unkini değil rustyfiles'ınkini açar.",
-  "en": "Three floating islands at the bottom of the screen, with Start, search and the control centre.\nOur own desktop (wallpaper and icons), over Explorer's.\nThe programs' tray icons are in the Dock.\nWhile the Dock runs, Windows' taskbar is hidden; it comes back when the Dock stops.\nThe Windows key and Alt+Tab open rustyfiles' Start and switcher, not Windows'."
+  "id": "5805bdf0",
+  "key": "Başlat, arama ve denetim merkeziyle ekranın altında üç yüzen ada.\nKendi masaüstümüz (duvar kâğıdı ve simgeler), Explorer'ınkinin üstünde.\nProgramların tepsi simgeleri Dock'ta.\nDock çalıştığı sürece Windows görev çubuğu gizlenir; Dock durunca geri gelir.\nWindows tuşu ve Alt+Tab, Windows'unkini değil MoonFiles'ınkini açar.",
+  "tr": "Başlat, arama ve denetim merkeziyle ekranın altında üç yüzen ada.\nKendi masaüstümüz (duvar kâğıdı ve simgeler), Explorer'ınkinin üstünde.\nProgramların tepsi simgeleri Dock'ta.\nDock çalıştığı sürece Windows görev çubuğu gizlenir; Dock durunca geri gelir.\nWindows tuşu ve Alt+Tab, Windows'unkini değil MoonFiles'ınkini açar.",
+  "en": "Three floating islands at the bottom of the screen, with Start, search and the control centre.\nOur own desktop (wallpaper and icons), over Explorer's.\nThe programs' tray icons are in the Dock.\nWhile the Dock runs, Windows' taskbar is hidden; it comes back when the Dock stops.\nThe Windows key and Alt+Tab open MoonFiles' Start and switcher, not Windows'."
  },
  {
   "id": "1dc537af",
@@ -9470,22 +9470,22 @@
   "en": "Turn all on"
  },
  {
-  "id": "063918f8",
-  "key": "Görev çubuğu gizlenemedi: rustyfiles-shellguard.exe program dosyasının yanında bulunamadı.",
-  "tr": "Görev çubuğu gizlenemedi: rustyfiles-shellguard.exe program dosyasının yanında bulunamadı.",
-  "en": "The taskbar could not be hidden: rustyfiles-shellguard.exe was not found next to the program."
+  "id": "93aa7d3a",
+  "key": "Görev çubuğu gizlenemedi: moonfiles-shellguard.exe program dosyasının yanında bulunamadı.",
+  "tr": "Görev çubuğu gizlenemedi: moonfiles-shellguard.exe program dosyasının yanında bulunamadı.",
+  "en": "The taskbar could not be hidden: moonfiles-shellguard.exe was not found next to the program."
  },
  {
-  "id": "31ecc0bf",
-  "key": "Görev çubuğu gizlenemedi: yardımcı program (rustyfiles-shellguard.exe) çalıştığını bildirmedi.",
-  "tr": "Görev çubuğu gizlenemedi: yardımcı program (rustyfiles-shellguard.exe) çalıştığını bildirmedi.",
-  "en": "The taskbar could not be hidden: the helper program (rustyfiles-shellguard.exe) did not confirm that it is running."
+  "id": "2058dd75",
+  "key": "Görev çubuğu gizlenemedi: yardımcı program (moonfiles-shellguard.exe) çalıştığını bildirmedi.",
+  "tr": "Görev çubuğu gizlenemedi: yardımcı program (moonfiles-shellguard.exe) çalıştığını bildirmedi.",
+  "en": "The taskbar could not be hidden: the helper program (moonfiles-shellguard.exe) did not confirm that it is running."
  },
  {
-  "id": "783e6d3f",
-  "key": "Görev çubuğu geri getirildi: yardımcı program (rustyfiles-shellguard.exe) durdu.",
-  "tr": "Görev çubuğu geri getirildi: yardımcı program (rustyfiles-shellguard.exe) durdu.",
-  "en": "The taskbar was brought back: the helper program (rustyfiles-shellguard.exe) stopped."
+  "id": "a8a77da3",
+  "key": "Görev çubuğu geri getirildi: yardımcı program (moonfiles-shellguard.exe) durdu.",
+  "tr": "Görev çubuğu geri getirildi: yardımcı program (moonfiles-shellguard.exe) durdu.",
+  "en": "The taskbar was brought back: the helper program (moonfiles-shellguard.exe) stopped."
  },
  {
   "id": "a7859007",
@@ -9530,16 +9530,16 @@
   "en": "The other parts keep running."
  },
  {
-  "id": "a872ef8b",
-  "key": "Windows tuşu ve Alt+Tab için klavye, sistem genelinde bir kancayla dinlenir; yalnızca Windows tuşuna tek başına basmaya (ve Windows tuşuyla E ya da D'ye) ve Alt+Tab'a (açıkken Sekme, oklar, Enter, Esc ve Alt'ı bırakmaya da) bakılır, başka hiçbir tuşu saklamaz, kaydetmez ya da başka yere göndermez. Windows'un kendi Başlat menüsü ve öndeki programın menü çubuğu açılmasın diye tek bir görünmez, hiçbir şey yapmayan tuş gönderilir. Explorer kabuk değilken Win+E bir rustyfiles penceresi açar, Win+D masaüstünü gösterir; Windows tuşlu diğer kısayollara dokunulmaz. rustyfiles durursa ya da takılırsa Windows eski davranışına döner.",
-  "tr": "Windows tuşu ve Alt+Tab için klavye, sistem genelinde bir kancayla dinlenir; yalnızca Windows tuşuna tek başına basmaya (ve Windows tuşuyla E ya da D'ye) ve Alt+Tab'a (açıkken Sekme, oklar, Enter, Esc ve Alt'ı bırakmaya da) bakılır, başka hiçbir tuşu saklamaz, kaydetmez ya da başka yere göndermez. Windows'un kendi Başlat menüsü ve öndeki programın menü çubuğu açılmasın diye tek bir görünmez, hiçbir şey yapmayan tuş gönderilir. Explorer kabuk değilken Win+E bir rustyfiles penceresi açar, Win+D masaüstünü gösterir; Windows tuşlu diğer kısayollara dokunulmaz. rustyfiles durursa ya da takılırsa Windows eski davranışına döner.",
-  "en": "For the Windows key and Alt+Tab the keyboard is listened to with a system-wide hook; it only looks at the Windows key pressed alone (and the Windows key with E or D) and at Alt+Tab (and, while the switcher is open, Tab, the arrows, Enter, Esc and releasing Alt), and does not keep, record or forward any other key. So that Windows' own Start menu and the foreground program's menu bar do not open, one invisible key that does nothing is sent. While Explorer is not the shell, Win+E opens a rustyfiles window and Win+D shows the desktop; other shortcuts with the Windows key are left alone. If rustyfiles stops or hangs, Windows goes back to its old behaviour."
+  "id": "c825a6a5",
+  "key": "Windows tuşu ve Alt+Tab için klavye, sistem genelinde bir kancayla dinlenir; yalnızca Windows tuşuna tek başına basmaya (ve Windows tuşuyla E ya da D'ye) ve Alt+Tab'a (açıkken Sekme, oklar, Enter, Esc ve Alt'ı bırakmaya da) bakılır, başka hiçbir tuşu saklamaz, kaydetmez ya da başka yere göndermez. Windows'un kendi Başlat menüsü ve öndeki programın menü çubuğu açılmasın diye tek bir görünmez, hiçbir şey yapmayan tuş gönderilir. Explorer kabuk değilken Win+E bir MoonFiles penceresi açar, Win+D masaüstünü gösterir; Windows tuşlu diğer kısayollara dokunulmaz. MoonFiles durursa ya da takılırsa Windows eski davranışına döner.",
+  "tr": "Windows tuşu ve Alt+Tab için klavye, sistem genelinde bir kancayla dinlenir; yalnızca Windows tuşuna tek başına basmaya (ve Windows tuşuyla E ya da D'ye) ve Alt+Tab'a (açıkken Sekme, oklar, Enter, Esc ve Alt'ı bırakmaya da) bakılır, başka hiçbir tuşu saklamaz, kaydetmez ya da başka yere göndermez. Windows'un kendi Başlat menüsü ve öndeki programın menü çubuğu açılmasın diye tek bir görünmez, hiçbir şey yapmayan tuş gönderilir. Explorer kabuk değilken Win+E bir MoonFiles penceresi açar, Win+D masaüstünü gösterir; Windows tuşlu diğer kısayollara dokunulmaz. MoonFiles durursa ya da takılırsa Windows eski davranışına döner.",
+  "en": "For the Windows key and Alt+Tab the keyboard is listened to with a system-wide hook; it only looks at the Windows key pressed alone (and the Windows key with E or D) and at Alt+Tab (and, while the switcher is open, Tab, the arrows, Enter, Esc and releasing Alt), and does not keep, record or forward any other key. So that Windows' own Start menu and the foreground program's menu bar do not open, one invisible key that does nothing is sent. While Explorer is not the shell, Win+E opens a MoonFiles window and Win+D shows the desktop; other shortcuts with the Windows key are left alone. If MoonFiles stops or hangs, Windows goes back to its old behaviour."
  },
  {
-  "id": "b2489267",
-  "key": "Windows'un hiçbir görev çubuğu ayarı değiştirilmez. Görev çubuğu, Dock durunca geri gelir. Dock beklenmedik biçimde ölürse küçük bir yardımcı program (rustyfiles-shellguard.exe) onu bir iki saniye içinde geri getirir; yardımcı çalışmıyorsa görev çubuğu hiç gizlenmez.",
-  "tr": "Windows'un hiçbir görev çubuğu ayarı değiştirilmez. Görev çubuğu, Dock durunca geri gelir. Dock beklenmedik biçimde ölürse küçük bir yardımcı program (rustyfiles-shellguard.exe) onu bir iki saniye içinde geri getirir; yardımcı çalışmıyorsa görev çubuğu hiç gizlenmez.",
-  "en": "No Windows taskbar setting is changed. The taskbar comes back when the Dock stops. If the Dock dies unexpectedly, a small helper program (rustyfiles-shellguard.exe) brings it back within a second or two; if the helper is not running, the taskbar is not hidden at all."
+  "id": "28c3b825",
+  "key": "Windows'un hiçbir görev çubuğu ayarı değiştirilmez. Görev çubuğu, Dock durunca geri gelir. Dock beklenmedik biçimde ölürse küçük bir yardımcı program (moonfiles-shellguard.exe) onu bir iki saniye içinde geri getirir; yardımcı çalışmıyorsa görev çubuğu hiç gizlenmez.",
+  "tr": "Windows'un hiçbir görev çubuğu ayarı değiştirilmez. Görev çubuğu, Dock durunca geri gelir. Dock beklenmedik biçimde ölürse küçük bir yardımcı program (moonfiles-shellguard.exe) onu bir iki saniye içinde geri getirir; yardımcı çalışmıyorsa görev çubuğu hiç gizlenmez.",
+  "en": "No Windows taskbar setting is changed. The taskbar comes back when the Dock stops. If the Dock dies unexpectedly, a small helper program (moonfiles-shellguard.exe) brings it back within a second or two; if the helper is not running, the taskbar is not hidden at all."
  },
  {
   "id": "5d229a97",
@@ -9656,10 +9656,10 @@
   "en": "Windows Settings"
  },
  {
-  "id": "2142b9ce",
-  "key": "rustyfiles ayarları",
-  "tr": "rustyfiles ayarları",
-  "en": "rustyfiles settings"
+  "id": "c16765c8",
+  "key": "MoonFiles ayarları",
+  "tr": "MoonFiles ayarları",
+  "en": "MoonFiles settings"
  },
  {
   "id": "dbb620a7",
@@ -10073,16 +10073,16 @@
   "en": "Bookmarks are read on this PC and sent nowhere"
  },
  {
-  "id": "5e85cc54",
-  "key": "Bildirim alanında DirectLook simgesi",
-  "tr": "Bildirim alanında DirectLook simgesi",
-  "en": "DirectLook icon in the notification area"
+  "id": "90992841",
+  "key": "Bildirim alanında Peek simgesi",
+  "tr": "Bildirim alanında Peek simgesi",
+  "en": "Peek icon in the notification area"
  },
  {
-  "id": "633435a8",
-  "key": "rustyfiles arka planda çalışırken gösterilmez: tek simge rustyfiles'ınkidir",
-  "tr": "rustyfiles arka planda çalışırken gösterilmez: tek simge rustyfiles'ınkidir",
-  "en": "Not shown while rustyfiles runs in the background: then rustyfiles' icon is the only one"
+  "id": "f941ecf8",
+  "key": "MoonFiles arka planda çalışırken gösterilmez: tek simge MoonFiles'ınkidir",
+  "tr": "MoonFiles arka planda çalışırken gösterilmez: tek simge MoonFiles'ınkidir",
+  "en": "Not shown while MoonFiles runs in the background: then MoonFiles' icon is the only one"
  },
  {
   "id": "535c8baa",
@@ -10743,22 +10743,22 @@
   "en": "the certificate is not valid for code signing"
  },
  {
-  "id": "8978479c",
-  "key": "Merhaba, ben Özer. rustyfiles'ı tek başıma, boş zamanlarımda geliştiriyorum. İşine yarıyorsa bana bir kahve ısmarlar mısın?",
-  "tr": "Merhaba, ben Özer. rustyfiles'ı tek başıma, boş zamanlarımda geliştiriyorum. İşine yarıyorsa bana bir kahve ısmarlar mısın?",
-  "en": "Hi, I'm Özer. I build rustyfiles on my own, in my spare time. If it helps you, would you buy me a coffee?"
+  "id": "11918d38",
+  "key": "Merhaba, ben Özer. MoonFiles'ı tek başıma, boş zamanlarımda geliştiriyorum. İşine yarıyorsa bana bir kahve ısmarlar mısın?",
+  "tr": "Merhaba, ben Özer. MoonFiles'ı tek başıma, boş zamanlarımda geliştiriyorum. İşine yarıyorsa bana bir kahve ısmarlar mısın?",
+  "en": "Hi, I'm Özer. I build MoonFiles on my own, in my spare time. If it helps you, would you buy me a coffee?"
  },
  {
-  "id": "8219562e",
-  "key": "rustyfiles'ı şimdiye kadar {n} kez açtın; demek ki işine yarıyor. Bir kahveyle destek olursan bir sonraki özellik biraz daha çabuk gelir.",
-  "tr": "rustyfiles'ı şimdiye kadar {n} kez açtın; demek ki işine yarıyor. Bir kahveyle destek olursan bir sonraki özellik biraz daha çabuk gelir.",
-  "en": "You've opened rustyfiles {n} times so far, so it must be earning its keep. A coffee helps the next feature arrive a little sooner."
+  "id": "59158b78",
+  "key": "MoonFiles'ı şimdiye kadar {n} kez açtın; demek ki işine yarıyor. Bir kahveyle destek olursan bir sonraki özellik biraz daha çabuk gelir.",
+  "tr": "MoonFiles'ı şimdiye kadar {n} kez açtın; demek ki işine yarıyor. Bir kahveyle destek olursan bir sonraki özellik biraz daha çabuk gelir.",
+  "en": "You've opened MoonFiles {n} times so far, so it must be earning its keep. A coffee helps the next feature arrive a little sooner."
  },
  {
-  "id": "aa48f133",
-  "key": "rustyfiles ücretsiz, reklamsız ve açık kaynak; öyle de kalacak. Yaşaması, senin gibi kullananların küçük desteklerine bağlı.",
-  "tr": "rustyfiles ücretsiz, reklamsız ve açık kaynak; öyle de kalacak. Yaşaması, senin gibi kullananların küçük desteklerine bağlı.",
-  "en": "rustyfiles is free, ad-free and open source, and it will stay that way. It lives on small support from people like you."
+  "id": "27f8dca1",
+  "key": "MoonFiles ücretsiz, reklamsız ve açık kaynak; öyle de kalacak. Yaşaması, senin gibi kullananların küçük desteklerine bağlı.",
+  "tr": "MoonFiles ücretsiz, reklamsız ve açık kaynak; öyle de kalacak. Yaşaması, senin gibi kullananların küçük desteklerine bağlı.",
+  "en": "MoonFiles is free, ad-free and open source, and it will stay that way. It lives on small support from people like you."
  },
  {
   "id": "d42a0144",
@@ -10785,10 +10785,10 @@
   "en": "Buy a coffee for the developer"
  },
  {
-  "id": "7f657a3a",
-  "key": "rustyfiles'ı tek başıma geliştiriyorum; her destek, devam etmeme yardım eder.",
-  "tr": "rustyfiles'ı tek başıma geliştiriyorum; her destek, devam etmeme yardım eder.",
-  "en": "I build rustyfiles on my own; every bit of support helps me keep going."
+  "id": "75075608",
+  "key": "MoonFiles'ı tek başıma geliştiriyorum; her destek, devam etmeme yardım eder.",
+  "tr": "MoonFiles'ı tek başıma geliştiriyorum; her destek, devam etmeme yardım eder.",
+  "en": "I build MoonFiles on my own; every bit of support helps me keep going."
  },
  {
   "id": "b96dcc2f",
@@ -10797,34 +10797,34 @@
   "en": "Would you support me with a coffee so I can keep building it?"
  },
  {
-  "id": "27a4fe13",
-  "key": "Bu bilgisayardaki hız testinde rustyfiles {files} dosyalık bir klasörü Dosya Gezgini'nden {x} kat hızlı açtı.",
-  "tr": "Bu bilgisayardaki hız testinde rustyfiles {files} dosyalık bir klasörü Dosya Gezgini'nden {x} kat hızlı açtı.",
-  "en": "In the speed test on this PC, rustyfiles opened a folder of {files} files {x}× faster than File Explorer."
+  "id": "a3bb05cd",
+  "key": "Bu bilgisayardaki hız testinde MoonFiles {files} dosyalık bir klasörü Dosya Gezgini'nden {x} kat hızlı açtı.",
+  "tr": "Bu bilgisayardaki hız testinde MoonFiles {files} dosyalık bir klasörü Dosya Gezgini'nden {x} kat hızlı açtı.",
+  "en": "In the speed test on this PC, MoonFiles opened a folder of {files} files {x}× faster than File Explorer."
  },
  {
-  "id": "73f2f739",
-  "key": "Bu bilgisayardaki hız testinde rustyfiles aynı klasörü gösterirken, Görev Yöneticisi'ne göre Dosya Gezgini'nden {x} kat daha az bellek kullandı.",
-  "tr": "Bu bilgisayardaki hız testinde rustyfiles aynı klasörü gösterirken, Görev Yöneticisi'ne göre Dosya Gezgini'nden {x} kat daha az bellek kullandı.",
-  "en": "In the speed test on this PC, showing the same folder, rustyfiles used {x}× less memory than File Explorer, as Task Manager counts it."
+  "id": "fc1c8837",
+  "key": "Bu bilgisayardaki hız testinde MoonFiles aynı klasörü gösterirken, Görev Yöneticisi'ne göre Dosya Gezgini'nden {x} kat daha az bellek kullandı.",
+  "tr": "Bu bilgisayardaki hız testinde MoonFiles aynı klasörü gösterirken, Görev Yöneticisi'ne göre Dosya Gezgini'nden {x} kat daha az bellek kullandı.",
+  "en": "In the speed test on this PC, showing the same folder, MoonFiles used {x}× less memory than File Explorer, as Task Manager counts it."
  },
  {
-  "id": "b4fb4c4a",
-  "key": "Bu bilgisayardaki hız testinde rustyfiles dosyaları Windows'tan {x} kat hızlı kopyaladı.",
-  "tr": "Bu bilgisayardaki hız testinde rustyfiles dosyaları Windows'tan {x} kat hızlı kopyaladı.",
-  "en": "In the speed test on this PC, rustyfiles copied files {x}× faster than Windows."
+  "id": "4f823de8",
+  "key": "Bu bilgisayardaki hız testinde MoonFiles dosyaları Windows'tan {x} kat hızlı kopyaladı.",
+  "tr": "Bu bilgisayardaki hız testinde MoonFiles dosyaları Windows'tan {x} kat hızlı kopyaladı.",
+  "en": "In the speed test on this PC, MoonFiles copied files {x}× faster than Windows."
  },
  {
-  "id": "17ecb2f2",
-  "key": "Bu bilgisayardaki hız testinde rustyfiles bir ZIP arşivini Windows'tan {x} kat hızlı çıkardı.",
-  "tr": "Bu bilgisayardaki hız testinde rustyfiles bir ZIP arşivini Windows'tan {x} kat hızlı çıkardı.",
-  "en": "In the speed test on this PC, rustyfiles extracted a ZIP archive {x}× faster than Windows."
+  "id": "0ae9865c",
+  "key": "Bu bilgisayardaki hız testinde MoonFiles bir ZIP arşivini Windows'tan {x} kat hızlı çıkardı.",
+  "tr": "Bu bilgisayardaki hız testinde MoonFiles bir ZIP arşivini Windows'tan {x} kat hızlı çıkardı.",
+  "en": "In the speed test on this PC, MoonFiles extracted a ZIP archive {x}× faster than Windows."
  },
  {
-  "id": "8449c6fa",
-  "key": "Bu bilgisayardaki hız testinde rustyfiles {entries} öğe arasında adla aramayı {ms} ms'de bitirdi.",
-  "tr": "Bu bilgisayardaki hız testinde rustyfiles {entries} öğe arasında adla aramayı {ms} ms'de bitirdi.",
-  "en": "In the speed test on this PC, rustyfiles searched {entries} items by name in {ms} ms."
+  "id": "780c754c",
+  "key": "Bu bilgisayardaki hız testinde MoonFiles {entries} öğe arasında adla aramayı {ms} ms'de bitirdi.",
+  "tr": "Bu bilgisayardaki hız testinde MoonFiles {entries} öğe arasında adla aramayı {ms} ms'de bitirdi.",
+  "en": "In the speed test on this PC, MoonFiles searched {entries} items by name in {ms} ms."
  },
  {
   "id": "dd32fa89",
@@ -11339,10 +11339,10 @@
   "en": "Programs by file type"
  },
  {
-  "id": "cb4114f9",
-  "key": "Bir dosya türü için kendi program listenizi yapın: listedeki ilk program o türü çift tıklamada açar, hepsi sağ tık menüsündeki \"Birlikte aç\"ın başında durur. Programlar yollarıyla verilir; Windows'un tanımadığı bir program da olabilir. Bu listelere yalnızca rustyfiles uyar, Windows'un varsayılan programları değişmez.",
-  "tr": "Bir dosya türü için kendi program listenizi yapın: listedeki ilk program o türü çift tıklamada açar, hepsi sağ tık menüsündeki \"Birlikte aç\"ın başında durur. Programlar yollarıyla verilir; Windows'un tanımadığı bir program da olabilir. Bu listelere yalnızca rustyfiles uyar, Windows'un varsayılan programları değişmez.",
-  "en": "Make your own list of programs for a file type: the first program in the list opens that type on a double click, and all of them stand at the top of \"Open with\" in the right-click menu. Programs are given by their paths, so a program Windows does not know works too. Only rustyfiles follows these lists; Windows' default programs do not change."
+  "id": "be1ac1bd",
+  "key": "Bir dosya türü için kendi program listenizi yapın: listedeki ilk program o türü çift tıklamada açar, hepsi sağ tık menüsündeki \"Birlikte aç\"ın başında durur. Programlar yollarıyla verilir; Windows'un tanımadığı bir program da olabilir. Bu listelere yalnızca MoonFiles uyar, Windows'un varsayılan programları değişmez.",
+  "tr": "Bir dosya türü için kendi program listenizi yapın: listedeki ilk program o türü çift tıklamada açar, hepsi sağ tık menüsündeki \"Birlikte aç\"ın başında durur. Programlar yollarıyla verilir; Windows'un tanımadığı bir program da olabilir. Bu listelere yalnızca MoonFiles uyar, Windows'un varsayılan programları değişmez.",
+  "en": "Make your own list of programs for a file type: the first program in the list opens that type on a double click, and all of them stand at the top of \"Open with\" in the right-click menu. Programs are given by their paths, so a program Windows does not know works too. Only MoonFiles follows these lists; Windows' default programs do not change."
  },
  {
   "id": "f4d44539",
@@ -11533,10 +11533,10 @@
   "en": "Use Windows' own desktop"
  },
  {
-  "id": "b596207c",
-  "key": "Dock çalışırken rustyfiles kendi masaüstünü çizmez: Windows'un masaüstü, simgeleri ve masaüstünü düzenleyen başka programlar olduğu gibi kalır. Açıkken bu sayfadaki diğer seçimler bir şey yapmaz.",
-  "tr": "Dock çalışırken rustyfiles kendi masaüstünü çizmez: Windows'un masaüstü, simgeleri ve masaüstünü düzenleyen başka programlar olduğu gibi kalır. Açıkken bu sayfadaki diğer seçimler bir şey yapmaz.",
-  "en": "While the Dock runs, rustyfiles does not draw its own desktop: Windows' desktop, its icons and any other program that arranges the desktop stay as they are. While this is on, the other choices on this page do nothing."
+  "id": "264656ce",
+  "key": "Dock çalışırken MoonFiles kendi masaüstünü çizmez: Windows'un masaüstü, simgeleri ve masaüstünü düzenleyen başka programlar olduğu gibi kalır. Açıkken bu sayfadaki diğer seçimler bir şey yapmaz.",
+  "tr": "Dock çalışırken MoonFiles kendi masaüstünü çizmez: Windows'un masaüstü, simgeleri ve masaüstünü düzenleyen başka programlar olduğu gibi kalır. Açıkken bu sayfadaki diğer seçimler bir şey yapmaz.",
+  "en": "While the Dock runs, MoonFiles does not draw its own desktop: Windows' desktop, its icons and any other program that arranges the desktop stay as they are. While this is on, the other choices on this page do nothing."
  },
  {
   "id": "e619f52d",
@@ -11569,10 +11569,10 @@
   "en": "Compact tray"
  },
  {
-  "id": "d8f517bd",
-  "key": "rustyfiles'ı yeniden başlat",
-  "tr": "rustyfiles'ı yeniden başlat",
-  "en": "Restart rustyfiles"
+  "id": "0a1d4acf",
+  "key": "MoonFiles'ı yeniden başlat",
+  "tr": "MoonFiles'ı yeniden başlat",
+  "en": "Restart MoonFiles"
  },
  {
   "id": "dac24e1d",
@@ -11685,10 +11685,10 @@
   "en": "When off, HyperSearch stays empty until something is typed"
  },
  {
-  "id": "4317c020",
-  "key": "Önemli güncelleme: rustyfiles {v}",
-  "tr": "Önemli güncelleme: rustyfiles {v}",
-  "en": "Important update: rustyfiles {v}"
+  "id": "013b026c",
+  "key": "Önemli güncelleme: MoonFiles {v}",
+  "tr": "Önemli güncelleme: MoonFiles {v}",
+  "en": "Important update: MoonFiles {v}"
  },
  {
   "id": "20d40d60",
@@ -11842,10 +11842,10 @@
   "note": "a switch; 'Ferry' is the feature's name and stays as it is"
  },
  {
-  "id": "067fc2a0",
-  "key": "Aynı ağdaki rustyfiles'lar birbirini bulur; dosyalar şifreli olarak doğrudan cihazdan cihaza gider, sunucu ya da hesap yok. Açınca Windows Güvenlik Duvarı rustyfiles'ın ağı kullanmasına izin vermenizi isteyebilir: özel ağlar için izin verin.",
-  "tr": "Aynı ağdaki rustyfiles'lar birbirini bulur; dosyalar şifreli olarak doğrudan cihazdan cihaza gider, sunucu ya da hesap yok. Açınca Windows Güvenlik Duvarı rustyfiles'ın ağı kullanmasına izin vermenizi isteyebilir: özel ağlar için izin verin.",
-  "en": "rustyfiles on the same network find each other; files go encrypted straight from device to device, with no server or account. When you turn it on, Windows Firewall may ask you to let rustyfiles use the network: allow it for private networks."
+  "id": "822d7dae",
+  "key": "Aynı ağdaki MoonFiles'lar birbirini bulur; dosyalar şifreli olarak doğrudan cihazdan cihaza gider, sunucu ya da hesap yok. Açınca Windows Güvenlik Duvarı MoonFiles'ın ağı kullanmasına izin vermenizi isteyebilir: özel ağlar için izin verin.",
+  "tr": "Aynı ağdaki MoonFiles'lar birbirini bulur; dosyalar şifreli olarak doğrudan cihazdan cihaza gider, sunucu ya da hesap yok. Açınca Windows Güvenlik Duvarı MoonFiles'ın ağı kullanmasına izin vermenizi isteyebilir: özel ağlar için izin verin.",
+  "en": "MoonFiles on the same network find each other; files go encrypted straight from device to device, with no server or account. When you turn it on, Windows Firewall may ask you to let MoonFiles use the network: allow it for private networks."
  },
  {
   "id": "0504d607",
@@ -11935,10 +11935,10 @@
   "en": "No devices yet"
  },
  {
-  "id": "48a5bed4",
-  "key": "Diğer cihazda rustyfiles açık ve Ferry'si açık olmalı. Eşleşmemiş bir cihaz yalnızca görünürlüğü Herkes iken listelenir.",
-  "tr": "Diğer cihazda rustyfiles açık ve Ferry'si açık olmalı. Eşleşmemiş bir cihaz yalnızca görünürlüğü Herkes iken listelenir.",
-  "en": "rustyfiles must be open on the other device, with Ferry on. A device you haven't paired with is listed only while its visibility is Everyone."
+  "id": "7e005e08",
+  "key": "Diğer cihazda MoonFiles açık ve Ferry'si açık olmalı. Eşleşmemiş bir cihaz yalnızca görünürlüğü Herkes iken listelenir.",
+  "tr": "Diğer cihazda MoonFiles açık ve Ferry'si açık olmalı. Eşleşmemiş bir cihaz yalnızca görünürlüğü Herkes iken listelenir.",
+  "en": "MoonFiles must be open on the other device, with Ferry on. A device you haven't paired with is listed only while its visibility is Everyone."
  },
  {
   "id": "6c403ff8",
@@ -12011,10 +12011,10 @@
   "en": "Show to everyone for 10 minutes"
  },
  {
-  "id": "d073f7af",
-  "key": "Diğer cihazda rustyfiles açık ve Ferry'si açık olmalı. İki cihaz henüz eşleşmediyse en az birinin görünürlüğü Herkes olmalı.",
-  "tr": "Diğer cihazda rustyfiles açık ve Ferry'si açık olmalı. İki cihaz henüz eşleşmediyse en az birinin görünürlüğü Herkes olmalı.",
-  "en": "rustyfiles must be open on the other device, with Ferry on. If the two haven't paired yet, at least one must be visible to Everyone."
+  "id": "5479c9d3",
+  "key": "Diğer cihazda MoonFiles açık ve Ferry'si açık olmalı. İki cihaz henüz eşleşmediyse en az birinin görünürlüğü Herkes olmalı.",
+  "tr": "Diğer cihazda MoonFiles açık ve Ferry'si açık olmalı. İki cihaz henüz eşleşmediyse en az birinin görünürlüğü Herkes olmalı.",
+  "en": "MoonFiles must be open on the other device, with Ferry on. If the two haven't paired yet, at least one must be visible to Everyone."
  },
  {
   "id": "e2e00af6",
@@ -12169,10 +12169,10 @@
   "en": "Space opens QuickLook"
  },
  {
-  "id": "34c59476",
-  "key": "Dosyalar QuickLook'a gönderilir ve açık önizleme seçimi izler. DirectLook'u yukarıdan kapatabilirsiniz.",
-  "tr": "Dosyalar QuickLook'a gönderilir ve açık önizleme seçimi izler. DirectLook'u yukarıdan kapatabilirsiniz.",
-  "en": "Files go to QuickLook, and an open preview follows the selection. You can turn DirectLook off above."
+  "id": "c7e85269",
+  "key": "Dosyalar QuickLook'a gönderilir ve açık önizleme seçimi izler. Peek'u yukarıdan kapatabilirsiniz.",
+  "tr": "Dosyalar QuickLook'a gönderilir ve açık önizleme seçimi izler. Peek'u yukarıdan kapatabilirsiniz.",
+  "en": "Files go to QuickLook, and an open preview follows the selection. You can turn Peek off above."
  },
  {
   "id": "5a259a23",
@@ -12538,10 +12538,10 @@
   "en": "Add-ons"
  },
  {
-  "id": "4fc8af2d",
-  "key": "Eklentiler rustyfiles'a ayrı programlar olarak eklenir: yalnızca siz kurunca indirilir, rustyfiles'ın listesindeki parmak iziyle (SHA-256) denetlenir ve istediğiniz zaman kaldırılır.",
-  "tr": "Eklentiler rustyfiles'a ayrı programlar olarak eklenir: yalnızca siz kurunca indirilir, rustyfiles'ın listesindeki parmak iziyle (SHA-256) denetlenir ve istediğiniz zaman kaldırılır.",
-  "en": "Add-ons join rustyfiles as programs of their own: they are downloaded only when you install them, checked against the fingerprint (SHA-256) in rustyfiles' list, and can be removed at any time."
+  "id": "5e4f705d",
+  "key": "Eklentiler MoonFiles'a ayrı programlar olarak eklenir: yalnızca siz kurunca indirilir, MoonFiles'ın listesindeki parmak iziyle (SHA-256) denetlenir ve istediğiniz zaman kaldırılır.",
+  "tr": "Eklentiler MoonFiles'a ayrı programlar olarak eklenir: yalnızca siz kurunca indirilir, MoonFiles'ın listesindeki parmak iziyle (SHA-256) denetlenir ve istediğiniz zaman kaldırılır.",
+  "en": "Add-ons join MoonFiles as programs of their own: they are downloaded only when you install them, checked against the fingerprint (SHA-256) in MoonFiles' list, and can be removed at any time."
  },
  {
   "id": "fb510192",
@@ -12658,10 +12658,10 @@
   "en": "Type an http, https or magnet link"
  },
  {
-  "id": "37b90abb",
-  "key": "HyperDownload kurulu değil: Ayarlar › Eklentiler'den kurabilirsiniz",
-  "tr": "HyperDownload kurulu değil: Ayarlar › Eklentiler'den kurabilirsiniz",
-  "en": "HyperDownload is not installed: you can install it from Settings › Add-ons"
+  "id": "0459663c",
+  "key": "MoonGet kurulu değil: Ayarlar › Eklentiler'den kurabilirsiniz",
+  "tr": "MoonGet kurulu değil: Ayarlar › Eklentiler'den kurabilirsiniz",
+  "en": "MoonGet is not installed: you can install it from Settings › Add-ons"
  },
  {
   "id": "d01a756c",
@@ -12682,10 +12682,10 @@
   "en": "Download the link into this folder?"
  },
  {
-  "id": "dcdc4ca3",
-  "key": "HyperDownload ile indir",
-  "tr": "HyperDownload ile indir",
-  "en": "Download with HyperDownload"
+  "id": "5d97d9aa",
+  "key": "MoonGet ile indir",
+  "tr": "MoonGet ile indir",
+  "en": "Download with MoonGet"
  },
  {
   "id": "d5cb1948",
@@ -12748,10 +12748,10 @@
   "en": "Open in a window"
  },
  {
-  "id": "ead038d0",
-  "key": "HyperDownload şu an çalışmıyor: bir indirme başlayınca kendiliğinden açılır.",
-  "tr": "HyperDownload şu an çalışmıyor: bir indirme başlayınca kendiliğinden açılır.",
-  "en": "HyperDownload isn't running: it starts by itself when a download begins."
+  "id": "6e3cf08d",
+  "key": "MoonGet şu an çalışmıyor: bir indirme başlayınca kendiliğinden açılır.",
+  "tr": "MoonGet şu an çalışmıyor: bir indirme başlayınca kendiliğinden açılır.",
+  "en": "MoonGet isn't running: it starts by itself when a download begins."
  },
  {
   "id": "11230b7f",
@@ -13006,10 +13006,10 @@
   "en": "App icon"
  },
  {
-  "id": "e0eca68c",
-  "key": "Başlat menüsündeki, masaüstündeki ve görev çubuğuna sabitlenmiş rustyfiles kısayollarının simgesi. Güncellemelerden sonra da kalır.",
-  "tr": "Başlat menüsündeki, masaüstündeki ve görev çubuğuna sabitlenmiş rustyfiles kısayollarının simgesi. Güncellemelerden sonra da kalır.",
-  "en": "The icon of rustyfiles' shortcuts in the Start menu, on the desktop and pinned to the taskbar. It stays after updates."
+  "id": "d3086528",
+  "key": "Başlat menüsündeki, masaüstündeki ve görev çubuğuna sabitlenmiş MoonFiles kısayollarının simgesi. Güncellemelerden sonra da kalır.",
+  "tr": "Başlat menüsündeki, masaüstündeki ve görev çubuğuna sabitlenmiş MoonFiles kısayollarının simgesi. Güncellemelerden sonra da kalır.",
+  "en": "The icon of MoonFiles' shortcuts in the Start menu, on the desktop and pinned to the taskbar. It stays after updates."
  },
  {
   "id": "ad4e6b1d",
@@ -13742,10 +13742,10 @@
   "en": "Another program opens folders"
  },
  {
-  "id": "83ecca07",
-  "key": "{program} klasörleri açan program olarak kayıtlı: Windows klasörleri onunla açar, rustyfiles'ın varsayılan dosya yöneticisi ayarı geçerli olmaz.",
-  "tr": "{program} klasörleri açan program olarak kayıtlı: Windows klasörleri onunla açar, rustyfiles'ın varsayılan dosya yöneticisi ayarı geçerli olmaz.",
-  "en": "{program} is registered as the program that opens folders: Windows opens them with it, and rustyfiles' default file manager setting has no effect."
+  "id": "64f5526b",
+  "key": "{program} klasörleri açan program olarak kayıtlı: Windows klasörleri onunla açar, MoonFiles'ın varsayılan dosya yöneticisi ayarı geçerli olmaz.",
+  "tr": "{program} klasörleri açan program olarak kayıtlı: Windows klasörleri onunla açar, MoonFiles'ın varsayılan dosya yöneticisi ayarı geçerli olmaz.",
+  "en": "{program} is registered as the program that opens folders: Windows opens them with it, and MoonFiles' default file manager setting has no effect."
  },
  {
   "id": "d6e6d0df",
@@ -13754,10 +13754,10 @@
   "en": "That program can't be found anymore, so folders may not open at all (\"Application not found\")."
  },
  {
-  "id": "479d7896",
-  "key": "Yine de rustyfiles kullansın",
-  "tr": "Yine de rustyfiles kullansın",
-  "en": "Use rustyfiles anyway"
+  "id": "0bb58bbc",
+  "key": "Yine de MoonFiles kullansın",
+  "tr": "Yine de MoonFiles kullansın",
+  "en": "Use MoonFiles anyway"
  },
  {
   "id": "01e543e3",
@@ -13906,10 +13906,10 @@
   "en": "Off, the room goes to the tab's name; a tab closes with a middle click or Ctrl+W"
  },
  {
-  "id": "35eaf82b",
-  "key": "Aç / Kaydet penceresinde de HyperGlass",
-  "tr": "Aç / Kaydet penceresinde de HyperGlass",
-  "en": "HyperGlass in the Open / Save window too"
+  "id": "7fb6d6b0",
+  "key": "Aç / Kaydet penceresinde de MoonGlass",
+  "tr": "Aç / Kaydet penceresinde de MoonGlass",
+  "en": "MoonGlass in the Open / Save window too"
  },
  {
   "id": "6bf96e13",
@@ -14124,40 +14124,40 @@
   "en": "Yes, turn it on"
  },
  {
-  "id": "f26f2b09",
-  "key": "Windows kabuğu olarak rustyfiles (deneysel)",
-  "tr": "Windows kabuğu olarak rustyfiles (deneysel)",
-  "en": "rustyfiles as the Windows shell (experimental)"
+  "id": "4b3d2997",
+  "key": "Windows kabuğu olarak MoonFiles (deneysel)",
+  "tr": "Windows kabuğu olarak MoonFiles (deneysel)",
+  "en": "MoonFiles as the Windows shell (experimental)"
  },
  {
-  "id": "94c0b6c3",
-  "key": "Bir sonraki oturum açışından itibaren Explorer yerine rustyfiles'ın masaüstü, dock'u ve Başlat'ı açılır. Kapatıp oturumu yeniden açınca Explorer geri gelir. Bir sorun olursa ya da oturum açarken Shift basılı tutulursa Explorer kendiliğinden açılır.",
-  "tr": "Bir sonraki oturum açışından itibaren Explorer yerine rustyfiles'ın masaüstü, dock'u ve Başlat'ı açılır. Kapatıp oturumu yeniden açınca Explorer geri gelir. Bir sorun olursa ya da oturum açarken Shift basılı tutulursa Explorer kendiliğinden açılır.",
-  "en": "From the next sign-in, rustyfiles' desktop, dock and Start open instead of Explorer. Turn it off and sign in again to get Explorer back. If something goes wrong, or Shift is held while signing in, Explorer opens by itself."
+  "id": "2665023f",
+  "key": "Bir sonraki oturum açışından itibaren Explorer yerine MoonFiles'ın masaüstü, dock'u ve Başlat'ı açılır. Kapatıp oturumu yeniden açınca Explorer geri gelir. Bir sorun olursa ya da oturum açarken Shift basılı tutulursa Explorer kendiliğinden açılır.",
+  "tr": "Bir sonraki oturum açışından itibaren Explorer yerine MoonFiles'ın masaüstü, dock'u ve Başlat'ı açılır. Kapatıp oturumu yeniden açınca Explorer geri gelir. Bir sorun olursa ya da oturum açarken Shift basılı tutulursa Explorer kendiliğinden açılır.",
+  "en": "From the next sign-in, MoonFiles' desktop, dock and Start open instead of Explorer. Turn it off and sign in again to get Explorer back. If something goes wrong, or Shift is held while signing in, Explorer opens by itself."
  },
  {
-  "id": "28e997cf",
-  "key": "rustyfiles Windows kabuğu olsun mu?",
-  "tr": "rustyfiles Windows kabuğu olsun mu?",
-  "en": "Make rustyfiles the Windows shell?"
+  "id": "dad81489",
+  "key": "MoonFiles Windows kabuğu olsun mu?",
+  "tr": "MoonFiles Windows kabuğu olsun mu?",
+  "en": "Make MoonFiles the Windows shell?"
  },
  {
-  "id": "59c01024",
-  "key": "Bir sonraki oturum açışında Explorer başlamaz; masaüstü, görev çubuğu ve Başlat rustyfiles'tan gelir. Deneysel: bazı Windows parçaları (bildirimler, bazı uygulamaların açılışı) eksik kalabilir. Geri dönmek için bu anahtarı kapatıp oturumu yeniden açın; oturum açarken Shift basılı tutmak da o seferlik Explorer'ı açar.",
-  "tr": "Bir sonraki oturum açışında Explorer başlamaz; masaüstü, görev çubuğu ve Başlat rustyfiles'tan gelir. Deneysel: bazı Windows parçaları (bildirimler, bazı uygulamaların açılışı) eksik kalabilir. Geri dönmek için bu anahtarı kapatıp oturumu yeniden açın; oturum açarken Shift basılı tutmak da o seferlik Explorer'ı açar.",
-  "en": "At the next sign-in Explorer does not start; the desktop, taskbar and Start come from rustyfiles. Experimental: some parts of Windows (notifications, starting some apps) may be missing. To go back, turn this switch off and sign in again; holding Shift while signing in also opens Explorer that once."
+  "id": "dba124d0",
+  "key": "Bir sonraki oturum açışında Explorer başlamaz; masaüstü, görev çubuğu ve Başlat MoonFiles'tan gelir. Deneysel: bazı Windows parçaları (bildirimler, bazı uygulamaların açılışı) eksik kalabilir. Geri dönmek için bu anahtarı kapatıp oturumu yeniden açın; oturum açarken Shift basılı tutmak da o seferlik Explorer'ı açar.",
+  "tr": "Bir sonraki oturum açışında Explorer başlamaz; masaüstü, görev çubuğu ve Başlat MoonFiles'tan gelir. Deneysel: bazı Windows parçaları (bildirimler, bazı uygulamaların açılışı) eksik kalabilir. Geri dönmek için bu anahtarı kapatıp oturumu yeniden açın; oturum açarken Shift basılı tutmak da o seferlik Explorer'ı açar.",
+  "en": "At the next sign-in Explorer does not start; the desktop, taskbar and Start come from MoonFiles. Experimental: some parts of Windows (notifications, starting some apps) may be missing. To go back, turn this switch off and sign in again; holding Shift while signing in also opens Explorer that once."
  },
  {
-  "id": "a821856f",
-  "key": "rustyfiles'ın Aç / Kaydet pencereleri",
-  "tr": "rustyfiles'ın Aç / Kaydet pencereleri",
-  "en": "rustyfiles' Open / Save windows"
+  "id": "27e85ed5",
+  "key": "MoonFiles'ın Aç / Kaydet pencereleri",
+  "tr": "MoonFiles'ın Aç / Kaydet pencereleri",
+  "en": "MoonFiles' Open / Save windows"
  },
  {
-  "id": "4463d036",
-  "key": "Bu dosya rustyfiles'ın çalıştıracağı programları da değiştiriyor. Yalnızca dosyaya güveniyorsan al:",
-  "tr": "Bu dosya rustyfiles'ın çalıştıracağı programları da değiştiriyor. Yalnızca dosyaya güveniyorsan al:",
-  "en": "This file also changes programs rustyfiles starts. Take them only if you trust the file:"
+  "id": "01896cb2",
+  "key": "Bu dosya MoonFiles'ın çalıştıracağı programları da değiştiriyor. Yalnızca dosyaya güveniyorsan al:",
+  "tr": "Bu dosya MoonFiles'ın çalıştıracağı programları da değiştiriyor. Yalnızca dosyaya güveniyorsan al:",
+  "en": "This file also changes programs MoonFiles starts. Take them only if you trust the file:"
  },
  {
   "id": "37def16a",
@@ -14296,10 +14296,10 @@
   "en": "Let scripts read the open folders"
  },
  {
-  "id": "1d914c84",
-  "key": "\"rustyfiles --state\" açık pencereleri, sekmelerin klasörlerini ve seçimi JSON olarak yazar. Yalnızca bu Windows kullanıcısının programları okuyabilir; hiçbir şey değiştirilemez.",
-  "tr": "\"rustyfiles --state\" açık pencereleri, sekmelerin klasörlerini ve seçimi JSON olarak yazar. Yalnızca bu Windows kullanıcısının programları okuyabilir; hiçbir şey değiştirilemez.",
-  "en": "\"rustyfiles --state\" prints the open windows, their tabs' folders and the selection as JSON. Only programs of this Windows user can read it, and nothing can be changed through it."
+  "id": "a65b404a",
+  "key": "\"MoonFiles --state\" açık pencereleri, sekmelerin klasörlerini ve seçimi JSON olarak yazar. Yalnızca bu Windows kullanıcısının programları okuyabilir; hiçbir şey değiştirilemez.",
+  "tr": "\"MoonFiles --state\" açık pencereleri, sekmelerin klasörlerini ve seçimi JSON olarak yazar. Yalnızca bu Windows kullanıcısının programları okuyabilir; hiçbir şey değiştirilemez.",
+  "en": "\"MoonFiles --state\" prints the open windows, their tabs' folders and the selection as JSON. Only programs of this Windows user can read it, and nothing can be changed through it."
  },
  {
   "id": "f35516ac",
@@ -14351,16 +14351,16 @@
   "en": "When off, Ctrl+9 switches to the 9th tab."
  },
  {
-  "id": "5d3e18c7",
-  "key": "Son kullanılanlarda rustyfiles menüsü",
-  "tr": "Son kullanılanlarda rustyfiles menüsü",
-  "en": "rustyfiles' menu on Recent items"
+  "id": "4740739b",
+  "key": "Son kullanılanlarda MoonFiles menüsü",
+  "tr": "Son kullanılanlarda MoonFiles menüsü",
+  "en": "MoonFiles' menu on Recent items"
  },
  {
-  "id": "f501009b",
-  "key": "Giriş sayfasındaki son kullanılan öğelere sağ tıklayınca Windows'un menüsü yerine rustyfiles'ın menüsü açılır",
-  "tr": "Giriş sayfasındaki son kullanılan öğelere sağ tıklayınca Windows'un menüsü yerine rustyfiles'ın menüsü açılır",
-  "en": "A right click on Home's recent items opens rustyfiles' menu instead of Windows' own"
+  "id": "d83bbb3d",
+  "key": "Giriş sayfasındaki son kullanılan öğelere sağ tıklayınca Windows'un menüsü yerine MoonFiles'ın menüsü açılır",
+  "tr": "Giriş sayfasındaki son kullanılan öğelere sağ tıklayınca Windows'un menüsü yerine MoonFiles'ın menüsü açılır",
+  "en": "A right click on Home's recent items opens MoonFiles' menu instead of Windows' own"
  },
  {
   "id": "975e41e0",
@@ -14381,10 +14381,10 @@
   "en": "Windows' icons while pictures load"
  },
  {
-  "id": "4deb6dc5",
-  "key": "Bir öğenin kendi resmi gelene kadar ve önizleme bölmesinde, rustyfiles'ın simgeleri yerine Windows'un o türün simgesi gösterilir (klasörün, dosya türünün, kişiselleştirilmiş simgenin)",
-  "tr": "Bir öğenin kendi resmi gelene kadar ve önizleme bölmesinde, rustyfiles'ın simgeleri yerine Windows'un o türün simgesi gösterilir (klasörün, dosya türünün, kişiselleştirilmiş simgenin)",
-  "en": "Until an item's own picture comes, and in the preview pane, Windows' icon for its type (the folder's, the file type's, a custom one) instead of rustyfiles' own"
+  "id": "97a570d1",
+  "key": "Bir öğenin kendi resmi gelene kadar ve önizleme bölmesinde, MoonFiles'ın simgeleri yerine Windows'un o türün simgesi gösterilir (klasörün, dosya türünün, kişiselleştirilmiş simgenin)",
+  "tr": "Bir öğenin kendi resmi gelene kadar ve önizleme bölmesinde, MoonFiles'ın simgeleri yerine Windows'un o türün simgesi gösterilir (klasörün, dosya türünün, kişiselleştirilmiş simgenin)",
+  "en": "Until an item's own picture comes, and in the preview pane, Windows' icon for its type (the folder's, the file type's, a custom one) instead of MoonFiles' own"
  },
  {
   "id": "daad8c01",
@@ -14761,16 +14761,16 @@
   "en": "A session with this name is already saved. Press Save again to replace it."
  },
  {
-  "id": "2f4ffabc",
-  "key": "Masaüstü, Explorer'ın masaüstünün üstüne rustyfiles'ın çizdiği masaüstüdür: duvar kâğıdınız, simgeleriniz, sürükle-bırak ve menüler. Varsayılan olarak kapalıdır.",
-  "tr": "Masaüstü, Explorer'ın masaüstünün üstüne rustyfiles'ın çizdiği masaüstüdür: duvar kâğıdınız, simgeleriniz, sürükle-bırak ve menüler. Varsayılan olarak kapalıdır.",
-  "en": "The desktop is the one rustyfiles draws over Explorer's: your wallpaper, your icons, drag and drop and menus. It is off by default."
+  "id": "939a838a",
+  "key": "Masaüstü, Explorer'ın masaüstünün üstüne MoonFiles'ın çizdiği masaüstüdür: duvar kâğıdınız, simgeleriniz, sürükle-bırak ve menüler. Varsayılan olarak kapalıdır.",
+  "tr": "Masaüstü, Explorer'ın masaüstünün üstüne MoonFiles'ın çizdiği masaüstüdür: duvar kâğıdınız, simgeleriniz, sürükle-bırak ve menüler. Varsayılan olarak kapalıdır.",
+  "en": "The desktop is the one MoonFiles draws over Explorer's: your wallpaper, your icons, drag and drop and menus. It is off by default."
  },
  {
-  "id": "0595b100",
-  "key": "rustyfiles Dock'unu kullan",
-  "tr": "rustyfiles Dock'unu kullan",
-  "en": "Use the rustyfiles Dock"
+  "id": "6f43d2a6",
+  "key": "MoonFiles Dock'unu kullan",
+  "tr": "MoonFiles Dock'unu kullan",
+  "en": "Use the MoonFiles Dock"
  },
  {
   "id": "aed5a071",
@@ -15053,10 +15053,10 @@
   "en": "Copy the Windows desktop layout"
  },
  {
-  "id": "0218bbfd",
-  "key": "rustyfiles masaüstü bir sonraki açılışında, simgelerin Windows masaüstündeki yerlerini yeniden alır; böylece simgeleriniz karışmaz. Windows'un masaüstü kullanılırken bu anahtarı açıp \"Windows'un kendi masaüstünü kullan\"ı kapatın. Kopyalanınca kendiliğinden kapanır; rustyfiles masaüstündeki mevcut yerleşimin yerini alır.",
-  "tr": "rustyfiles masaüstü bir sonraki açılışında, simgelerin Windows masaüstündeki yerlerini yeniden alır; böylece simgeleriniz karışmaz. Windows'un masaüstü kullanılırken bu anahtarı açıp \"Windows'un kendi masaüstünü kullan\"ı kapatın. Kopyalanınca kendiliğinden kapanır; rustyfiles masaüstündeki mevcut yerleşimin yerini alır.",
-  "en": "The next time the rustyfiles desktop starts, it takes the icon positions from the Windows desktop again, so your icons are not mixed up. While Windows' desktop is in use, turn this on and turn off \"Use Windows' own desktop\". It turns itself off once copied, and replaces the layout the rustyfiles desktop has now."
+  "id": "b5f4aa49",
+  "key": "MoonFiles masaüstü bir sonraki açılışında, simgelerin Windows masaüstündeki yerlerini yeniden alır; böylece simgeleriniz karışmaz. Windows'un masaüstü kullanılırken bu anahtarı açıp \"Windows'un kendi masaüstünü kullan\"ı kapatın. Kopyalanınca kendiliğinden kapanır; MoonFiles masaüstündeki mevcut yerleşimin yerini alır.",
+  "tr": "MoonFiles masaüstü bir sonraki açılışında, simgelerin Windows masaüstündeki yerlerini yeniden alır; böylece simgeleriniz karışmaz. Windows'un masaüstü kullanılırken bu anahtarı açıp \"Windows'un kendi masaüstünü kullan\"ı kapatın. Kopyalanınca kendiliğinden kapanır; MoonFiles masaüstündeki mevcut yerleşimin yerini alır.",
+  "en": "The next time the MoonFiles desktop starts, it takes the icon positions from the Windows desktop again, so your icons are not mixed up. While Windows' desktop is in use, turn this on and turn off \"Use Windows' own desktop\". It turns itself off once copied, and replaces the layout the MoonFiles desktop has now."
  },
  {
   "id": "7d965929",
@@ -15217,10 +15217,10 @@
   "note": "a heading: the download manager's extension for web browsers"
  },
  {
-  "id": "d91e135c",
-  "key": "Tarayıcının indirmelerini HyperDownload'a verir. Henüz mağazalarda değil, elle yüklenir: tarayıcınızın düğmesine basın (klasör hazırlanır, yolu panoya kopyalanır, tarayıcı açılır). Tarayıcıda adres çubuğuna chrome://extensions yazın (Edge: edge://extensions, Brave: brave://extensions), Geliştirici modunu açın, \"Paketlenmemiş öğe yükle\"ye basın ve klasör kutusuna yolu yapıştırın.",
-  "tr": "Tarayıcının indirmelerini HyperDownload'a verir. Henüz mağazalarda değil, elle yüklenir: tarayıcınızın düğmesine basın (klasör hazırlanır, yolu panoya kopyalanır, tarayıcı açılır). Tarayıcıda adres çubuğuna chrome://extensions yazın (Edge: edge://extensions, Brave: brave://extensions), Geliştirici modunu açın, \"Paketlenmemiş öğe yükle\"ye basın ve klasör kutusuna yolu yapıştırın.",
-  "en": "Hands the browser's downloads to HyperDownload. It is not in the stores yet and is loaded by hand: press your browser's button (the folder is put ready, its path is copied to the clipboard, the browser opens). In the browser type chrome://extensions into the address bar (Edge: edge://extensions, Brave: brave://extensions), switch on Developer mode, press \"Load unpacked\" and paste the path into the folder box."
+  "id": "49aa8dc1",
+  "key": "Tarayıcının indirmelerini MoonGet'a verir. Henüz mağazalarda değil, elle yüklenir: tarayıcınızın düğmesine basın (klasör hazırlanır, yolu panoya kopyalanır, tarayıcı açılır). Tarayıcıda adres çubuğuna chrome://extensions yazın (Edge: edge://extensions, Brave: brave://extensions), Geliştirici modunu açın, \"Paketlenmemiş öğe yükle\"ye basın ve klasör kutusuna yolu yapıştırın.",
+  "tr": "Tarayıcının indirmelerini MoonGet'a verir. Henüz mağazalarda değil, elle yüklenir: tarayıcınızın düğmesine basın (klasör hazırlanır, yolu panoya kopyalanır, tarayıcı açılır). Tarayıcıda adres çubuğuna chrome://extensions yazın (Edge: edge://extensions, Brave: brave://extensions), Geliştirici modunu açın, \"Paketlenmemiş öğe yükle\"ye basın ve klasör kutusuna yolu yapıştırın.",
+  "en": "Hands the browser's downloads to MoonGet. It is not in the stores yet and is loaded by hand: press your browser's button (the folder is put ready, its path is copied to the clipboard, the browser opens). In the browser type chrome://extensions into the address bar (Edge: edge://extensions, Brave: brave://extensions), switch on Developer mode, press \"Load unpacked\" and paste the path into the folder box."
  },
  {
   "id": "524a71f7",
@@ -15347,10 +15347,10 @@
   "en": "Features that need administrator rights"
  },
  {
-  "id": "d013761e",
-  "key": "Açınca Windows bir kez yönetici izni sorar; ondan sonra yönetici izni gereken özellikler sormadan çalışır. Kapalıyken rustyfiles hiçbir zaman yönetici izni istemez. Kapatınca yapılan her şey geri alınır.",
-  "tr": "Açınca Windows bir kez yönetici izni sorar; ondan sonra yönetici izni gereken özellikler sormadan çalışır. Kapalıyken rustyfiles hiçbir zaman yönetici izni istemez. Kapatınca yapılan her şey geri alınır.",
-  "en": "Turning it on asks Windows for administrator rights once; from then on the features that need them work without asking. Off, rustyfiles never asks for administrator rights. Turning it off undoes everything it did."
+  "id": "1899f3c0",
+  "key": "Açınca Windows bir kez yönetici izni sorar; ondan sonra yönetici izni gereken özellikler sormadan çalışır. Kapalıyken MoonFiles hiçbir zaman yönetici izni istemez. Kapatınca yapılan her şey geri alınır.",
+  "tr": "Açınca Windows bir kez yönetici izni sorar; ondan sonra yönetici izni gereken özellikler sormadan çalışır. Kapalıyken MoonFiles hiçbir zaman yönetici izni istemez. Kapatınca yapılan her şey geri alınır.",
+  "en": "Turning it on asks Windows for administrator rights once; from then on the features that need them work without asking. Off, MoonFiles never asks for administrator rights. Turning it off undoes everything it did."
  },
  {
   "id": "feb20fe4",
@@ -15684,10 +15684,10 @@
   "en": "This file is not an archive, or its start is damaged."
  },
  {
-  "id": "2254923d",
-  "key": "Bu, RAR 1.3/1.4 biçiminde çok eski bir arşiv (1990'lar); rustyfiles bu biçimi açmıyor. WinRAR ya da 7-Zip açabilir.",
-  "tr": "Bu, RAR 1.3/1.4 biçiminde çok eski bir arşiv (1990'lar); rustyfiles bu biçimi açmıyor. WinRAR ya da 7-Zip açabilir.",
-  "en": "This is a very old archive in RAR 1.3/1.4 format (1990s); rustyfiles does not open this format. WinRAR or 7-Zip can."
+  "id": "5657d511",
+  "key": "Bu, RAR 1.3/1.4 biçiminde çok eski bir arşiv (1990'lar); MoonFiles bu biçimi açmıyor. WinRAR ya da 7-Zip açabilir.",
+  "tr": "Bu, RAR 1.3/1.4 biçiminde çok eski bir arşiv (1990'lar); MoonFiles bu biçimi açmıyor. WinRAR ya da 7-Zip açabilir.",
+  "en": "This is a very old archive in RAR 1.3/1.4 format (1990s); MoonFiles does not open this format. WinRAR or 7-Zip can."
  },
  {
   "id": "7566df72",
@@ -15708,10 +15708,10 @@
   "en": "Wrong password."
  },
  {
-  "id": "ea06733d",
-  "key": "Bu arşiv RAR 1.5/2.0'ın eski şifrelemesini kullanıyor; rustyfiles bunu açmıyor. WinRAR ya da 7-Zip açabilir.",
-  "tr": "Bu arşiv RAR 1.5/2.0'ın eski şifrelemesini kullanıyor; rustyfiles bunu açmıyor. WinRAR ya da 7-Zip açabilir.",
-  "en": "This archive uses the old encryption of RAR 1.5/2.0; rustyfiles does not open it. WinRAR or 7-Zip can."
+  "id": "f855d43f",
+  "key": "Bu arşiv RAR 1.5/2.0'ın eski şifrelemesini kullanıyor; MoonFiles bunu açmıyor. WinRAR ya da 7-Zip açabilir.",
+  "tr": "Bu arşiv RAR 1.5/2.0'ın eski şifrelemesini kullanıyor; MoonFiles bunu açmıyor. WinRAR ya da 7-Zip açabilir.",
+  "en": "This archive uses the old encryption of RAR 1.5/2.0; MoonFiles does not open it. WinRAR or 7-Zip can."
  },
  {
   "id": "b5bb0e55",
@@ -16189,10 +16189,10 @@
   "en": "Also keep thumbnails on disk"
  },
  {
-  "id": "7d9fa33a",
-  "key": "Hazırlanan küçük resimler rustyfiles'ın kendi klasörüne de yazılır; bir klasör ikinci kez açılınca ya da program yeniden başlayınca diskten okunur. Dosya değişince yeniden hazırlanır. Yalnızca hız farkı yaratır.",
-  "tr": "Hazırlanan küçük resimler rustyfiles'ın kendi klasörüne de yazılır; bir klasör ikinci kez açılınca ya da program yeniden başlayınca diskten okunur. Dosya değişince yeniden hazırlanır. Yalnızca hız farkı yaratır.",
-  "en": "Thumbnails that are made are also written to rustyfiles' own folder; a folder opened a second time, or after a restart, reads them from there. A changed file is made again. Only speed changes."
+  "id": "195f2536",
+  "key": "Hazırlanan küçük resimler MoonFiles'ın kendi klasörüne de yazılır; bir klasör ikinci kez açılınca ya da program yeniden başlayınca diskten okunur. Dosya değişince yeniden hazırlanır. Yalnızca hız farkı yaratır.",
+  "tr": "Hazırlanan küçük resimler MoonFiles'ın kendi klasörüne de yazılır; bir klasör ikinci kez açılınca ya da program yeniden başlayınca diskten okunur. Dosya değişince yeniden hazırlanır. Yalnızca hız farkı yaratır.",
+  "en": "Thumbnails that are made are also written to MoonFiles' own folder; a folder opened a second time, or after a restart, reads them from there. A changed file is made again. Only speed changes."
  },
  {
   "id": "530d74a1",
@@ -16833,10 +16833,10 @@
   "en": "Tray, clock, calendar, notifications"
  },
  {
-  "id": "b4a99b5e",
-  "key": "rustyfiles masaüstü ve simgeleri",
-  "tr": "rustyfiles masaüstü ve simgeleri",
-  "en": "The rustyfiles desktop and its icons"
+  "id": "efb03588",
+  "key": "MoonFiles masaüstü ve simgeleri",
+  "tr": "MoonFiles masaüstü ve simgeleri",
+  "en": "The MoonFiles desktop and its icons"
  },
  {
   "id": "e25009b5",
@@ -16851,10 +16851,10 @@
   "en": "Default file manager, Windows shell, Open / Save"
  },
  {
-  "id": "486f0da9",
-  "key": "DirectLook'u açma, penceresi ve davranışı",
-  "tr": "DirectLook'u açma, penceresi ve davranışı",
-  "en": "Turning DirectLook on, its window and behaviour"
+  "id": "c1d5d522",
+  "key": "Peek'u açma, penceresi ve davranışı",
+  "tr": "Peek'u açma, penceresi ve davranışı",
+  "en": "Turning Peek on, its window and behaviour"
  },
  {
   "id": "d277fdce",
@@ -16932,10 +16932,10 @@
   "en": "Log file, cache, scripts"
  },
  {
-  "id": "3b382172",
-  "key": "rustyfiles'ın hızını bu bilgisayarda ölçme",
-  "tr": "rustyfiles'ın hızını bu bilgisayarda ölçme",
-  "en": "Measuring rustyfiles' speed on this PC"
+  "id": "fca86458",
+  "key": "MoonFiles'ın hızını bu bilgisayarda ölçme",
+  "tr": "MoonFiles'ın hızını bu bilgisayarda ölçme",
+  "en": "Measuring MoonFiles' speed on this PC"
  },
  {
   "id": "65afb408",
@@ -16957,10 +16957,10 @@
   "en": "To make the whole Dock bigger, use Dock size."
  },
  {
-  "id": "1892127a",
-  "key": "Klasörler rustyfiles'ta açılsın",
-  "tr": "Klasörler rustyfiles'ta açılsın",
-  "en": "Open folders in rustyfiles"
+  "id": "b0c4c236",
+  "key": "Klasörler MoonFiles'ta açılsın",
+  "tr": "Klasörler MoonFiles'ta açılsın",
+  "en": "Open folders in MoonFiles"
  },
  {
   "id": "ee057da4",
@@ -16987,16 +16987,16 @@
   "en": "The windows' background looks like frosted glass"
  },
  {
-  "id": "099dcaf0",
-  "key": "Arşivler rustyfiles'ta açılsın",
-  "tr": "Arşivler rustyfiles'ta açılsın",
-  "en": "Open archives in rustyfiles"
+  "id": "9e22f32c",
+  "key": "Arşivler MoonFiles'ta açılsın",
+  "tr": "Arşivler MoonFiles'ta açılsın",
+  "en": "Open archives in MoonFiles"
  },
  {
-  "id": "137f7d9f",
-  "key": "Zip, 7z, rar çift tıklayınca açılır; Windows'un sayfasında rustyfiles'ı seçin",
-  "tr": "Zip, 7z, rar çift tıklayınca açılır; Windows'un sayfasında rustyfiles'ı seçin",
-  "en": "Zip, 7z and rar open with a double-click; pick rustyfiles on Windows' page"
+  "id": "c4f5904b",
+  "key": "Zip, 7z, rar çift tıklayınca açılır; Windows'un sayfasında MoonFiles'ı seçin",
+  "tr": "Zip, 7z, rar çift tıklayınca açılır; Windows'un sayfasında MoonFiles'ı seçin",
+  "en": "Zip, 7z and rar open with a double-click; pick MoonFiles on Windows' page"
  },
  {
   "id": "67168899",
@@ -17005,10 +17005,10 @@
   "en": "Open / Save dialogs"
  },
  {
-  "id": "8850d321",
-  "key": "Diğer programların dosya açma ve kaydetme pencereleri rustyfiles ile açılır",
-  "tr": "Diğer programların dosya açma ve kaydetme pencereleri rustyfiles ile açılır",
-  "en": "Other programs' open and save dialogs open with rustyfiles"
+  "id": "8d39e445",
+  "key": "Diğer programların dosya açma ve kaydetme pencereleri MoonFiles ile açılır",
+  "tr": "Diğer programların dosya açma ve kaydetme pencereleri MoonFiles ile açılır",
+  "en": "Other programs' open and save dialogs open with MoonFiles"
  },
  {
   "id": "65800a42",
@@ -17048,28 +17048,28 @@
   "en": "Close; it can be shown again from Settings › General"
  },
  {
-  "id": "8513add6",
-  "key": "rustyfiles'tan en iyi şekilde yararlanmak için önerilenler. Hiçbiri siz açmadan açılmaz; hepsi Ayarlar'dan geri alınır.",
-  "tr": "rustyfiles'tan en iyi şekilde yararlanmak için önerilenler. Hiçbiri siz açmadan açılmaz; hepsi Ayarlar'dan geri alınır.",
-  "en": "What we suggest to get the most out of rustyfiles. Nothing turns on unless you turn it on; everything can be undone in Settings."
+  "id": "3591cd18",
+  "key": "MoonFiles'tan en iyi şekilde yararlanmak için önerilenler. Hiçbiri siz açmadan açılmaz; hepsi Ayarlar'dan geri alınır.",
+  "tr": "MoonFiles'tan en iyi şekilde yararlanmak için önerilenler. Hiçbiri siz açmadan açılmaz; hepsi Ayarlar'dan geri alınır.",
+  "en": "What we suggest to get the most out of MoonFiles. Nothing turns on unless you turn it on; everything can be undone in Settings."
  },
  {
-  "id": "cbf75ebe",
-  "key": "Win+E ve masaüstündeki klasörler hâlâ Explorer'ı açıyor. rustyfiles'ta açılsınlar mı?",
-  "tr": "Win+E ve masaüstündeki klasörler hâlâ Explorer'ı açıyor. rustyfiles'ta açılsınlar mı?",
-  "en": "Win+E and the folders on the desktop still open Explorer. Open them in rustyfiles?"
+  "id": "b63007c2",
+  "key": "Win+E ve masaüstündeki klasörler hâlâ Explorer'ı açıyor. MoonFiles'ta açılsınlar mı?",
+  "tr": "Win+E ve masaüstündeki klasörler hâlâ Explorer'ı açıyor. MoonFiles'ta açılsınlar mı?",
+  "en": "Win+E and the folders on the desktop still open Explorer. Open them in MoonFiles?"
  },
  {
-  "id": "a8f2e9aa",
-  "key": "Bazı programlar Explorer'ı kendileri açıyor. O pencereler de rustyfiles'ta açılsın mı?",
-  "tr": "Bazı programlar Explorer'ı kendileri açıyor. O pencereler de rustyfiles'ta açılsın mı?",
-  "en": "Some programs open Explorer themselves. Open those windows in rustyfiles too?"
+  "id": "0a16a050",
+  "key": "Bazı programlar Explorer'ı kendileri açıyor. O pencereler de MoonFiles'ta açılsın mı?",
+  "tr": "Bazı programlar Explorer'ı kendileri açıyor. O pencereler de MoonFiles'ta açılsın mı?",
+  "en": "Some programs open Explorer themselves. Open those windows in MoonFiles too?"
  },
  {
-  "id": "19204ebd",
-  "key": "Arşivler çift tıklayınca da rustyfiles'ta açılabilir: Windows'un sayfasında rustyfiles'ı seçin.",
-  "tr": "Arşivler çift tıklayınca da rustyfiles'ta açılabilir: Windows'un sayfasında rustyfiles'ı seçin.",
-  "en": "Archives can open in rustyfiles with a double-click too: pick rustyfiles on Windows' page."
+  "id": "10770fbf",
+  "key": "Arşivler çift tıklayınca da MoonFiles'ta açılabilir: Windows'un sayfasında MoonFiles'ı seçin.",
+  "tr": "Arşivler çift tıklayınca da MoonFiles'ta açılabilir: Windows'un sayfasında MoonFiles'ı seçin.",
+  "en": "Archives can open in MoonFiles with a double-click too: pick MoonFiles on Windows' page."
  },
  {
   "id": "eb05b5b2",
@@ -17078,10 +17078,10 @@
   "en": "Disk usage could be much faster on this hard disk. Turn on the features that need administrator rights and Windows asks once."
  },
  {
-  "id": "5d9702f6",
-  "key": "rustyfiles Dock'unu denemek ister misiniz? Görev çubuğunun yerine geçer, tek anahtarla kapanır.",
-  "tr": "rustyfiles Dock'unu denemek ister misiniz? Görev çubuğunun yerine geçer, tek anahtarla kapanır.",
-  "en": "Would you like to try the rustyfiles Dock? It takes the taskbar's place, and one switch turns it off."
+  "id": "5f1f1c54",
+  "key": "MoonFiles Dock'unu denemek ister misiniz? Görev çubuğunun yerine geçer, tek anahtarla kapanır.",
+  "tr": "MoonFiles Dock'unu denemek ister misiniz? Görev çubuğunun yerine geçer, tek anahtarla kapanır.",
+  "en": "Would you like to try the MoonFiles Dock? It takes the taskbar's place, and one switch turns it off."
  },
  {
   "id": "ebd5ce73",
@@ -17091,10 +17091,10 @@
   "note": "a button: try the Dock (a taskbar replacement)"
  },
  {
-  "id": "43581bc0",
-  "key": "Ana Sayfa'nın başında, rustyfiles'tan en iyi şekilde yararlanmak için önerilenler",
-  "tr": "Ana Sayfa'nın başında, rustyfiles'tan en iyi şekilde yararlanmak için önerilenler",
-  "en": "At the top of Home, what we suggest to get the most out of rustyfiles"
+  "id": "93b84e94",
+  "key": "Ana Sayfa'nın başında, MoonFiles'tan en iyi şekilde yararlanmak için önerilenler",
+  "tr": "Ana Sayfa'nın başında, MoonFiles'tan en iyi şekilde yararlanmak için önerilenler",
+  "en": "At the top of Home, what we suggest to get the most out of MoonFiles"
  },
  {
   "id": "6530beb3",
@@ -17242,10 +17242,10 @@
   "note": "Settings card title: right-click menu commands that the user chose to hide."
  },
  {
-  "id": "fa2a11b7",
-  "key": "Bir komuta tıklayınca sağ tık menüsünde gösterilmez; yeniden tıklayınca yine gösterilir. Burada rustyfiles açıldığından beri menülerde görülen komutlar ve gizlenenler var.",
-  "tr": "Bir komuta tıklayınca sağ tık menüsünde gösterilmez; yeniden tıklayınca yine gösterilir. Burada rustyfiles açıldığından beri menülerde görülen komutlar ve gizlenenler var.",
-  "en": "Click a command to leave it out of the right-click menu, and again to show it. Listed: the commands seen in menus since rustyfiles started, and the hidden ones."
+  "id": "1914835b",
+  "key": "Bir komuta tıklayınca sağ tık menüsünde gösterilmez; yeniden tıklayınca yine gösterilir. Burada MoonFiles açıldığından beri menülerde görülen komutlar ve gizlenenler var.",
+  "tr": "Bir komuta tıklayınca sağ tık menüsünde gösterilmez; yeniden tıklayınca yine gösterilir. Burada MoonFiles açıldığından beri menülerde görülen komutlar ve gizlenenler var.",
+  "en": "Click a command to leave it out of the right-click menu, and again to show it. Listed: the commands seen in menus since MoonFiles started, and the hidden ones."
  },
  {
   "id": "1510c24a",
@@ -17480,10 +17480,10 @@
   "en": "The Recycle Bin won't take this:"
  },
  {
-  "id": "03d27126",
-  "key": "Geri Dönüşüm Kutusu ve HyperDownload listede",
-  "tr": "Geri Dönüşüm Kutusu ve HyperDownload listede",
-  "en": "Recycle Bin and HyperDownload in the list"
+  "id": "0b95abc7",
+  "key": "Geri Dönüşüm Kutusu ve MoonGet listede",
+  "tr": "Geri Dönüşüm Kutusu ve MoonGet listede",
+  "en": "Recycle Bin and MoonGet in the list"
  },
  {
   "id": "1864b635",
@@ -17506,10 +17506,10 @@
   "en": "Update add-ons automatically"
  },
  {
-  "id": "e83df133",
-  "key": "Yeni sürüm çıkınca kendiliğinden kurulur; HyperDownload bir şey indiriyorsa indirme bitene kadar bekler. Kapalıyken yeni sürüm durum çubuğunda haber verilir.",
-  "tr": "Yeni sürüm çıkınca kendiliğinden kurulur; HyperDownload bir şey indiriyorsa indirme bitene kadar bekler. Kapalıyken yeni sürüm durum çubuğunda haber verilir.",
-  "en": "A new version is installed by itself; while HyperDownload is downloading something, it waits until the download ends. When off, the status bar tells you a new version is there."
+  "id": "8efc99c6",
+  "key": "Yeni sürüm çıkınca kendiliğinden kurulur; MoonGet bir şey indiriyorsa indirme bitene kadar bekler. Kapalıyken yeni sürüm durum çubuğunda haber verilir.",
+  "tr": "Yeni sürüm çıkınca kendiliğinden kurulur; MoonGet bir şey indiriyorsa indirme bitene kadar bekler. Kapalıyken yeni sürüm durum çubuğunda haber verilir.",
+  "en": "A new version is installed by itself; while MoonGet is downloading something, it waits until the download ends. When off, the status bar tells you a new version is there."
  },
  {
   "id": "4554d7a9",
@@ -17549,10 +17549,10 @@
   "en": "A new version is waiting in Microsoft Store."
  },
  {
-  "id": "e887b6ad",
-  "key": "Klasörler, Win+E ve Dosya Gezgini'nin kendisi (aramadan ya da kısayolundan açılsa da) rustyfiles ile açılır. Yalnızca bu kullanıcı için; istediğiniz an geri alınır.",
-  "tr": "Klasörler, Win+E ve Dosya Gezgini'nin kendisi (aramadan ya da kısayolundan açılsa da) rustyfiles ile açılır. Yalnızca bu kullanıcı için; istediğiniz an geri alınır.",
-  "en": "Folders, Win+E and File Explorer itself (also when started from search or its shortcut) open in rustyfiles. Applies to this user only and can be reverted at any time."
+  "id": "9589bd23",
+  "key": "Klasörler, Win+E ve Dosya Gezgini'nin kendisi (aramadan ya da kısayolundan açılsa da) MoonFiles ile açılır. Yalnızca bu kullanıcı için; istediğiniz an geri alınır.",
+  "tr": "Klasörler, Win+E ve Dosya Gezgini'nin kendisi (aramadan ya da kısayolundan açılsa da) MoonFiles ile açılır. Yalnızca bu kullanıcı için; istediğiniz an geri alınır.",
+  "en": "Folders, Win+E and File Explorer itself (also when started from search or its shortcut) open in MoonFiles. Applies to this user only and can be reverted at any time."
  },
  {
   "id": "c200ad4b",
@@ -17574,10 +17574,10 @@
   "en": "Folder windows opened in File Explorer"
  },
  {
-  "id": "59b16572",
-  "key": "Diskteki bir klasörü gösteren yeni bir Explorer penceresi, onu kim açmış olursa olsun (bir program ya da siz) kapanır ve aynı yer rustyfiles'ta açılır. Bu Bilgisayar ve Denetim Masası gibi disk dışı yerler Explorer'da kalır. rustyfiles çalışırken geçerlidir.",
-  "tr": "Diskteki bir klasörü gösteren yeni bir Explorer penceresi, onu kim açmış olursa olsun (bir program ya da siz) kapanır ve aynı yer rustyfiles'ta açılır. Bu Bilgisayar ve Denetim Masası gibi disk dışı yerler Explorer'da kalır. rustyfiles çalışırken geçerlidir.",
-  "en": "A new File Explorer window that shows a folder on disk is closed and the same place opens in rustyfiles, whoever opened it (a program or you). Places that are not on disk, such as This PC and Control Panel, stay in File Explorer. Works while rustyfiles is running."
+  "id": "de38abcc",
+  "key": "Diskteki bir klasörü gösteren yeni bir Explorer penceresi, onu kim açmış olursa olsun (bir program ya da siz) kapanır ve aynı yer MoonFiles'ta açılır. Bu Bilgisayar ve Denetim Masası gibi disk dışı yerler Explorer'da kalır. MoonFiles çalışırken geçerlidir.",
+  "tr": "Diskteki bir klasörü gösteren yeni bir Explorer penceresi, onu kim açmış olursa olsun (bir program ya da siz) kapanır ve aynı yer MoonFiles'ta açılır. Bu Bilgisayar ve Denetim Masası gibi disk dışı yerler Explorer'da kalır. MoonFiles çalışırken geçerlidir.",
+  "en": "A new File Explorer window that shows a folder on disk is closed and the same place opens in MoonFiles, whoever opened it (a program or you). Places that are not on disk, such as This PC and Control Panel, stay in File Explorer. Works while MoonFiles is running."
  },
  {
   "id": "89360cf5",
@@ -17616,10 +17616,10 @@
   "en": "Holding files over a folder (in the list, the sidebar or the tree) for a moment opens it, so the drop can go deeper"
  },
  {
-  "id": "a9f9aa0e",
-  "key": "Explorer'da açılan bir klasör, onu kim açmış olursa olsun rustyfiles'ta açılır",
-  "tr": "Explorer'da açılan bir klasör, onu kim açmış olursa olsun rustyfiles'ta açılır",
-  "en": "A folder opened in File Explorer opens in rustyfiles, whoever opened it"
+  "id": "3bda6a4c",
+  "key": "Explorer'da açılan bir klasör, onu kim açmış olursa olsun MoonFiles'ta açılır",
+  "tr": "Explorer'da açılan bir klasör, onu kim açmış olursa olsun MoonFiles'ta açılır",
+  "en": "A folder opened in File Explorer opens in MoonFiles, whoever opened it"
  },
  {
   "id": "74643610",
@@ -17846,10 +17846,10 @@
   "en": "Open Downloads in its own window"
  },
  {
-  "id": "a4fc8ec2",
-  "key": "Kenar çubuğundaki HyperDownload satırı, sayfayı sekme yerine kendi penceresinde açar",
-  "tr": "Kenar çubuğundaki HyperDownload satırı, sayfayı sekme yerine kendi penceresinde açar",
-  "en": "The sidebar's HyperDownload row opens the page in a window of its own instead of a tab"
+  "id": "acc2fd81",
+  "key": "Kenar çubuğundaki MoonGet satırı, sayfayı sekme yerine kendi penceresinde açar",
+  "tr": "Kenar çubuğundaki MoonGet satırı, sayfayı sekme yerine kendi penceresinde açar",
+  "en": "The sidebar's MoonGet row opens the page in a window of its own instead of a tab"
  },
  {
   "id": "e9163c22",
@@ -17876,16 +17876,16 @@
   "en": "When off, Backspace in the file list goes back in history. When on, it goes to the parent folder if the filter is empty."
  },
  {
-  "id": "6fbbc201",
-  "key": "rustyfiles zaten yönetici olarak çalışıyor ve normal açılan bir rustyfiles ona ulaşamıyor. O pencereyi kullanın ya da onu kapatıp rustyfiles'ı yeniden açın.",
-  "tr": "rustyfiles zaten yönetici olarak çalışıyor ve normal açılan bir rustyfiles ona ulaşamıyor. O pencereyi kullanın ya da onu kapatıp rustyfiles'ı yeniden açın.",
-  "en": "rustyfiles is already running as administrator, and a normal launch can't reach it. Use that window, or close it and open rustyfiles again."
+  "id": "b859cf61",
+  "key": "MoonFiles zaten yönetici olarak çalışıyor ve normal açılan bir MoonFiles ona ulaşamıyor. O pencereyi kullanın ya da onu kapatıp MoonFiles'ı yeniden açın.",
+  "tr": "MoonFiles zaten yönetici olarak çalışıyor ve normal açılan bir MoonFiles ona ulaşamıyor. O pencereyi kullanın ya da onu kapatıp MoonFiles'ı yeniden açın.",
+  "en": "MoonFiles is already running as administrator, and a normal launch can't reach it. Use that window, or close it and open MoonFiles again."
  },
  {
-  "id": "e4e567a8",
-  "key": "Resimleri DirectLook'ta aç",
-  "tr": "Resimleri DirectLook'ta aç",
-  "en": "Open pictures in DirectLook"
+  "id": "12e996cb",
+  "key": "Resimleri Peek'ta aç",
+  "tr": "Resimleri Peek'ta aç",
+  "en": "Open pictures in Peek"
  },
  {
   "id": "6f7482ac",
@@ -17919,10 +17919,10 @@
   "en": "Shift+right-click opens Windows' classic menu"
  },
  {
-  "id": "f1cfe954",
-  "key": "Kapalıyken Shift+sağ tık rustyfiles'ın menüsünü bütün komutlarıyla açar.",
-  "tr": "Kapalıyken Shift+sağ tık rustyfiles'ın menüsünü bütün komutlarıyla açar.",
-  "en": "Off, Shift+right-click opens rustyfiles' menu with every command."
+  "id": "b6db5e30",
+  "key": "Kapalıyken Shift+sağ tık MoonFiles'ın menüsünü bütün komutlarıyla açar.",
+  "tr": "Kapalıyken Shift+sağ tık MoonFiles'ın menüsünü bütün komutlarıyla açar.",
+  "en": "Off, Shift+right-click opens MoonFiles' menu with every command."
  },
  {
   "id": "0ba5e12d",
@@ -17931,10 +17931,10 @@
   "en": "Off, the commands needed less often (Duplicate, Programs using it, Delete permanently, Create shortcut, alias, disk usage…) are left out of the menu; Shift+right-click shows them all."
  },
  {
-  "id": "e6662f89",
-  "key": "Sağ tık, rustyfiles'ın menüsü yerine Windows'un klasik menüsünü açar",
-  "tr": "Sağ tık, rustyfiles'ın menüsü yerine Windows'un klasik menüsünü açar",
-  "en": "A right click opens Windows' classic menu instead of rustyfiles' menu"
+  "id": "26562f5d",
+  "key": "Sağ tık, MoonFiles'ın menüsü yerine Windows'un klasik menüsünü açar",
+  "tr": "Sağ tık, MoonFiles'ın menüsü yerine Windows'un klasik menüsünü açar",
+  "en": "A right click opens Windows' classic menu instead of MoonFiles' menu"
  },
  {
   "id": "637b42e3",
@@ -18082,10 +18082,10 @@
   "en": "Dock: bottom island"
  },
  {
-  "id": "a14dd9a5",
-  "key": "DirectLook ayarları kaydedilemedi. Taşınabilir sürüm, yazılabilir bir klasörde olmalı (Program Files'ın dışında).",
-  "tr": "DirectLook ayarları kaydedilemedi. Taşınabilir sürüm, yazılabilir bir klasörde olmalı (Program Files'ın dışında).",
-  "en": "DirectLook's settings could not be saved. The portable version must be in a folder it can write to (outside Program Files)."
+  "id": "80338e12",
+  "key": "Peek ayarları kaydedilemedi. Taşınabilir sürüm, yazılabilir bir klasörde olmalı (Program Files'ın dışında).",
+  "tr": "Peek ayarları kaydedilemedi. Taşınabilir sürüm, yazılabilir bir klasörde olmalı (Program Files'ın dışında).",
+  "en": "Peek's settings could not be saved. The portable version must be in a folder it can write to (outside Program Files)."
  },
  {
   "id": "488a9b8f",
@@ -18393,16 +18393,16 @@
   "en": "Extra compact"
  },
  {
-  "id": "a8cbd42f",
-  "key": "Windows Görev Yöneticisi yerine HyperTask'ı aç",
-  "tr": "Windows Görev Yöneticisi yerine HyperTask'ı aç",
-  "en": "Open HyperTask instead of Windows' Task Manager"
+  "id": "3e973cf0",
+  "key": "Windows Görev Yöneticisi yerine MoonTask'ı aç",
+  "tr": "Windows Görev Yöneticisi yerine MoonTask'ı aç",
+  "en": "Open MoonTask instead of Windows' Task Manager"
  },
  {
-  "id": "901e0f4e",
-  "key": "Dock'un sağ tık menüsündeki ve Başlat'taki Görev Yöneticisi, HyperTask kuruluysa onu açar (Ayarlar › Eklentiler). Kurulu değilse Windows'un Görev Yöneticisi eskisi gibi açılır.",
-  "tr": "Dock'un sağ tık menüsündeki ve Başlat'taki Görev Yöneticisi, HyperTask kuruluysa onu açar (Ayarlar › Eklentiler). Kurulu değilse Windows'un Görev Yöneticisi eskisi gibi açılır.",
-  "en": "Task Manager in the Dock's right-click menu and in Start opens HyperTask when it is installed (Settings › Add-ons). Without it, Windows' Task Manager opens as before."
+  "id": "e692f181",
+  "key": "Dock'un sağ tık menüsündeki ve Başlat'taki Görev Yöneticisi, MoonTask kuruluysa onu açar (Ayarlar › Eklentiler). Kurulu değilse Windows'un Görev Yöneticisi eskisi gibi açılır.",
+  "tr": "Dock'un sağ tık menüsündeki ve Başlat'taki Görev Yöneticisi, MoonTask kuruluysa onu açar (Ayarlar › Eklentiler). Kurulu değilse Windows'un Görev Yöneticisi eskisi gibi açılır.",
+  "en": "Task Manager in the Dock's right-click menu and in Start opens MoonTask when it is installed (Settings › Add-ons). Without it, Windows' Task Manager opens as before."
  },
  {
   "id": "ee48aeb0",
@@ -18411,10 +18411,10 @@
   "en": "Recycle Bin location"
  },
  {
-  "id": "b7ebbd3f",
-  "key": "En altta Ayarlar'ın üstünde, listede Etiketler'in altında (HyperDownload ile birlikte) ya da sabitlenmiş klasörlerin arasında",
-  "tr": "En altta Ayarlar'ın üstünde, listede Etiketler'in altında (HyperDownload ile birlikte) ya da sabitlenmiş klasörlerin arasında",
-  "en": "At the bottom above Settings, in the list under Tags (with HyperDownload), or among pinned folders"
+  "id": "493859b6",
+  "key": "En altta Ayarlar'ın üstünde, listede Etiketler'in altında (MoonGet ile birlikte) ya da sabitlenmiş klasörlerin arasında",
+  "tr": "En altta Ayarlar'ın üstünde, listede Etiketler'in altında (MoonGet ile birlikte) ya da sabitlenmiş klasörlerin arasında",
+  "en": "At the bottom above Settings, in the list under Tags (with MoonGet), or among pinned folders"
  },
  {
   "id": "dd7b5666",
@@ -18729,10 +18729,10 @@
   "en": "With One bar, the three islands join into one bar across the whole screen; how the bar looks comes from \"Dock backdrop when maximized\". It works while \"Keep windows from going under the dock\" is on, and still hides in full screen and when auto-hidden."
  },
  {
-  "id": "b4e92107",
-  "key": "Dock'taki zile tıklayınca Windows'un bildirim merkezi yerine rustyfiles'ın paneli açılır: diğer uygulamaların bildirimleri uygulamaya göre gruplanır, zilde bildirim varken vurgu renginde bir rozet ve bildirim sayısı görünür. Kapalıyken Windows'un bildirim merkezi açılır.",
-  "tr": "Dock'taki zile tıklayınca Windows'un bildirim merkezi yerine rustyfiles'ın paneli açılır: diğer uygulamaların bildirimleri uygulamaya göre gruplanır, zilde bildirim varken vurgu renginde bir rozet ve bildirim sayısı görünür. Kapalıyken Windows'un bildirim merkezi açılır.",
-  "en": "Clicking the bell in the dock opens rustyfiles' own panel instead of Windows' notification centre: other apps' notifications grouped by app, and an accent-coloured badge with the number of notifications on the bell while there are any. When off, Windows' notification centre opens."
+  "id": "3618c465",
+  "key": "Dock'taki zile tıklayınca Windows'un bildirim merkezi yerine MoonFiles'ın paneli açılır: diğer uygulamaların bildirimleri uygulamaya göre gruplanır, zilde bildirim varken vurgu renginde bir rozet ve bildirim sayısı görünür. Kapalıyken Windows'un bildirim merkezi açılır.",
+  "tr": "Dock'taki zile tıklayınca Windows'un bildirim merkezi yerine MoonFiles'ın paneli açılır: diğer uygulamaların bildirimleri uygulamaya göre gruplanır, zilde bildirim varken vurgu renginde bir rozet ve bildirim sayısı görünür. Kapalıyken Windows'un bildirim merkezi açılır.",
+  "en": "Clicking the bell in the dock opens MoonFiles' own panel instead of Windows' notification centre: other apps' notifications grouped by app, and an accent-coloured badge with the number of notifications on the bell while there are any. When off, Windows' notification centre opens."
  },
  {
   "id": "e1e2a35f",
@@ -18783,10 +18783,10 @@
   "en": "Stays ready after the window closes; folders open several times faster"
  },
  {
-  "id": "0a13de86",
-  "key": "rustyfiles, arka planda",
-  "tr": "rustyfiles, arka planda",
-  "en": "rustyfiles, in the background"
+  "id": "809640f0",
+  "key": "MoonFiles, arka planda",
+  "tr": "MoonFiles, arka planda",
+  "en": "MoonFiles, in the background"
  },
  {
   "id": "7ddca1b2",
@@ -18795,16 +18795,16 @@
   "en": "in the background"
  },
  {
-  "id": "40788551",
-  "key": "Arka planda çalışma sizde kapalı, bu yüzden rustyfiles'ınız klasörleri bu testteki \"rustyfiles, arka planda\" satırından yavaş açıyor. Açarsanız o hızda açar.",
-  "tr": "Arka planda çalışma sizde kapalı, bu yüzden rustyfiles'ınız klasörleri bu testteki \"rustyfiles, arka planda\" satırından yavaş açıyor. Açarsanız o hızda açar.",
-  "en": "Running in the background is off for you, so your rustyfiles opens folders slower than the \"rustyfiles, in the background\" row of this test. Turn it on and it opens them at that speed."
+  "id": "ae0dce5b",
+  "key": "Arka planda çalışma sizde kapalı, bu yüzden MoonFiles'ınız klasörleri bu testteki \"MoonFiles, arka planda\" satırından yavaş açıyor. Açarsanız o hızda açar.",
+  "tr": "Arka planda çalışma sizde kapalı, bu yüzden MoonFiles'ınız klasörleri bu testteki \"MoonFiles, arka planda\" satırından yavaş açıyor. Açarsanız o hızda açar.",
+  "en": "Running in the background is off for you, so your MoonFiles opens folders slower than the \"MoonFiles, in the background\" row of this test. Turn it on and it opens them at that speed."
  },
  {
-  "id": "37d5e64a",
-  "key": "Arka planda çalışma kapalı, bu yüzden rustyfiles her pencerede sıfırdan başlıyor. Açarsanız klasörler birkaç kat hızlı açılır.",
-  "tr": "Arka planda çalışma kapalı, bu yüzden rustyfiles her pencerede sıfırdan başlıyor. Açarsanız klasörler birkaç kat hızlı açılır.",
-  "en": "Running in the background is off, so rustyfiles starts from scratch for every window. Turn it on and folders open several times faster."
+  "id": "2e70fa9e",
+  "key": "Arka planda çalışma kapalı, bu yüzden MoonFiles her pencerede sıfırdan başlıyor. Açarsanız klasörler birkaç kat hızlı açılır.",
+  "tr": "Arka planda çalışma kapalı, bu yüzden MoonFiles her pencerede sıfırdan başlıyor. Açarsanız klasörler birkaç kat hızlı açılır.",
+  "en": "Running in the background is off, so MoonFiles starts from scratch for every window. Turn it on and folders open several times faster."
  },
  {
   "id": "4869d47a",
@@ -18831,10 +18831,10 @@
   "en": "Opening, copying and changing files on an SFTP server come in a later version."
  },
  {
-  "id": "4ab5abe4",
-  "key": "rustyfiles has not connected to {server} before and cannot tell that it is the server it claims to be. Its key:",
-  "tr": "rustyfiles has not connected to {server} before and cannot tell that it is the server it claims to be. Its key:",
-  "en": "rustyfiles has not connected to {server} before and cannot tell that it is the server it claims to be. Its key:"
+  "id": "bf5ac5ea",
+  "key": "MoonFiles has not connected to {server} before and cannot tell that it is the server it claims to be. Its key:",
+  "tr": "MoonFiles has not connected to {server} before and cannot tell that it is the server it claims to be. Its key:",
+  "en": "MoonFiles has not connected to {server} before and cannot tell that it is the server it claims to be. Its key:"
  },
  {
   "id": "c6287eb4",
@@ -18947,10 +18947,10 @@
   "en": "New Year's decorations are on: snow on the Dock, ice on the search fields. You can turn them off in Settings › General › Seasonal."
  },
  {
-  "id": "b7922dfd",
-  "key": "rustyfiles artık pencere kapanınca arka planda hazır bekliyor, böylece klasörler birkaç kat hızlı açılıyor. Bildirim alanında simgesi durur.",
-  "tr": "rustyfiles artık pencere kapanınca arka planda hazır bekliyor, böylece klasörler birkaç kat hızlı açılıyor. Bildirim alanında simgesi durur.",
-  "en": "rustyfiles now stays ready in the background when its window closes, so folders open several times faster. Its icon stays in the notification area."
+  "id": "d6db1a2f",
+  "key": "MoonFiles artık pencere kapanınca arka planda hazır bekliyor, böylece klasörler birkaç kat hızlı açılıyor. Bildirim alanında simgesi durur.",
+  "tr": "MoonFiles artık pencere kapanınca arka planda hazır bekliyor, böylece klasörler birkaç kat hızlı açılıyor. Bildirim alanında simgesi durur.",
+  "en": "MoonFiles now stays ready in the background when its window closes, so folders open several times faster. Its icon stays in the notification area."
  },
  {
   "id": "7ded94d3",
@@ -18959,16 +18959,16 @@
   "en": "Live wallpaper support was turned on because a live wallpaper program is running: its wallpaper shows behind the icons."
  },
  {
-  "id": "2444b918",
-  "key": "Terminal: bölünmüş paneller, dosya ağacı, HyperGlass ve Zed temaları",
-  "tr": "Terminal: bölünmüş paneller, dosya ağacı, HyperGlass ve Zed temaları",
-  "en": "Terminal: split panes, a file tree, HyperGlass and Zed themes"
+  "id": "616d4b55",
+  "key": "Terminal: bölünmüş paneller, dosya ağacı, MoonGlass ve Zed temaları",
+  "tr": "Terminal: bölünmüş paneller, dosya ağacı, MoonGlass ve Zed temaları",
+  "en": "Terminal: split panes, a file tree, MoonGlass and Zed themes"
  },
  {
-  "id": "65436334",
-  "key": "inalterm'de aç",
-  "tr": "inalterm'de aç",
-  "en": "Open in inalterm"
+  "id": "573a8c99",
+  "key": "MoonTerm'de aç",
+  "tr": "MoonTerm'de aç",
+  "en": "Open in MoonTerm"
  },
  {
   "id": "416ac717",
@@ -19049,10 +19049,10 @@
   "en": "Git submenu (initialize, clone a repository)"
  },
  {
-  "id": "2512ce68",
-  "key": "rustyfiles nasıl çalışsın",
-  "tr": "rustyfiles nasıl çalışsın",
-  "en": "How rustyfiles runs"
+  "id": "9d99de36",
+  "key": "MoonFiles nasıl çalışsın",
+  "tr": "MoonFiles nasıl çalışsın",
+  "en": "How MoonFiles runs"
  },
  {
   "id": "5ef4cf82",
@@ -19079,28 +19079,28 @@
   "en": "As the Windows shell (experimental)"
  },
  {
-  "id": "ab76380c",
-  "key": "rustyfiles bir uygulama gibi açılır; klasörler, Win+E ve Windows'un görev çubuğu Explorer'da kalır.",
-  "tr": "rustyfiles bir uygulama gibi açılır; klasörler, Win+E ve Windows'un görev çubuğu Explorer'da kalır.",
-  "en": "rustyfiles opens like any app; folders, Win+E and Windows' taskbar stay with Explorer."
+  "id": "00c516e2",
+  "key": "MoonFiles bir uygulama gibi açılır; klasörler, Win+E ve Windows'un görev çubuğu Explorer'da kalır.",
+  "tr": "MoonFiles bir uygulama gibi açılır; klasörler, Win+E ve Windows'un görev çubuğu Explorer'da kalır.",
+  "en": "MoonFiles opens like any app; folders, Win+E and Windows' taskbar stay with Explorer."
  },
  {
-  "id": "e55cbed8",
-  "key": "Klasörler ve Win+E rustyfiles'ta açılır; Windows'un görev çubuğu ve masaüstü kalır. rustyfiles Windows'la başlar ve arka planda bekler.",
-  "tr": "Klasörler ve Win+E rustyfiles'ta açılır; Windows'un görev çubuğu ve masaüstü kalır. rustyfiles Windows'la başlar ve arka planda bekler.",
-  "en": "Folders and Win+E open in rustyfiles; Windows' taskbar and desktop stay. rustyfiles starts with Windows and waits in the background."
+  "id": "5de3800e",
+  "key": "Klasörler ve Win+E MoonFiles'ta açılır; Windows'un görev çubuğu ve masaüstü kalır. MoonFiles Windows'la başlar ve arka planda bekler.",
+  "tr": "Klasörler ve Win+E MoonFiles'ta açılır; Windows'un görev çubuğu ve masaüstü kalır. MoonFiles Windows'la başlar ve arka planda bekler.",
+  "en": "Folders and Win+E open in MoonFiles; Windows' taskbar and desktop stay. MoonFiles starts with Windows and waits in the background."
  },
  {
-  "id": "29d26c9d",
-  "key": "Klasörler ve Win+E rustyfiles'ta açılır; Windows'un görev çubuğu yerine rustyfiles'ın Dock'u, Başlat'ı ve masaüstü gelir. Explorer arkada çalışmaya devam eder.",
-  "tr": "Klasörler ve Win+E rustyfiles'ta açılır; Windows'un görev çubuğu yerine rustyfiles'ın Dock'u, Başlat'ı ve masaüstü gelir. Explorer arkada çalışmaya devam eder.",
-  "en": "Folders and Win+E open in rustyfiles, and rustyfiles' Dock, Start and desktop take the place of Windows' taskbar. Explorer keeps running underneath."
+  "id": "e0d5cd81",
+  "key": "Klasörler ve Win+E MoonFiles'ta açılır; Windows'un görev çubuğu yerine MoonFiles'ın Dock'u, Başlat'ı ve masaüstü gelir. Explorer arkada çalışmaya devam eder.",
+  "tr": "Klasörler ve Win+E MoonFiles'ta açılır; Windows'un görev çubuğu yerine MoonFiles'ın Dock'u, Başlat'ı ve masaüstü gelir. Explorer arkada çalışmaya devam eder.",
+  "en": "Folders and Win+E open in MoonFiles, and MoonFiles' Dock, Start and desktop take the place of Windows' taskbar. Explorer keeps running underneath."
  },
  {
-  "id": "fb67d3f7",
-  "key": "Oturum açınca Explorer hiç başlamaz; masaüstü, Dock, Başlat ve klasörler rustyfiles'tan gelir.",
-  "tr": "Oturum açınca Explorer hiç başlamaz; masaüstü, Dock, Başlat ve klasörler rustyfiles'tan gelir.",
-  "en": "Explorer does not start at sign-in; the desktop, Dock, Start and folders come from rustyfiles."
+  "id": "264a251b",
+  "key": "Oturum açınca Explorer hiç başlamaz; masaüstü, Dock, Başlat ve klasörler MoonFiles'tan gelir.",
+  "tr": "Oturum açınca Explorer hiç başlamaz; masaüstü, Dock, Başlat ve klasörler MoonFiles'tan gelir.",
+  "en": "Explorer does not start at sign-in; the desktop, Dock, Start and folders come from MoonFiles."
  },
  {
   "id": "3d5b3d3a",
@@ -19139,10 +19139,10 @@
   "en": "Just the app"
  },
  {
-  "id": "31e2a9df",
-  "key": "Klasörler ve Win+E rustyfiles'ta",
-  "tr": "Klasörler ve Win+E rustyfiles'ta",
-  "en": "Folders and Win+E in rustyfiles"
+  "id": "4d486339",
+  "key": "Klasörler ve Win+E MoonFiles'ta",
+  "tr": "Klasörler ve Win+E MoonFiles'ta",
+  "en": "Folders and Win+E in MoonFiles"
  },
  {
   "id": "2211df2d",

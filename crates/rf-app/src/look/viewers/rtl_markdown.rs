@@ -1,4 +1,4 @@
-//! Right-to-left paragraphs, headings and lists of a Markdown text (Hebrew, Arabic, Persian), drawn by rustyfiles instead of
+//! Right-to-left paragraphs, headings and lists of a Markdown text (Hebrew, Arabic, Persian), drawn by MoonFiles instead of
 //! the toolkit's text view.
 //!
 //! WHY: the toolkit lays every paragraph out with a left-to-right base direction and left alignment, so a Hebrew sentence ended
@@ -394,7 +394,7 @@ fn render(node: &MarkdownNode, window: &mut Window, cx: &mut App) -> AnyElement 
 }
 
 /// Plain text (a text file in the file manager's preview pane), each line in its own direction: a line whose first strong
-/// letter is right-to-left stands at the right edge and is cut into rows in reading order, as in DirectLook's text viewer; any
+/// letter is right-to-left stands at the right edge and is cut into rows in reading order, as in Peek's text viewer; any
 /// other line is drawn as before. A text without right-to-left letters is drawn as one text, as it always was.
 pub(crate) fn plain_text(text: &SharedString, window: &Window, cx: &App) -> AnyElement {
     if !crate::rtl::has_rtl(text) {
@@ -408,7 +408,7 @@ pub(crate) fn plain_text(text: &SharedString, window: &Window, cx: &App) -> AnyE
         .children(text.lines().map(|line| {
             if crate::rtl::first_strong_is_rtl(line) {
                 let at = line.as_ptr() as usize - text.as_ptr() as usize;
-                // (a tab as four spaces, as in DirectLook's text viewer: inside a right-to-left row a tab's width came out wrong and
+                // (a tab as four spaces, as in Peek's text viewer: inside a right-to-left row a tab's width came out wrong and
                 // the row ran past the right edge)
                 let line = line.trim_end().replace('\t', "    ");
                 let rich = Rich { spans: vec![(0..line.len(), Marks::default())], text: line, links: vec![], at };

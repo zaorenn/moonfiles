@@ -1,8 +1,8 @@
 # Theme folders
 
-A theme folder changes rustyfiles' colours and the icons of folders and files. Pick one in
+A theme folder changes MoonFiles' colours and the icons of folders and files. Pick one in
 Settings › Appearance › Theme folder; "Open the themes folder" there shows where they live
-(`%APPDATA%\rustyfiles\themes\`, or the portable copy's own folder).
+(`%APPDATA%\moonfiles\themes\`, or the portable copy's own folder).
 
 ```
 themes\
@@ -17,9 +17,9 @@ themes\
 
 ## Colours: `theme.toml`
 
-Two tables, `[dark]` and `[light]`, for rustyfiles' dark and light theme (one of them is enough).
+Two tables, `[dark]` and `[light]`, for MoonFiles' dark and light theme (one of them is enough).
 Each key is one of the palette's colours, each value `#RRGGBB` or `#RRGGBBAA`. A colour you leave
-out keeps rustyfiles' own.
+out keeps MoonFiles' own.
 
 ```toml
 [dark]
@@ -41,7 +41,7 @@ The keys: `window_bg`, `titlebar_bg`, `sidebar_bg`, `content_bg`, `card_bg`, `ba
 `tile_hover`, `border`, `divider`, `text`, `text_secondary`, `text_tertiary`, `accent`, `accent_text`,
 `hover`, `pressed`, `selection`, `selection_border`, `tab_active`, `danger`.
 
-With Mica or HyperGlass as the background material, the backgrounds stay partly see-through;
+With Mica or MoonGlass as the background material, the backgrounds stay partly see-through;
 choose Settings › Appearance › Background material › Solid to see a theme's backgrounds as they are.
 
 A ready example: [`docs/themes/Solarized`](themes/Solarized/theme.toml) holds Solarized Dark and Light. Copy the
@@ -64,7 +64,7 @@ this theme folder's pictures win and the pack fills what this folder does not de
 
 ## Themes from the community
 
-People share their themes in the theme-sharing channel of the [rustyfiles Discord](https://discord.gg/rustyfiles).
+People share their themes in the theme-sharing channel of the [MoonFiles Discord](https://discord.gg/rustyfiles).
 Each theme goes in its own folder under `themes\` and pick it in Settings › Appearance › Theme folder.
 
 - [Catppuccin](https://discord.com/channels/1568794266015244319/1579612608552636537/1579626855357612043)

@@ -98,7 +98,7 @@ pub struct Preview {
     /// The pane sits at the bottom of the window: the size of its box (width, height), set by the window every frame.
     /// None = at the right (the tall and narrow layout, which is all that was there before).
     wide: Option<(f32, f32)>,
-    /// Time marks (a test copy with RUSTYFILES_PREVIEW_TRACE only).
+    /// Time marks (a test copy with MOONFILES_PREVIEW_TRACE only).
     trace: crate::preview_trace::PaneTrace,
     /// Sniffed `.ts` classification for the current target (`true` = MPEG transport stream, `false` = text/TypeScript).
     ts_video: Option<(PathBuf, bool)>,
@@ -190,7 +190,7 @@ fn is_table(e: &Entry) -> bool {
 }
 
 /// The head of a CSV / TSV as a small table: the first row as the header, long cells cut, the columns as wide as their text (to a
-/// limit), the whole sideways-scrollable. DirectLook's own parser and separator guess (comma, semicolon, tab, bar).
+/// limit), the whole sideways-scrollable. Peek's own parser and separator guess (comma, semicolon, tab, bar).
 fn table_preview(id: &'static str, text: &str, ext: &str, p: &Palette) -> AnyElement {
     use crate::look::viewers::csv::{detect, parse};
     const ROWS: usize = 60;
@@ -537,7 +537,7 @@ impl Preview {
 
     /// The file on disk for the target `path`: itself, or for an item inside an archive its extracted copy (None until it is there).
     ///
-    /// WHY (rustyfiles Discord, 2026-11-24: "MP3 & MP4 files inside archives" showed in DirectLook and not in the pane): a Windows
+    /// WHY (MoonFiles Discord, 2026-11-24: "MP3 & MP4 files inside archives" showed in Peek and not in the pane): a Windows
     /// preview handler and our player were both handed the path inside the archive, which no program can open.
     fn real_of(&self, path: &Path) -> Option<PathBuf> {
         if !self.in_archive {
@@ -625,7 +625,7 @@ impl Preview {
         let Some((path, _)) = self.target.clone() else { return };
         let Some(owner) = Self::owner(window) else { return };
         if self.real_of(&path).is_none() {
-            // inside an archive and not extracted yet: Play fetches it first, whatever its size (as DirectLook does)
+            // inside an archive and not extracted yet: Play fetches it first, whatever its size (as Peek does)
             self.play_wait = Some((video, owner));
             if !self.fetching {
                 self.fetch_copy(path, None, cx);
@@ -1077,7 +1077,7 @@ impl Preview {
                     // inside an archive: the extracted copy (small members only)
                     let real = if p2.exists() { Some(p2) } else { crate::archive_view::real_copy(&p2) };
                     // (Markdown without HTML blocks: they close the app, see `html_blocks_as_text`; GitHub's alerts as titled quotes,
-                    // as DirectLook shows them, Discord 2026-12-09)
+                    // as Peek shows them, Discord 2026-12-09)
                     real.and_then(|r| read_text_head(&r)).map(|t| {
                         use crate::look::viewers::markdown::{github_alerts, html_blocks_as_text};
                         if md { html_blocks_as_text(&github_alerts(&t)) } else { t }
@@ -1357,7 +1357,7 @@ impl Preview {
         self.maybe_autoplay(&path, cat, playable, real.as_ref(), window, cx);
         let video_on = playable && video && !self.occluded && self.player.as_ref().is_some_and(|pl| pl.path == path && pl.started);
         // Without the file details under it the picture takes the pane's whole height, as Explorer's preview pane does (asked on the
-        // rustyfiles Discord: "full half of the screen view would make it work like Windows"); a text or an archive's list below
+        // MoonFiles Discord: "full half of the screen view would make it work like Windows"); a text or an archive's list below
         // keeps the fixed sizes.
         let fill = !cx.global::<crate::settings::Settings>().preview_details
             && !self.text.as_ref().is_some_and(|(tp, _)| *tp == path)

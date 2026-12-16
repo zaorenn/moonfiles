@@ -1,6 +1,6 @@
 /// "b241ace" (plus "+" when the tree had uncommitted changes) and a time, shown next to the
 /// version so every copy says which code it is. The time is the commit's, so the stamp only
-/// changes with a commit or a checkout; RUSTYFILES_STAMP_BUILD=1 stamps the build time instead.
+/// changes with a commit or a checkout; MOONFILES_STAMP_BUILD=1 stamps the build time instead.
 ///
 /// Git runs with --no-optional-locks: a plain `git status` rewrites .git/index, and anything
 /// watching it (as this script used to) then rebuilt rf-app on every build.
@@ -17,14 +17,14 @@ fn build_info() {
     let hash = git(&["rev-parse", "--short=7", "HEAD"]).unwrap_or_else(|| "unknown".into());
     let dirty = git(&["status", "--porcelain", "--untracked-files=no"]).is_some_and(|s| !s.is_empty());
     let now = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    let secs = if std::env::var_os("RUSTYFILES_STAMP_BUILD").is_some() {
+    let secs = if std::env::var_os("MOONFILES_STAMP_BUILD").is_some() {
         now()
     } else {
         git(&["log", "-1", "--format=%ct"]).and_then(|s| s.parse().ok()).unwrap_or_else(now)
     };
-    println!("cargo:rustc-env=RUSTYFILES_COMMIT={hash}{}", if dirty { "+" } else { "" });
-    println!("cargo:rustc-env=RUSTYFILES_BUILT={secs}");
-    println!("cargo:rerun-if-env-changed=RUSTYFILES_STAMP_BUILD");
+    println!("cargo:rustc-env=MOONFILES_COMMIT={hash}{}", if dirty { "+" } else { "" });
+    println!("cargo:rustc-env=MOONFILES_BUILT={secs}");
+    println!("cargo:rerun-if-env-changed=MOONFILES_STAMP_BUILD");
     // a new commit or a checkout rebuilds the stamp: HEAD, the branch it points at, packed refs
     // (refs live in the common dir when this is a worktree)
     if let Some(dir) = git(&["rev-parse", "--git-dir"]) {
@@ -60,7 +60,7 @@ fn locales() {
         .collect();
     found.sort();
     // A `static`, not a `const`: a const is written out again where it is used, and the release build came to hold every translation
-    // twice (6.8 MB more in rustyfiles.exe and in directlook.exe, seen in 0.9.8 against 0.9.4, and a start some 14 ms longer: issue 289).
+    // twice (6.8 MB more in moonfiles.exe and in peek.exe, seen in 0.9.8 against 0.9.4, and a start some 14 ms longer: issue 289).
     let mut out = String::from("pub static LOCALES: &[(&str, &str)] = &[\n");
     for (code, path) in &found {
         out += &format!("    ({code:?}, include_str!({:?})),\n", path.display().to_string());
@@ -78,7 +78,7 @@ fn locales() {
 /// so they are left as they are.
 fn debug_stack() {
     if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") && std::env::var("OPT_LEVEL").as_deref() == Ok("0") {
-        println!("cargo:rustc-link-arg-bin=rustyfiles=/STACK:8388608");
+        println!("cargo:rustc-link-arg-bin=moonfiles=/STACK:8388608");
     }
 }
 
@@ -99,9 +99,9 @@ fn delay_load() {
         "dwmapi", "dcomp", "dxgi", "d3d11", "dwrite", "pdh", "iphlpapi", "dxva2", "psapi", "wlanapi", "mpr", "powrprof", "d3dcompiler_47", "propsys",
         "oleacc", "mfplat", "setupapi", "cfgmgr32", "mf", "mfreadwrite", "wininet", "crypt32", "wintrust", "winhttp", "rstrtmgr", "secur32",
     ];
-    println!("cargo:rustc-link-arg-bin=rustyfiles=delayimp.lib");
+    println!("cargo:rustc-link-arg-bin=moonfiles=delayimp.lib");
     for dll in LIBRARIES {
-        println!("cargo:rustc-link-arg-bin=rustyfiles=/DELAYLOAD:{dll}.dll");
+        println!("cargo:rustc-link-arg-bin=moonfiles=/DELAYLOAD:{dll}.dll");
     }
 }
 
@@ -110,10 +110,10 @@ fn main() {
     delay_load();
     debug_stack();
     locales();
-    println!("cargo:rerun-if-changed=rustyfiles.rc");
-    println!("cargo:rerun-if-changed=directlook.rc");
-    println!("cargo:rerun-if-changed=assets/rustyfiles.ico");
-    println!("cargo:rerun-if-changed=assets/directlook.ico");
+    println!("cargo:rerun-if-changed=moonfiles.rc");
+    println!("cargo:rerun-if-changed=peek.rc");
+    println!("cargo:rerun-if-changed=assets/moonfiles.ico");
+    println!("cargo:rerun-if-changed=assets/peek.ico");
     // each exe gets its own name (Windows shows FileDescription in Open with / Task Manager)
     // The .rc files say 0.1.0 as a placeholder: the version resource (Task Manager, Properties →
     // Details, Apps & features) gets the crate's real version, written into a copy in OUT_DIR.
@@ -126,9 +126,9 @@ fn main() {
         let commas = format!("{},{},{},0", nums.first().unwrap_or(&0), nums.get(1).unwrap_or(&0), nums.get(2).unwrap_or(&0));
         let out_assets = out.join("assets");
         let _ = std::fs::create_dir_all(&out_assets);
-        let _ = std::fs::copy(dir.join("assets/rustyfiles.ico"), out_assets.join("rustyfiles.ico"));
-        let _ = std::fs::copy(dir.join("assets/directlook.ico"), out_assets.join("directlook.ico"));
-        for (rc, bin) in [("rustyfiles.rc", "moonfiles"), ("directlook.rc", "peek")] {
+        let _ = std::fs::copy(dir.join("assets/moonfiles.ico"), out_assets.join("moonfiles.ico"));
+        let _ = std::fs::copy(dir.join("assets/peek.ico"), out_assets.join("peek.ico"));
+        for (rc, bin) in [("moonfiles.rc", "moonfiles"), ("peek.rc", "peek")] {
             let text = std::fs::read_to_string(dir.join(rc)).expect("read .rc")
                 .replace("0,1,0,0", &commas)
                 .replace("\"0.1.0\"", &format!("\"{ver}\""));
@@ -136,8 +136,5 @@ fn main() {
             std::fs::write(&copy, text).expect("write .rc");
             embed_resource::compile_for(&copy, [bin], embed_resource::NONE).manifest_optional().expect("embed resources");
         }
-        // GPUI's render tree needs more than Windows' 1 MB default stack in debug builds.
-        println!("cargo:rustc-link-arg-bin=moonfiles=/STACK:8388608");
-        println!("cargo:rustc-link-arg-bin=peek=/STACK:8388608");
     }
 }

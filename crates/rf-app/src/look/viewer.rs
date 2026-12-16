@@ -27,7 +27,7 @@ impl Probe {
     }
 
     pub fn read(path: &Path) -> Probe {
-        // a file being downloaded, played from HyperDownload's local stream (`crate::look::stream`)
+        // a file being downloaded, played from MoonGet's local stream (`crate::look::stream`)
         if let Some((url, name)) = crate::look::stream::parse(path) {
             return Probe { path: path.to_path_buf(), ext: Probe::ext_of(Path::new(&name)), head: rf_player::stream_head(&url, HEAD_LEN), is_dir: false, exists: true };
         }

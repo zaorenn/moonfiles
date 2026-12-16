@@ -10,7 +10,7 @@ on a monitor (the brief forbids showing a full-screen overlay while the user wor
 |---|---|
 | Win+Shift+S | the key layer (`shell/keylayer.rs`, `rf_win::winkey`), under the existing `shell_win_key` switch and ONLY while Explorer is not the shell (`combos_wanted`); beside Explorer the chord is Explorer's. See `shell-keys.md`. |
 | the button "Ekran alıntısı" | the bottom row of the dock's control centre, left of the gear (`dock/control_centre.rs`). The panel is put away first and the snip starts 350 ms later so that the panel is not in the picture. |
-| `rustyfiles.exe --snip` | a process that does only this and ends when it is over (no window of the app, no forwarding to a running copy, no dock, no key layer). |
+| `moonfiles.exe --snip` | a process that does only this and ends when it is over (no window of the app, no forwarding to a running copy, no dock, no key layer). |
 
 ## What happens
 
@@ -25,7 +25,7 @@ on a monitor (the brief forbids showing a full-screen overlay while the user wor
 2. One borderless topmost window per monitor (`snip/overlay.rs`) shows that monitor's frozen picture, dimmed; the pointer is a cross; a
    drag makes a rectangle in which the picture is undimmed (the dim is four strips around it, `plan::dim_strips`), outlined in the system
    accent, with its size in pixels beside it. The pictures live once, inside the textures the windows draw; the cut reads the same bytes.
-3. A small toolbar at the top centre of the monitor the pointer was on (`snip/toolbar.rs`, HyperGlass through `PopupGlass`, the
+3. A small toolbar at the top centre of the monitor the pointer was on (`snip/toolbar.rs`, MoonGlass through `PopupGlass`, the
    dock's panel fill until the glass runs): **Bölge** (default), **Pencere** (the window under the pointer is outlined, a click takes it),
    **Tam ekran** (the monitor under the pointer), and a close button.
 4. Release (or the click in the window and screen modes): the windows close at once; a thread cuts the region, makes `CF_DIB`,

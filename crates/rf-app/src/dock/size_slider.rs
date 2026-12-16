@@ -1,4 +1,4 @@
-//! The Dock page's size slider: the app's own slider control (`settings_view::slider_for`, the one the HyperGlass sliders use) over the
+//! The Dock page's size slider: the app's own slider control (`settings_view::slider_for`, the one the MoonGlass sliders use) over the
 //! positions 0..=20 (%50 to %150 in steps of %5), the value as a percentage beside it and a small "Sıfırla" that goes back to %100.
 //!
 //! WHAT A STEP DOES. It sets the size in the settings in memory (so the page and everything else in this process shows it at once) and
@@ -25,7 +25,7 @@ use crate::settings_view::{SliderSpec, button, hg_focus, slider_dragged, slider_
 use crate::t;
 use crate::theme::Palette;
 
-/// The slider's id among the app's sliders (the HyperGlass ones are 0..=4).
+/// The slider's id among the app's sliders (the MoonGlass ones are 0..=4).
 pub(crate) const SLIDER_ID: usize = 5;
 
 /// The control of the size row: slider, percentage, "Sıfırla".
@@ -177,6 +177,6 @@ mod tests {
         assert_eq!(DockSizePref::at_position(7), DockSizePref::default());
         assert!(spec.release.is_some(), "the end of a drag is what the dock waits for");
         assert!(spec.big > 0 && spec.big <= spec.max);
-        assert!(SLIDER_ID > 4, "the HyperGlass sliders are 0..=4");
+        assert!(SLIDER_ID > 4, "the MoonGlass sliders are 0..=4");
     }
 }

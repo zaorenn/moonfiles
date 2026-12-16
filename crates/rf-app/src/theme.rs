@@ -1,4 +1,4 @@
-//! rustyfiles palette: Windows 11 Fluent surfaces + SwiftUI-like softness
+//! MoonFiles palette: Windows 11 Fluent surfaces + SwiftUI-like softness
 //! (rounded corners, gentle fills, calm secondary text).
 
 use gpui_kit::*;
@@ -65,7 +65,7 @@ fn hexa(c: u32, a: f32) -> Hsla {
 /// Windows' accent palette as last read (`None`: not read yet). Read again when Windows says it changed ([`follow_system_accent`]).
 static WINDOWS_ACCENT: std::sync::Mutex<Option<Option<rf_win::accent::AccentPalette>>> = std::sync::Mutex::new(None);
 
-/// The accent palette the app wears: the colour the user chose for rustyfiles (Settings > Appearance), else the user's Windows
+/// The accent palette the app wears: the colour the user chose for MoonFiles (Settings > Appearance), else the user's Windows
 /// accent palette.
 fn system_accent() -> Option<rf_win::accent::AccentPalette> {
     match rf_win::accent::override_color() {
@@ -326,7 +326,7 @@ impl Palette {
         if crate::glass::shown(hwnd) {
             // Over the glass the two washes are the veil: Mica is already a quiet, nearly opaque tone, the glass is the live screen.
             // At the strength made for Mica they hid two thirds of it in the dark theme (too black), so the default is half
-            // of that; the HyperGlass "surface wash" setting moves it either way.
+            // of that; the MoonGlass "surface wash" setting moves it either way.
             (p.window_bg.a, p.content_bg.a) = glass_washes(p.dark, crate::settings::hg_surface());
             p.sidebar_bg.a = 0.0;
             if explorer_look {
@@ -404,7 +404,7 @@ pub fn window_material(wanted: WindowBackgroundAppearance) -> WindowBackgroundAp
     }
 }
 
-/// [`window_material`] for a window other than the main one (Properties, Downloads, DirectLook): an opaque one with "ClearType text"
+/// [`window_material`] for a window other than the main one (Properties, Downloads, Peek): an opaque one with "ClearType text"
 /// while the material is Solid, so that GPUI draws its text with ClearType. These windows paint their own ground in Solid anyway.
 pub fn cleartype_material(wanted: WindowBackgroundAppearance) -> WindowBackgroundAppearance {
     if cleartype_solid() { WindowBackgroundAppearance::Opaque } else { window_material(wanted) }
@@ -462,7 +462,7 @@ pub fn popup_fill(p: &Palette) -> Option<Hsla> {
     Some(c)
 }
 
-/// The alpha of `window_bg` and `content_bg` over a window that shows glass, for the surface value (0..=100) of the HyperGlass
+/// The alpha of `window_bg` and `content_bg` over a window that shows glass, for the surface value (0..=100) of the MoonGlass
 /// settings. 50 is the veil the app shipped with (dark 0.18 / 0.22, light 0.20 / 0.35), 0 is no veil at all and 100 is the strength made
 /// for Mica (dark 0.40 / 0.45, light 0.30 / 0.50: the values in `Palette::dark` and `light`); each side of 50 is a straight line. A
 /// value above 100 counts as 100.

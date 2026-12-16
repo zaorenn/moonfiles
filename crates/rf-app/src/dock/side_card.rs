@@ -17,7 +17,7 @@ use crate::settings_view::{SliderSpec, button, card as setting_card, hg_focus, s
 use crate::t;
 use crate::theme::Palette;
 
-/// Slider ID (0..=4 are HyperGlass, 5 is `dock_size`).
+/// Slider ID (0..=4 are MoonGlass, 5 is `dock_size`).
 const ID_SIDE_SIZE: usize = 6;
 
 const MIN_PCT: u8 = (live::MIN / 10) as u8;

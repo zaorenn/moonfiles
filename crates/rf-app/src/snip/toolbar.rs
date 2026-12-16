@@ -1,5 +1,5 @@
 //! The snip's toolbar: a small bar at the top centre of the monitor the pointer was on, with the three modes (Bölge, Pencere, Tam ekran)
-//! and a close button. It is its own window, above the overlays, on HyperGlass like the dock's panels; until the glass runs (or when it
+//! and a close button. It is its own window, above the overlays, on MoonGlass like the dock's panels; until the glass runs (or when it
 //! cannot) it paints the same plain panel fill the dock's panels paint, in the dock's tone (light text on dark glass, dark on light),
 //! so it is never see-through with nothing behind it.
 //!

@@ -1,5 +1,0 @@
-Repository: https://github.com/ModusTeam/abysswalker-zed
-File: themes/abysswalker.json
-Commit: cf423896374ba9fdb9d089becec32b2bad69b54f
-Zed extension: abysswalker-theme
-Licence: MIT (Copyright (c) 2026 Modus)

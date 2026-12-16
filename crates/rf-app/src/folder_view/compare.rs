@@ -167,7 +167,7 @@ pub(crate) fn badge(mark: Mark, vi: usize) -> Stateful<Div> {
         .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(words).build(w, cx))
 }
 
-/// The two files DirectLook compares for an item with `mark` (issue 1912), the left (or top) pane's on the left whichever pane
+/// The two files Peek compares for an item with `mark` (issue 1912), the left (or top) pane's on the left whichever pane
 /// Space was pressed in, as the panes are laid out; none when the other side has no file of that name to compare it with.
 fn diff_pair(mark: Mark, here_is_left: bool, here: PathBuf, there: PathBuf) -> Option<(PathBuf, PathBuf)> {
     match mark {
@@ -275,9 +275,9 @@ impl FolderView {
     }
 
     /// Space on a file the comparison marked as not the same (issue 1912): the file under the cursor and the other pane's file of
-    /// the same name, for DirectLook to show side by side. The marks said only *that* they differ; this is how one sees *what*
+    /// the same name, for Peek to show side by side. The marks said only *that* they differ; this is how one sees *what*
     /// differs without copying one file next to the other. Nothing for a folder, an unmarked item, or a mark with no file of the
-    /// same kind on the other side. The other file is not looked at here: the panes may be on a slow drive, and DirectLook's
+    /// same kind on the other side. The other file is not looked at here: the panes may be on a slow drive, and Peek's
     /// compare view already says when it cannot read one.
     pub(crate) fn compare_pair_at_cursor(&self, cx: &App) -> Option<(PathBuf, PathBuf)> {
         let link = self.compare.as_ref()?;

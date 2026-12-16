@@ -1,5 +1,0 @@
-Repository: https://github.com/nguyenhaiduc06/cinder
-File: themes/cinder.json
-Commit: e798b078d226cf93cfb55b6de253d03063ecaa0f
-Zed extension: cinder-theme
-Licence: MIT (Copyright (c) 2026 Duc Nguyen)

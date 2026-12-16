@@ -1,16 +1,16 @@
-//! Add-ons: separate programs rustyfiles can install on the user's click and talk to (the first: HyperDownload, the download
-//! manager, `gelenmedya/hyperdownload`). An add-on is never code loaded into rustyfiles: it is a program of its own in its own
+//! Add-ons: separate programs MoonFiles can install on the user's click and talk to (the first: MoonGet, the download
+//! manager, `gelenmedya/hyperdownload`). An add-on is never code loaded into MoonFiles: it is a program of its own in its own
 //! folder, so its licence and its crashes stay apart.
 //!
-//! WHERE THEY COME FROM. The list is `addons.json` in rustyfiles' own repository: each add-on's version and, for each processor,
+//! WHERE THEY COME FROM. The list is `addons.json` in MoonFiles' own repository: each add-on's version and, for each processor,
 //! the URL of its zip (a GitHub release of the add-on's repository) and that zip's SHA-256. A zip whose SHA-256 is not the listed one
 //! is not installed. Nothing is downloaded until the user clicks Install or Update.
 //!
-//! WHERE THEY GO. `<local data>\addons\<id>\<version>\` (local data: `%LOCALAPPDATA%\rustyfiles`, or the portable copy's own
+//! WHERE THEY GO. `<local data>\addons\<id>\<version>\` (local data: `%LOCALAPPDATA%\moonfiles`, or the portable copy's own
 //! `data` folder), with `<local data>\addons\<id>\installed.json` naming the version that is in use. An update unpacks the new
 //! version beside the old one and then switches `installed.json`, so a failed update leaves the old one working.
 //!
-//! `RUSTYFILES_ADDONS_MANIFEST` names another list (a URL, or a file path) for testing.
+//! `MOONFILES_ADDONS_MANIFEST` names another list (a URL, or a file path) for testing.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -36,14 +36,14 @@ pub struct AddonInfo {
     /// One per processor: "x64", "arm64".
     #[serde(default)]
     pub files: std::collections::HashMap<String, FileRef>,
-    /// The add-on's browser extension for this version: a zip with the extension's files at its top (HyperDownload). It is loaded
+    /// The add-on's browser extension for this version: a zip with the extension's files at its top (MoonGet). It is loaded
     /// by hand in the browser until it is in the stores; Settings puts the folder ready ([`install_extension`]).
     #[serde(default)]
     pub extension: Option<FileRef>,
-    /// New and still settling (inalterm): the Add-ons page puts the "Experimental" pill next to its name.
+    /// New and still settling (MoonTerm): the Add-ons page puts the "Experimental" pill next to its name.
     #[serde(default)]
     pub experimental: bool,
-    /// Who makes it: "rustyfiles" or "community". A list without the field means rustyfiles (the first three add-ons are ours).
+    /// Who makes it: "MoonFiles" or "community". A list without the field means MoonFiles (the first three add-ons are ours).
     #[serde(default)]
     pub by: Option<String>,
     /// The maker's name, shown beside the "Community" badge.
@@ -53,7 +53,7 @@ pub struct AddonInfo {
     /// connection; without it (or before it has come) the card shows a symbol of the app's own.
     #[serde(default)]
     pub icon: Option<String>,
-    /// What it is, in one line (English): the store's row shows it for an add-on rustyfiles has no words of its own for.
+    /// What it is, in one line (English): the store's row shows it for an add-on MoonFiles has no words of its own for.
     #[serde(default)]
     pub summary: Option<String>,
     /// What it does, at length (English): shown when the add-on's row is opened.
@@ -71,17 +71,17 @@ pub struct AddonInfo {
 /// Who made an add-on or a theme, for the badge on its card.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Maker {
-    Rustyfiles,
+    Moonfiles,
     Community,
 }
 
 impl Maker {
-    /// The list's `by` field. Anything but "community" (a missing field, a word from a later list) is rustyfiles', so that a list
+    /// The list's `by` field. Anything but "community" (a missing field, a word from a later list) is MoonFiles', so that a list
     /// that does not say is never shown as someone else's work.
     pub fn parse(by: Option<&str>) -> Maker {
         match by {
             Some(b) if b.trim().eq_ignore_ascii_case("community") => Maker::Community,
-            _ => Maker::Rustyfiles,
+            _ => Maker::Moonfiles,
         }
     }
 }
@@ -118,14 +118,14 @@ impl AddonInfo {
     }
 }
 
-/// Where add-ons are installed: `rustyfiles-addons` BESIDE rustyfiles' own folder (`%LOCALAPPDATA%\rustyfiles-addons`).
+/// Where add-ons are installed: `moonfiles-addons` BESIDE MoonFiles' own folder (`%LOCALAPPDATA%\moonfiles-addons`).
 ///
-/// WHY NOT INSIDE IT (2026-12-16): an update of rustyfiles ends every process whose program is under its folder, `%LOCALAPPDATA%\
-/// rustyfiles` (Velopack 1.2.161's apply: "Checking for running processes in ..." then "Killing process" for each). With the
-/// add-ons in `rustyfiles\addons`, an update also ended inalterm with every shell in it (and would end HyperDownload in the middle
-/// of a download, and HyperTask). The updater's log showed inalterm.exe and its two OpenConsole.exe among the killed processes.
+/// WHY NOT INSIDE IT (2026-12-16): an update of MoonFiles ends every process whose program is under its folder, `%LOCALAPPDATA%\
+/// MoonFiles` (Velopack 1.2.161's apply: "Checking for running processes in ..." then "Killing process" for each). With the
+/// add-ons in `moonfiles\addons`, an update also ended MoonTerm with every shell in it (and would end MoonGet in the middle
+/// of a download, and MoonTask). The updater's log showed moonterm.exe and its two OpenConsole.exe among the killed processes.
 ///
-/// A copy with settings of its own (`RUSTYFILES_CONFIG_DIR`) and the portable copy keep them in their own folder, as before: no
+/// A copy with settings of its own (`MOONFILES_CONFIG_DIR`) and the portable copy keep them in their own folder, as before: no
 /// updater runs there.
 pub fn root() -> Option<PathBuf> {
     let base = crate::settings::local_data_dir()?;
@@ -145,10 +145,10 @@ fn root_for(base: &Path, own_folder: bool) -> PathBuf {
 
 /// Whether this copy keeps everything in its own data folder (a test copy, the portable copy).
 fn keeps_own_folder() -> bool {
-    std::env::var_os("RUSTYFILES_CONFIG_DIR").is_some_and(|d| !d.is_empty()) || rf_win::portable::data_dir().is_some()
+    std::env::var_os("MOONFILES_CONFIG_DIR").is_some_and(|d| !d.is_empty()) || rf_win::portable::data_dir().is_some()
 }
 
-/// Where add-ons were installed up to 1.3.0-beta.1: inside rustyfiles' own folder. What is still there is moved out by
+/// Where add-ons were installed up to 1.3.0-beta.1: inside MoonFiles' own folder. What is still there is moved out by
 /// [`move_out_of_the_app_folder`]; until then it is used where it is.
 fn old_root() -> Option<PathBuf> {
     crate::settings::local_data_dir().map(|d| d.join("addons"))
@@ -158,9 +158,9 @@ fn old_root() -> Option<PathBuf> {
 const INSTALLED: &str = "installed.json";
 
 /// The add-ons that are programs of their own, with a window, and the name of their Start menu entry. Without one they were not
-/// found by a search in Start (Windows' or the Dock's), which reads the Start menu's shortcuts (2026-12-16). HyperDownload is not
-/// here: started on its own it has no window, its downloads show in rustyfiles.
-const IN_START: [(&str, &str); 2] = [("inalterm", "inalterm"), ("hypertask", "HyperTask")];
+/// found by a search in Start (Windows' or the Dock's), which reads the Start menu's shortcuts (2026-12-16). MoonGet is not
+/// here: started on its own it has no window, its downloads show in MoonFiles.
+const IN_START: [(&str, &str); 2] = [("MoonTerm", "MoonTerm"), ("moontask", "MoonTask")];
 
 /// The user's Start menu programs folder.
 fn start_menu_dir() -> Option<PathBuf> {
@@ -250,7 +250,7 @@ pub(crate) fn dir_of(id: &str) -> Option<PathBuf> {
     Some(new)
 }
 
-/// Moves the add-ons still in rustyfiles' own folder out of it, to [`root`] (see there why). Blocking, a few renames: call it off
+/// Moves the add-ons still in MoonFiles' own folder out of it, to [`root`] (see there why). Blocking, a few renames: call it off
 /// the interface thread. Gives the ids that were moved.
 ///
 /// An add-on that is running cannot be moved (Windows does not rename a folder whose program is open): it is left where it is,
@@ -268,7 +268,7 @@ pub fn move_out_of_the_app_folder() -> Vec<String> {
         let _ = std::fs::rename(old.join("logos"), new.join("logos"));
     }
     if !moved.is_empty() {
-        log::info!("add-ons: moved out of rustyfiles' own folder to {}: {}", new.display(), moved.join(", "));
+        log::info!("add-ons: moved out of MoonFiles' own folder to {}: {}", new.display(), moved.join(", "));
         CHANGES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
     moved
@@ -308,7 +308,7 @@ fn move_addons(old: &Path, new: &Path) -> Vec<String> {
                 let _ = std::fs::rename(to.join(&name), from.join(&name));
             }
             let _ = std::fs::remove_dir(&to);
-            log::info!("add-ons: {id} is in use, it stays in rustyfiles' own folder until a later start");
+            log::info!("add-ons: {id} is in use, it stays in MoonFiles' own folder until a later start");
             continue;
         }
         // (the folder goes when nothing of it is left; the extension's folder keeps it otherwise)
@@ -342,7 +342,7 @@ const EXTENSION_DIR: &str = "extension";
 /// Where the browser extension of `id` is unpacked. ONE place for every version: a browser remembers an extension loaded by hand
 /// by its folder, so the folder must not move when the add-on is updated.
 pub fn extension_dir(id: &str) -> Option<PathBuf> {
-    // (an extension unpacked before the add-ons moved out of rustyfiles' folder stays there, where the browser knows it)
+    // (an extension unpacked before the add-ons moved out of MoonFiles' folder stays there, where the browser knows it)
     if let Some(old) = old_root().map(|r| r.join(id).join(EXTENSION_DIR)).filter(|d| d.join("manifest.json").is_file())
         && dir_of(id).is_some()
     {
@@ -490,7 +490,7 @@ fn proxy_url(server: &str) -> Option<String> {
 
 /// Reads the list (blocking: call it off the UI thread).
 pub fn fetch_manifest() -> Result<Manifest, String> {
-    let from = std::env::var("RUSTYFILES_ADDONS_MANIFEST").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| MANIFEST_URL.to_string());
+    let from = std::env::var("MOONFILES_ADDONS_MANIFEST").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| MANIFEST_URL.to_string());
     serde_json::from_slice(&read_source(&from)?).map_err(|e| e.to_string())
 }
 
@@ -710,7 +710,7 @@ pub fn install(info: &AddonInfo, progress: &dyn Fn(u64, u64), cancelled: &dyn Fn
 /// Removes `id` (its folder; its own data elsewhere stays).
 pub fn remove(id: &str) -> Result<(), String> {
     let dir = dir_of(id).ok_or("no folder for add-ons")?;
-    // (with its browser extension, which may still be in rustyfiles' own folder: see [`extension_dir`])
+    // (with its browser extension, which may still be in MoonFiles' own folder: see [`extension_dir`])
     if let Some(old) = old_root().map(|r| r.join(id)).filter(|o| *o != dir && o.is_dir()) {
         let _ = std::fs::remove_dir_all(old);
     }
@@ -720,7 +720,7 @@ pub fn remove(id: &str) -> Result<(), String> {
     r
 }
 
-/// Bumped when an add-on was installed, updated or removed: what shows an add-on's place (the sidebar's HyperDownload row) looks again.
+/// Bumped when an add-on was installed, updated or removed: what shows an add-on's place (the sidebar's MoonGet row) looks again.
 pub static CHANGES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 #[cfg(test)]
@@ -728,10 +728,10 @@ mod tests {
     #[test]
     fn a_start_entry_follows_the_add_on_and_leaves_other_shortcuts_alone() {
         use std::path::Path;
-        let ours = |p: &Path| p.starts_with(r"C:\a\rustyfiles-addons");
-        let v1 = Path::new(r"C:\a\rustyfiles-addons\inalterm\0.1.3\inalterm.exe");
-        let v2 = Path::new(r"C:\a\rustyfiles-addons\inalterm\0.1.4\inalterm.exe");
-        let own = Path::new(r"D:\dev\inalterm\target\release\inalterm.exe");
+        let ours = |p: &Path| p.starts_with(r"C:\a\moonfiles-addons");
+        let v1 = Path::new(r"C:\a\moonfiles-addons\moonterm\0.1.3\moonterm.exe");
+        let v2 = Path::new(r"C:\a\moonfiles-addons\moonterm\0.1.4\moonterm.exe");
+        let own = Path::new(r"D:\dev\moonterm\target\release\moonterm.exe");
         assert_eq!(super::start_entry_action(None, Some(v1), true, ours), Some(true), "installed, no entry: written");
         assert_eq!(super::start_entry_action(None, Some(v1), false, ours), None, "no desktop shortcut unless asked for");
         assert_eq!(super::start_entry_action(Some(v1), Some(v1), true, ours), None, "already right");
@@ -745,8 +745,8 @@ mod tests {
     #[test]
     fn add_ons_live_beside_the_app_folder_and_a_test_copy_keeps_its_own() {
         use std::path::Path;
-        let base = Path::new(r"C:\Users\u\AppData\Local\rustyfiles");
-        assert_eq!(super::root_for(base, false), Path::new(r"C:\Users\u\AppData\Local\rustyfiles-addons"));
+        let base = Path::new(r"C:\Users\u\AppData\Local\moonfiles");
+        assert_eq!(super::root_for(base, false), Path::new(r"C:\Users\u\AppData\Local\moonfiles-addons"));
         assert_eq!(super::root_for(base, true), base.join("addons"));
     }
 
@@ -754,12 +754,12 @@ mod tests {
     fn add_ons_move_out_whole_and_the_extension_stays() {
         let t = std::env::temp_dir().join(format!("rf-addons-move-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&t);
-        let (old, new) = (t.join("rustyfiles").join("addons"), t.join("rustyfiles-addons"));
-        let term = old.join("inalterm");
+        let (old, new) = (t.join("MoonFiles").join("addons"), t.join("moonfiles-addons"));
+        let term = old.join("MoonTerm");
         std::fs::create_dir_all(term.join("0.1.3")).unwrap();
-        std::fs::write(term.join("0.1.3").join("inalterm.exe"), b"x").unwrap();
-        std::fs::write(term.join("installed.json"), br#"{"version":"0.1.3","exe":"inalterm.exe"}"#).unwrap();
-        let hd = old.join("hyperdownload");
+        std::fs::write(term.join("0.1.3").join("moonterm.exe"), b"x").unwrap();
+        std::fs::write(term.join("installed.json"), br#"{"version":"0.1.3","exe":"moonterm.exe"}"#).unwrap();
+        let hd = old.join("moonget");
         std::fs::create_dir_all(hd.join("1.0.0")).unwrap();
         std::fs::create_dir_all(hd.join("extension")).unwrap();
         std::fs::write(hd.join("extension").join("manifest.json"), b"{}").unwrap();
@@ -769,13 +769,13 @@ mod tests {
 
         let mut moved = super::move_addons(&old, &new);
         moved.sort();
-        assert_eq!(moved, ["hyperdownload", "inalterm"]);
-        assert!(new.join("inalterm").join("0.1.3").join("inalterm.exe").is_file());
-        assert!(new.join("inalterm").join("installed.json").is_file());
+        assert_eq!(moved, ["moonget", "MoonTerm"]);
+        assert!(new.join("MoonTerm").join("0.1.3").join("moonterm.exe").is_file());
+        assert!(new.join("MoonTerm").join("installed.json").is_file());
         assert!(!term.exists(), "an emptied folder goes");
-        assert!(new.join("hyperdownload").join("1.0.0").is_dir());
+        assert!(new.join("moonget").join("1.0.0").is_dir());
         assert!(hd.join("extension").join("manifest.json").is_file(), "the browser knows the extension by its folder");
-        assert!(!new.join("hyperdownload").join("extension").exists());
+        assert!(!new.join("moonget").join("extension").exists());
         assert!(old.join("half").is_dir());
         // a second run finds nothing more to move
         assert!(super::move_addons(&old, &new).is_empty());
@@ -788,18 +788,18 @@ mod tests {
         use std::os::windows::fs::OpenOptionsExt;
         let t = std::env::temp_dir().join(format!("rf-addons-busy-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&t);
-        let (old, new) = (t.join("rustyfiles").join("addons"), t.join("rustyfiles-addons"));
-        let a = old.join("hypertask");
+        let (old, new) = (t.join("MoonFiles").join("addons"), t.join("moonfiles-addons"));
+        let a = old.join("moontask");
         std::fs::create_dir_all(a.join("2.0.0")).unwrap();
-        std::fs::write(a.join("2.0.0").join("hypertask.exe"), b"x").unwrap();
+        std::fs::write(a.join("2.0.0").join("moontask.exe"), b"x").unwrap();
         std::fs::write(a.join("installed.json"), b"{}").unwrap();
         // (held open without delete sharing, as a running program's image is)
-        let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(a.join("2.0.0").join("hypertask.exe")).unwrap();
+        let held = std::fs::OpenOptions::new().read(true).share_mode(1).open(a.join("2.0.0").join("moontask.exe")).unwrap();
         assert!(super::move_addons(&old, &new).is_empty());
-        assert!(a.join("installed.json").is_file() && a.join("2.0.0").join("hypertask.exe").is_file());
-        assert!(!new.join("hypertask").exists());
+        assert!(a.join("installed.json").is_file() && a.join("2.0.0").join("moontask.exe").is_file());
+        assert!(!new.join("moontask").exists());
         drop(held);
-        assert_eq!(super::move_addons(&old, &new), ["hypertask"]);
+        assert_eq!(super::move_addons(&old, &new), ["moontask"]);
         let _ = std::fs::remove_dir_all(&t);
     }
 
@@ -827,24 +827,24 @@ mod tests {
         assert!(m.addons[1].experimental);
     }
 
-    /// The badge: a list that does not say who made an add-on means rustyfiles; "community" is read in any case; the author is kept.
+    /// The badge: a list that does not say who made an add-on means MoonFiles; "community" is read in any case; the author is kept.
     #[test]
-    fn who_made_an_addon_defaults_to_rustyfiles() {
+    fn who_made_an_addon_defaults_to_moonfiles() {
         let m: Manifest = serde_json::from_str(
             r#"{"addons":[{"id":"a","name":"A","version":"1.0.0","license":"MIT","source":"s"},
-                          {"id":"b","name":"B","version":"1.0.0","license":"MIT","source":"s","by":"rustyfiles"},
+                          {"id":"b","name":"B","version":"1.0.0","license":"MIT","source":"s","by":"MoonFiles"},
                           {"id":"c","name":"C","version":"1.0.0","license":"MIT","source":"s","by":"Community","author":"chip"},
                           {"id":"d","name":"D","version":"1.0.0","license":"MIT","source":"s","by":"somebody new"}]}"#,
         )
         .unwrap();
         let made: Vec<Maker> = m.addons.iter().map(AddonInfo::maker).collect();
-        assert_eq!(made, [Maker::Rustyfiles, Maker::Rustyfiles, Maker::Community, Maker::Rustyfiles]);
+        assert_eq!(made, [Maker::Moonfiles, Maker::Moonfiles, Maker::Community, Maker::Moonfiles]);
         assert_eq!(m.addons[2].author.as_deref(), Some("chip"));
         assert!(m.addons[0].author.is_none());
         // the real list says so for each of ours
         let real: Manifest = serde_json::from_slice(&std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../addons.json")).unwrap()).unwrap();
         // (a community add-on says "community" and names its author)
-        assert!(real.addons.iter().all(|a| a.by.as_deref() == Some("rustyfiles") || a.by.as_deref().is_some_and(|b| b.eq_ignore_ascii_case("community") && a.author.is_some())));
+        assert!(real.addons.iter().all(|a| a.by.as_deref() == Some("MoonFiles") || a.by.as_deref().is_some_and(|b| b.eq_ignore_ascii_case("community") && a.author.is_some())));
     }
 
     #[test]
@@ -1016,7 +1016,7 @@ mod tests {
     #[test]
     fn a_list_is_read_and_the_machines_file_is_picked() {
         let m: Manifest = serde_json::from_str(
-            r#"{"addons":[{"id":"hyperdownload","name":"HyperDownload","version":"0.1.0","license":"MIT","source":"https://github.com/gelenmedya/hyperdownload",
+            r#"{"addons":[{"id":"moonget","name":"MoonGet","version":"0.1.0","license":"MIT","source":"https://github.com/gelenmedya/hyperdownload",
                "files":{"x64":{"url":"https://x/a-x64.zip","sha256":"ab","size":10},"arm64":{"url":"https://x/a-arm64.zip","sha256":"cd"}}}]}"#,
         )
         .unwrap();
@@ -1032,8 +1032,8 @@ mod tests {
         let tmp = std::env::temp_dir().join(format!("rf-addons-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&tmp).unwrap();
-        // SAFETY of the env change: this test is the only one that reads RUSTYFILES_CONFIG_DIR in this module's tests
-        unsafe { std::env::set_var("RUSTYFILES_CONFIG_DIR", tmp.join("cfg")) };
+        // SAFETY of the env change: this test is the only one that reads MOONFILES_CONFIG_DIR in this module's tests
+        unsafe { std::env::set_var("MOONFILES_CONFIG_DIR", tmp.join("cfg")) };
         // a zip with the program in it
         let src = tmp.join("src");
         std::fs::create_dir_all(&src).unwrap();
@@ -1057,7 +1057,7 @@ mod tests {
         assert!(!root().unwrap().join("demo").join("0.1.0").exists());
         remove("demo").unwrap();
         assert!(installed("demo").is_none());
-        unsafe { std::env::remove_var("RUSTYFILES_CONFIG_DIR") };
+        unsafe { std::env::remove_var("MOONFILES_CONFIG_DIR") };
         let _ = std::fs::remove_dir_all(&tmp);
     }
     /// The store's opened row: a list may say what an add-on is, how it is used and show pictures of it; an older list says none.

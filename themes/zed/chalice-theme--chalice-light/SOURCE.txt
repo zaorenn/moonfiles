@@ -1,5 +1,0 @@
-Repository: https://github.com/huangkairan/chalice-theme-zed
-File: themes/chalice-light.json
-Commit: ebb1d41185d3e17eb74ea002d4b7443f42281ef3
-Zed extension: chalice-theme
-Licence: MIT (Copyright (c) 2019 Artem Laman)

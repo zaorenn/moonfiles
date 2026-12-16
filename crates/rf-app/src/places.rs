@@ -156,7 +156,7 @@ pub fn toggle_drive_place(path: PathBuf, cx: &mut gpui_kit::App) {
 /// How many recent items Home lists (14 until 1.0.2; the user: longer).
 const RECENT_SHOWN: usize = 30;
 
-/// The recent list of Home: Windows' own recent items, the files that came into Downloads lately, and what rustyfiles copied onto this
+/// The recent list of Home: Windows' own recent items, the files that came into Downloads lately, and what MoonFiles copied onto this
 /// PC (issue 421: "show also files you've recently downloaded or copied to the PC, like many Android file managers do"), newest first.
 fn load_recent(limit: usize) -> Vec<Recent> {
     let mut all = windows_recent(limit);
@@ -321,7 +321,7 @@ mod arrived_tests {
     }
 }
 
-/// What rustyfiles copied onto this PC lately: the items that landed at the top of a copy's destination (`note_arrivals`), kept in
+/// What MoonFiles copied onto this PC lately: the items that landed at the top of a copy's destination (`note_arrivals`), kept in
 /// `arrivals.json` of the settings folder, at most [`ARRIVALS_KEPT`].
 static ARRIVALS: std::sync::Mutex<Option<Vec<(PathBuf, i64)>>> = std::sync::Mutex::new(None);
 const ARRIVALS_KEPT: usize = 60;
@@ -735,7 +735,7 @@ impl Places {
         })
         .detach();
         // The drives' free space moves without a drive coming or going (an install, a delete, a download), and nothing else reads
-        // it again: the bars kept the numbers of the window's first reading (issue 2331). Read it when a rustyfiles window comes in
+        // it again: the bars kept the numbers of the window's first reading (issue 2331). Read it when a MoonFiles window comes in
         // front (the change was most likely made in another app) and every 10 s while one stays there, off the UI thread. Not on
         // network drives: a share that is gone can hold the call for seconds.
         // The name and the file system are read with the space. Formatting a drive in another program changes both while its
@@ -982,9 +982,9 @@ impl Places {
             let pin_paths: Vec<PathBuf> = pinned.iter().chain(user_folders.iter().map(|(_, f)| f)).flat_map(|p| crate::nav_touch::label_paths(&p.path)).collect();
             let pin_names = cx.background_spawn(async move { rf_win::localized::warm(pin_paths) });
             let _ = this.update(cx, |p, cx| {
-                // Demo hook (#3065): with RUSTYFILES_EJECT_FAKE=1 a made-up removable Z: drive is listed until it is force-stopped,
+                // Demo hook (#3065): with MOONFILES_EJECT_FAKE=1 a made-up removable Z: drive is listed until it is force-stopped,
                 // and comes back once it is reconnected (the same switch the Dock's eject panel uses).
-                if std::env::var_os("RUSTYFILES_EJECT_FAKE").is_some() {
+                if std::env::var_os("MOONFILES_EJECT_FAKE").is_some() {
                     drives.retain(|d| d.letter != 'Z');
                     if !crate::stopped_drives::is_stopped('Z', cx) {
                         drives.push(Drive {
@@ -1113,7 +1113,7 @@ pub fn pins_follow(cx: &mut App, from: &std::path::Path, to: Option<&std::path::
     }
 }
 
-/// Whether the drives' space is read now: when a rustyfiles window has just come in front, or 10 s after the last reading while
+/// Whether the drives' space is read now: when a MoonFiles window has just come in front, or 10 s after the last reading while
 /// one stays there (`since` is the time since that reading, None before the first). Pure.
 fn space_due(front: bool, was_front: bool, since: Option<std::time::Duration>) -> bool {
     front && (!was_front || since.is_none_or(|d| d >= std::time::Duration::from_secs(10)))
@@ -1187,7 +1187,7 @@ mod space_tests {
     }
 
     /// Issue 2331: the space is read when a window comes in front (it was most likely changed in another app), then every 10 s;
-    /// never while no rustyfiles window is in front.
+    /// never while no MoonFiles window is in front.
     #[test]
     fn the_space_is_read_on_coming_in_front_and_then_every_ten_seconds() {
         use super::space_due;

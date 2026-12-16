@@ -1,9 +1,9 @@
-//! Ferry, the Windows side: sending files to rustyfiles on the network's other devices, and taking theirs. The network part is
+//! Ferry, the Windows side: sending files to MoonFiles on the network's other devices, and taking theirs. The network part is
 //! `crates/rf-nearby` (shared with the macOS app); this is the service in the main process, the Status Center cards for the transfers,
 //! the small window that asks about an offer or a pairing code, the "Send with Ferry" menu and the Settings page.
 //!
 //! Off until the user turns it on (Settings > Ferry): it listens on a network port, and Windows' firewall may ask about that. It runs
-//! while rustyfiles runs (a window open, or in the notification area).
+//! while MoonFiles runs (a window open, or in the notification area).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -494,7 +494,7 @@ fn toasts_usable() -> bool {
     #[cfg(target_os = "linux")]
     return rf_win::toast_post::available();
     #[cfg(not(target_os = "linux"))]
-    dirs::data_dir().is_some_and(|d| d.join(r"Microsoft\Windows\Start Menu\Programs\rustyfiles.lnk").exists())
+    dirs::data_dir().is_some_and(|d| d.join(r"Microsoft\Windows\Start Menu\Programs\moonfiles.lnk").exists())
 }
 
 fn toast_question(q: &Question, cx: &App) -> bool {
@@ -653,7 +653,7 @@ fn open_window(cx: &mut App) {
         is_movable: false,
         is_resizable: false,
         is_minimizable: false,
-        // the app's own popup look: on HyperGlass when that is the backdrop (as the quick search), else Windows' acrylic; the popup
+        // the app's own popup look: on MoonGlass when that is the backdrop (as the quick search), else Windows' acrylic; the popup
         // menus' material when one is chosen (issue 380)
         window_background: match cx.global::<Settings>().menu_material.for_panel(glassy(cx), false, crate::settings::materials_available(), crate::settings::glass_available()) {
             Some((_, bg, _)) => bg,
@@ -692,7 +692,7 @@ fn open_window(cx: &mut App) {
     .detach();
 }
 
-/// HyperGlass is the app's backdrop (and this Windows supports HyperGlass).
+/// MoonGlass is the app's backdrop (and this Windows supports MoonGlass).
 fn glassy(cx: &App) -> bool {
     crate::settings::glass_available() && cx.try_global::<Settings>().is_some_and(|s| s.backdrop_in_use() == crate::settings::BackdropPref::Glass)
 }
@@ -873,7 +873,7 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         p,
         L::Send,
         t!("Ferry'yi kullan"),
-        Some(t!("Aynı ağdaki rustyfiles'lar birbirini bulur; dosyalar şifreli olarak doğrudan cihazdan cihaza gider, sunucu ya da hesap yok. Açınca Windows Güvenlik Duvarı rustyfiles'ın ağı kullanmasına izin vermenizi isteyebilir: özel ağlar için izin verin.")),
+        Some(t!("Aynı ağdaki MoonFiles'lar birbirini bulur; dosyalar şifreli olarak doğrudan cihazdan cihaza gider, sunucu ya da hesap yok. Açınca Windows Güvenlik Duvarı MoonFiles'ın ağı kullanmasına izin vermenizi isteyebilir: özel ağlar için izin verin.")),
         switch("ferry-on", p, on, move |_, cx| settings::update(cx, |s| s.ferry_enabled = !on)),
     )];
     if !on {
@@ -982,7 +982,7 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             p,
             L::Wifi,
             t!("Henüz cihaz yok"),
-            Some(t!("Diğer cihazda rustyfiles açık ve Ferry'si açık olmalı. İki cihaz henüz eşleşmediyse en az birinin görünürlüğü Herkes olmalı.")),
+            Some(t!("Diğer cihazda MoonFiles açık ve Ferry'si açık olmalı. İki cihaz henüz eşleşmediyse en az birinin görünürlüğü Herkes olmalı.")),
             div().into_any_element(),
         ));
     }

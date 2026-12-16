@@ -1,10 +1,10 @@
-//! Which files rustyfiles' own processes hold open on a drive: written to the log when an eject fails, so that a report of "the
+//! Which files MoonFiles' own processes hold open on a drive: written to the log when an eject fails, so that a report of "the
 //! drive is in use" names what held it.
 //!
 //! WHY (issue 622: a USB disk that could not be ejected, through three versions). Each fix so far closed a handle that was found by
 //! thinking (the Dock's watch on the disk's bin, the name index, the working directory); the reporter's disk stayed "in use" and
 //! nothing said by what. A drive is in use when any process has a file or folder on it open. Windows does not say which; this does,
-//! for our own processes (the window, the Dock, DirectLook, the guard, an add-on), which are the ones we can fix. Tried by hand
+//! for our own processes (the window, the Dock, Peek, the guard, an add-on), which are the ones we can fix. Tried by hand
 //! first (a PowerShell version of the same calls found the handle of a folder watch, of a working directory and of the removal
 //! watch on a mounted disc image).
 //!
@@ -48,15 +48,15 @@ struct Entry {
     reserved: u32,
 }
 
-/// The programs that are rustyfiles' own (their image names, lower case).
-const OURS: [&str; 4] = ["rustyfiles.exe", "directlook.exe", "rustyfiles-shellguard.exe", "hyperdownload.exe"];
+/// The programs that are MoonFiles' own (their image names, lower case).
+const OURS: [&str; 4] = ["moonfiles.exe", "peek.exe", "moonfiles-shellguard.exe", "moonget.exe"];
 
 /// Access masks seen only on pipes and on handles that give nothing (duplicating some of them can wait on the other end).
 fn skipped(access: u32) -> bool {
     matches!(access, 0x0012_019f | 0x001a_019f | 0x0012_0189 | 0x0010_0000)
 }
 
-/// The lines for the log: what each of rustyfiles' processes holds open on drive `letter`. Empty when nothing is held by us.
+/// The lines for the log: what each of MoonFiles' processes holds open on drive `letter`. Empty when nothing is held by us.
 pub fn own_handles_on(letter: char) -> Vec<String> {
     let prefix = format!(r"\\?\{}:", letter.to_ascii_uppercase());
     handles_of(&processes(true), &prefix, volume_device(letter).as_deref()).0

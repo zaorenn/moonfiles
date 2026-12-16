@@ -820,9 +820,9 @@ pub enum FolderEvent {
     OpenInNewWindow(Location),
     /// Space toggles the user's chosen previewer for the focused item.
     QuickLook,
-    /// Esc closes the DirectLook window even when Space belongs to QuickLook (issue 1929).
-    CloseDirectLook,
-    /// Escape with nothing of the list's own to undo (no rename, no DirectLook): an Open / Save dialog closes on it (issue 389).
+    /// Esc closes the Peek window even when Space belongs to QuickLook (issue 1929).
+    ClosePeek,
+    /// Escape with nothing of the list's own to undo (no rename, no Peek): an Open / Save dialog closes on it (issue 389).
     Escape,
     /// Browsing into a protected archive: (archive, the given password was wrong).
     NeedPassword(PathBuf, bool),
@@ -1342,7 +1342,7 @@ enum Msg {
 /// The step a search is on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SearchStage {
-    /// rustyfiles' own name index.
+    /// MoonFiles' own name index.
     Index,
     /// Windows Search (names and contents) is asked.
     Windows,
@@ -1658,7 +1658,7 @@ pub struct FolderView {
     /// Tagged paths → (order, name) of their first tag, as of the last grouping by tag.
     tag_snap: Arc<std::collections::HashMap<PathBuf, (u32, String)>>,
     /// The folders of this listing that have Windows tags (from their `desktop.ini`), with the first of them: what Group by Tag uses
-    /// for a folder without a tag of rustyfiles' own (issue 655). Read off the UI thread when grouping by tag.
+    /// for a folder without a tag of MoonFiles' own (issue 655). Read off the UI thread when grouping by tag.
     win_tags: Arc<std::collections::HashMap<PathBuf, String>>,
     /// Details rows (headers + items) when grouping; empty = identity with `visible`.
     rows: Vec<Row>,
@@ -1819,7 +1819,7 @@ pub struct FolderView {
     _bin_sub: Option<Subscription>,
     /// The disk usage page of this tab (kept while the tab stays on that folder).
     disk_usage: Option<Entity<crate::disk_usage::DiskUsageView>>,
-    /// HyperDownload's page, while this view shows it.
+    /// MoonGet's page, while this view shows it.
     downloads: Option<Entity<crate::downloads_view::DownloadsView>>,
     /// Git status of the repository containing this folder (if any).
     pub git: Option<Arc<rf_win::git::GitStatus>>,
@@ -2282,10 +2282,10 @@ impl FolderView {
         this
     }
 
-    /// "Bağlantıdan indir…": asks for a link (one on the clipboard is filled in) and downloads it into this folder with HyperDownload.
+    /// "Bağlantıdan indir…": asks for a link (one on the clipboard is filled in) and downloads it into this folder with MoonGet.
     pub fn download_from_link(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Location::Path(dir) = self.location().clone() else { return };
-        crate::hyperdownload::ask_link(dir, window, cx);
+        crate::moonget::ask_link(dir, window, cx);
     }
 
     pub fn location(&self) -> &Location {
@@ -2436,7 +2436,7 @@ impl FolderView {
             self.recycle = None; // fresh listing each visit
             self._bin_sub = None;
         }
-        // an archive browsed here: Windows' default app for archives can be rustyfiles too (a tip, once; suggest.rs)
+        // an archive browsed here: Windows' default app for archives can be MoonFiles too (a tip, once; suggest.rs)
         if let Location::Path(path) = &to {
             if crate::archive_view::may_be_archive_name(path) {
                 crate::suggest::wanted(crate::suggest::Tip::Archives, cx);
@@ -3138,7 +3138,7 @@ impl FolderView {
             return None;
         }
         let e = self.entries.get(ei as usize)?;
-        // links are left out: rustyfiles draws their arrow itself
+        // links are left out: MoonFiles draws their arrow itself
         if !e.link && !self.overlay_asked.contains(&e.name) {
             let name = e.name.clone();
             self.overlay_asked.insert(name.clone());
@@ -3436,7 +3436,7 @@ impl FolderView {
     }
 
     pub(crate) fn selected_is_single_dir(&self) -> bool {
-        // (Home's recent item, with rustyfiles' menu on it; and a selection left over where the rows are gone is read with `get`,
+        // (Home's recent item, with MoonFiles' menu on it; and a selection left over where the rows are gone is read with `get`,
         // not by index)
         if let Some(p) = self.home_target() {
             return p.is_dir();
@@ -3444,7 +3444,7 @@ impl FolderView {
         self.selected.len() == 1 && self.selected.iter().all(|&i| self.entries.get(i as usize).is_some_and(|e| e.is_dir()))
     }
 
-    /// Settings › "rustyfiles' menu on Recent items" (issue 594): on Home, the recent item a click or a right click selected stands
+    /// Settings › "MoonFiles' menu on Recent items" (issue 594): on Home, the recent item a click or a right click selected stands
     /// for the selection, so that the menu's commands (open, delete, copy, cut, properties, Windows' own) act on it. (Not "only with
     /// nothing selected": Home has no rows of its own, so a selection there is one left over from the folder before.)
     pub(crate) fn home_target(&self) -> Option<PathBuf> {
@@ -4517,13 +4517,13 @@ impl FolderView {
         self.tag_snap = Arc::new(map);
     }
 
-    /// How far the download behind an unfinished file (`.hdpart`) is, while HyperDownload's card follows it.
+    /// How far the download behind an unfinished file (`.hdpart`) is, while MoonGet's card follows it.
     fn part_frac(&self, ei: u32) -> Option<f32> {
         let name = &self.entries.get(ei as usize)?.name;
-        if !is_hyperdownload_part(name) {
+        if !is_moonget_part(name) {
             return None;
         }
-        let f = crate::hyperdownload::part_progress(&self.path_of(ei)?)?;
+        let f = crate::moonget::part_progress(&self.path_of(ei)?)?;
         self.parts_shown.set(true);
         Some(f)
     }
@@ -5289,7 +5289,7 @@ impl FolderView {
         cx.notify();
     }
 
-    /// The selection moves to the next or the previous item (DirectLook's arrow keys, see `workspace::step_quick_look`).
+    /// The selection moves to the next or the previous item (Peek's arrow keys, see `workspace::step_quick_look`).
     pub(crate) fn step_selection(&mut self, forward: bool, cx: &mut Context<Self>) {
         self.move_cursor(if forward { 1 } else { -1 }, false, cx);
     }
@@ -7943,7 +7943,7 @@ impl FolderView {
             }
             LocationWay::NewTab => cx.emit(FolderEvent::OpenInNewTabSelecting(loc, name)),
             // (a window of its own with the file selected: what a second launch with Explorer's `/select,` gives)
-            LocationWay::NewWindow => crate::dock::actions::run_rustyfiles(crate::dock::actions::show_in_folder_args(target)),
+            LocationWay::NewWindow => crate::dock::actions::run_moonfiles(crate::dock::actions::show_in_folder_args(target)),
         }
     }
 
@@ -8484,7 +8484,7 @@ impl FolderView {
         } else if is_lnk(&path) {
             self.open_shortcut(path, cx);
         } else if crate::workspace::opens_in_look(&path, cx) {
-            // Settings → DirectLook → "Open pictures in DirectLook": the picture shows in the preview window instead of going to
+            // Settings → Peek → "Open pictures in Peek": the picture shows in the preview window instead of going to
             // the system's photo viewer, so the arrows in it (and on it) step through the folder it lies in
             crate::workspace::open_in_quick_look(path, e.size);
         } else {
@@ -8511,7 +8511,7 @@ impl FolderView {
     }
 
     pub fn open_selected(&mut self, cx: &mut Context<Self>) {
-        // Home's recent item, from rustyfiles' menu on it
+        // Home's recent item, from MoonFiles' menu on it
         if let Some(path) = self.home_target() {
             if path.is_dir() {
                 self.navigate(Location::Path(path), cx);
@@ -10976,7 +10976,7 @@ impl FolderView {
                             cx.stop_propagation();
                             this.home_selected = Some(target.clone());
                             cx.notify();
-                            // Settings › "rustyfiles' menu on Recent items" (issue 594): its own menu, as on any item of a folder
+                            // Settings › "MoonFiles' menu on Recent items" (issue 594): its own menu, as on any item of a folder
                             if crate::settings::home_recent_own_menu() {
                                 this.show_context_menu(false, window, cx);
                                 return;
@@ -11189,7 +11189,7 @@ impl FolderView {
                 v_flex()
                     .p_6()
                     .gap_4()
-                    // what makes the most of rustyfiles, until closed (suggest.rs)
+                    // what makes the most of MoonFiles, until closed (suggest.rs)
                     .when(crate::suggest::quick_setup_shown(cx), |d| d.child(crate::suggest::quick_setup(p, avail, cx)).child(div().h_2()))
                     .when(shown("quick"), |d| d.child(section(t!("Hızlı Erişim"))).child(pinned_grid).child(div().h_2()))
                     .children(drive_sections)
@@ -11304,8 +11304,8 @@ impl FolderView {
     }
 }
 
-/// Whether `name` is an unfinished HyperDownload file (`.hdpart`, any case); safe for any UTF-8 name.
-fn is_hyperdownload_part(name: &str) -> bool {
+/// Whether `name` is an unfinished MoonGet file (`.hdpart`, any case); safe for any UTF-8 name.
+fn is_moonget_part(name: &str) -> bool {
     let suffix = ".hdpart";
     name.get(name.len().saturating_sub(suffix.len())..)
         .is_some_and(|tail| tail.eq_ignore_ascii_case(suffix))
@@ -11717,16 +11717,16 @@ fn tags_col_shown(pref_on: bool, is_search: bool, has_path: bool, tags_any: bool
 }
 
 #[cfg(test)]
-mod hyperdownload_name_tests {
-    use super::is_hyperdownload_part;
+mod moonget_name_tests {
+    use super::is_moonget_part;
 
     #[test]
-    fn unicode_names_are_safe_and_hyperdownload_suffix_is_case_insensitive() {
-        assert!(!is_hyperdownload_part("شارع 28"));
-        assert!(!is_hyperdownload_part("الصالون"));
-        assert!(is_hyperdownload_part("segment.hdpart"));
-        assert!(is_hyperdownload_part("الصالون.HDPART"));
-        assert!(!is_hyperdownload_part("x"));
+    fn unicode_names_are_safe_and_moonget_suffix_is_case_insensitive() {
+        assert!(!is_moonget_part("شارع 28"));
+        assert!(!is_moonget_part("الصالون"));
+        assert!(is_moonget_part("segment.hdpart"));
+        assert!(is_moonget_part("الصالون.HDPART"));
+        assert!(!is_moonget_part("x"));
     }
 }
 
@@ -12224,7 +12224,7 @@ pub(crate) fn shortcut_folder(link: &std::path::Path) -> Option<PathBuf> {
     rf_win::shortcut::resolve(link).ok().map(|i| i.target).filter(|t| !t.as_os_str().is_empty() && t.is_dir())
 }
 
-/// [`open_in_background`] for a file that may be a shortcut to a folder: that folder is handed to `folder` (to open it in rustyfiles,
+/// [`open_in_background`] for a file that may be a shortcut to a folder: that folder is handed to `folder` (to open it in MoonFiles,
 /// as a folder would be), anything else goes to the shell as before. The link is read off the UI thread.
 pub(crate) fn open_file_or_link(path: PathBuf, cx: &mut App, folder: impl FnOnce(PathBuf, &mut App) + 'static) {
     if !is_lnk(&path) {
@@ -12263,7 +12263,7 @@ pub(crate) fn open_in_background_sorted(path: PathBuf, key: SortKey, ascending: 
         let own = !rf_win::ftp::is_ftp(&path);
         let path = if !own {
             let name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
-            let dir = std::env::temp_dir().join("rustyfiles-ftp");
+            let dir = std::env::temp_dir().join("moonfiles-ftp");
             let _ = std::fs::create_dir_all(&dir);
             let local = dir.join(name);
             if let Err(e) = rf_win::ftp::download(&path.to_string_lossy(), &local) {
@@ -12459,7 +12459,7 @@ impl Render for FolderView {
                     return;
                 }
                 if QUICK_LOOK_OPEN.load(Ordering::Relaxed) {
-                    cx.emit(FolderEvent::CloseDirectLook);
+                    cx.emit(FolderEvent::ClosePeek);
                     return;
                 }
                 if this.renaming.is_some() {
@@ -12689,10 +12689,10 @@ fn autoscroll_layer(anchor: Point<Pixels>, p: &Palette, cx: &mut Context<FolderV
         .into_any_element()
 }
 
-/// `RUSTYFILES_TRACE_LIVE=1`: log listing and live-update timings (benchmarks).
+/// `MOONFILES_TRACE_LIVE=1`: log listing and live-update timings (benchmarks).
 fn trace_live() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("RUSTYFILES_TRACE_LIVE").is_some())
+    *ON.get_or_init(|| std::env::var_os("MOONFILES_TRACE_LIVE").is_some())
 }
 
 /// What the first click of a possible double click was made on: the listing it was made in (`FolderView::load_serial`) and the

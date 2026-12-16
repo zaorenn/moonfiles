@@ -3,7 +3,7 @@
 //! A page's reset puts the fields drawn on that page back to [`Settings::default`]'s values and leaves every other field as it
 //! is; the reset-all does the same for every field of every page. Two groups of fields are never touched by either, because
 //! they are not settings of the pages at all:
-//! - [`KEEP_ALWAYS`]: the run's own bookkeeping (what was offered or answered already, how often rustyfiles started, what the
+//! - [`KEEP_ALWAYS`]: the run's own bookkeeping (what was offered or answered already, how often MoonFiles started, what the
 //!   tips have shown) and one-time migrations. Resetting them would only make a one-time notice or migration happen again.
 //! - [`KEEP_PRIVATE`]: this machine's own history (the last session's tabs and panes, the searches typed, the folders the
 //!   dialogs last opened in, the weather city, Ferry's name and inbox, the window placement). These are the fields
@@ -20,7 +20,7 @@
 //! too.
 //!
 //! This module is pure: it names fields and copies values. The page applies the result through `settings::update`, so the saved
-//! file, the dock process, DirectLook's reload and the icon caches all follow the usual path.
+//! file, the dock process, Peek's reload and the icon caches all follow the usual path.
 
 use crate::settings::Settings;
 use crate::settings_nav::Sub;
@@ -217,7 +217,7 @@ const FIELD_NAMES: &[&str] = &[
     "own_thumbnails", "open_after_extract", "extract_taken", "search_index", "name_index", "index_excluded", 
     "index_hard_drives", "index_drives", "index_clouds", "ide_button", "ide_path", "terminal_path", 
     "terminal_profile", "text_editor_path", "git_path", "git_integration", "show_flatten", 
-    "directlook_enabled", "space_quicklook", "look_pictures_open", "quick_search", 
+    "peek_enabled", "space_quicklook", "look_pictures_open", "quick_search", 
     "quick_search_keys", "web_search", "quick_search_bookmarks", "quick_search_file_limit", 
     "quick_search_recent", "palette_folder_history", "dock_enabled", "dock_reserve", 
     "dock_maximized_backdrop", "dock_backdrop_always", "dock_position", "dock_weather_city", 
@@ -226,7 +226,7 @@ const FIELD_NAMES: &[&str] = &[
     "dock_status_order", "dock_status_hidden", "dock_side_tall", "dock_side_same", 
     "dock_side_size", "dock_autohide", "dock_autohide_windows", "dock_autohide_delay", 
     "dock_autohide_slide", "dock_start_main_only", "dock_calendar_url", "dock_opaque", 
-    "dock_adaptive_tone", "dock_performance", "dock_show_desktop", "dock_hypertask", 
+    "dock_adaptive_tone", "dock_performance", "dock_show_desktop", "dock_moontask", 
     "dock_clock_seconds", "dock_battery_level", "dock_labels", "dock_pins_left", "dock_apps_left", 
     "dock_hide_places", "dock_hide_recycle_bin", "dock_hide_downloads", "dock_running_divider", 
     "dock_switcher_hover_selects", "dock_app_badges", "dock_lively", "dock_lock_icons", 
@@ -278,13 +278,13 @@ const FIELDS_ON: &[(Sub, &[&str])] = &[
     (Sub::Scrolling, &["smooth_scroll"]),
     (Sub::HyperSearch, &["quick_search", "quick_search_bookmarks", "quick_search_file_limit", "quick_search_keys", "quick_search_recent", "web_search"]),
     (Sub::FileSearch, &["index_clouds", "index_drives", "index_excluded", "index_hard_drives", "name_index", "search_index"]),
-    (Sub::DockGeneral, &["dock_adaptive_tone", "dock_all_monitors", "dock_apps_left", "dock_autohide", "dock_autohide_delay", "dock_autohide_slide", "dock_autohide_windows", "dock_backdrop_always", "dock_corner_radius", "dock_enabled", "dock_gap_menu", "dock_hypertask", "dock_labels", "dock_lively", "dock_lock_icons", "dock_magnify", "dock_maximized_backdrop", "dock_minimize_flight", "dock_opaque", "dock_performance", "dock_pins_left", "dock_position", "dock_preview_size", "dock_reserve", "dock_scroll_volume", "dock_show_desktop", "dock_side_same", "dock_side_size", "dock_side_tall", "dock_size", "dock_start_grow", "dock_switcher_hover_selects", "dock_tray_compact", "dock_tray_two_rows", "dock_weather_location", "shell_desktop_cover", "shell_hide_taskbar", "shell_own_switcher", "shell_taskbar_fully_hidden", "shell_tray_host", "shell_win_key"]),
+    (Sub::DockGeneral, &["dock_adaptive_tone", "dock_all_monitors", "dock_apps_left", "dock_autohide", "dock_autohide_delay", "dock_autohide_slide", "dock_autohide_windows", "dock_backdrop_always", "dock_corner_radius", "dock_enabled", "dock_gap_menu", "dock_moontask", "dock_labels", "dock_lively", "dock_lock_icons", "dock_magnify", "dock_maximized_backdrop", "dock_minimize_flight", "dock_opaque", "dock_performance", "dock_pins_left", "dock_position", "dock_preview_size", "dock_reserve", "dock_scroll_volume", "dock_show_desktop", "dock_side_same", "dock_side_size", "dock_side_tall", "dock_size", "dock_start_grow", "dock_switcher_hover_selects", "dock_tray_compact", "dock_tray_two_rows", "dock_weather_location", "shell_desktop_cover", "shell_hide_taskbar", "shell_own_switcher", "shell_taskbar_fully_hidden", "shell_tray_host", "shell_win_key"]),
     (Sub::DockLeft, &["dock_own_start", "dock_search", "dock_search_hypersearch", "dock_start_main_only", "dock_start_recommended", "dock_weather_location"]),
     (Sub::DockMiddle, &["dock_app_badges", "dock_app_menu", "dock_apps_where", "dock_compact_when_thin", "dock_hide_downloads", "dock_hide_recycle_bin", "dock_hover_previews", "dock_ignored_apps", "dock_preview_middle_close", "dock_running_divider", "dock_thin_when_maximized"]),
     (Sub::DockRight, &["dock_battery_level", "dock_calendar_url", "dock_cc_hidden", "dock_clock_seconds", "dock_own_calendar", "dock_own_control_centre", "dock_own_notifications", "dock_status_hidden", "dock_status_order", "dock_volume_preview_sound"]),
     (Sub::Desktop, &["desktop_copy_windows", "desktop_corner_radius", "desktop_icon_control_panel", "desktop_icon_network", "desktop_icon_recycle_bin", "desktop_icon_this_pc", "desktop_icon_user_files", "desktop_live_wallpaper", "desktop_show_icons", "shell_desktop_cover"]),
     (Sub::Integration, &["catch_explorer_windows", "dialog_windows_apps", "picker_see_through", "picker_sidebar_rail"]),
-    (Sub::LookWindow, &["directlook_enabled", "look_pictures_open", "space_quicklook"]),
+    (Sub::LookWindow, &["peek_enabled", "look_pictures_open", "space_quicklook"]),
     (Sub::LookContent, &[]),
     (Sub::LookTypes, &[]),
     (Sub::Addons, &["addons_auto_update", "hd_downloads", "hd_own_window"]),

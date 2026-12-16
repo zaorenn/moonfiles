@@ -3,7 +3,7 @@
 //! kontroller içeriğin üstünde durur, fare durunca gizlenir. Tıklama oynat/duraklat, çift tık
 //! tam ekran, tekerlek ses düzeyi (0,04). Ses: 500×300 kart (kapak, başlık/sanatçı/albüm,
 //! süre, eşzamanlı şarkı sözü). FilmCraft'ın açamadığı dosyalar Media Foundation ile oynatılır.
-//! İsteğe bağlı: RUSTYFILES_RUSTDECODER=1 ile MP4/MOV (H.264, HEVC) kendi motorumuzla (rd_video.rs) oynatılır;
+//! İsteğe bağlı: MOONFILES_RUSTDECODER=1 ile MP4/MOV (H.264, HEVC) kendi motorumuzla (rd_video.rs) oynatılır;
 //! açılamayan dosyalar yukarıdaki yollara düşer.
 
 use std::cell::Cell;
@@ -277,7 +277,7 @@ enum Kind {
 }
 
 fn sink() -> Box<dyn AudioSink> {
-    if std::env::var_os("RUSTYFILES_MUTE").is_some() {
+    if std::env::var_os("MOONFILES_MUTE").is_some() {
         return Box::new(rf_player::NullSink::new(48000, 2));
     }
     rf_player::wasapi_sink().unwrap_or_else(|e| {
@@ -588,7 +588,7 @@ impl MediaView {
         });
         self._tasks.push(cx.spawn(async move |this, cx| {
             let (meta, lyrics) = work.await;
-            if std::env::var_os("RUSTYFILES_LOOK_TRACE").is_some() {
+            if std::env::var_os("MOONFILES_LOOK_TRACE").is_some() {
                 eprintln!("look: ses bilgisi {meta:?}, {} söz satırı", lyrics.len());
             }
             let _ = this.update(cx, |v, cx| {
@@ -1154,7 +1154,7 @@ impl MediaView {
     /// sung, then the waveform as the timeline and the transport row under it.
     fn render_audio_inner(&mut self, cover: Option<Arc<RenderImage>>, window: &mut Window, cx: &mut Context<Self>, lyric: Option<String>) -> AnyElement {
         let p = crate::theme::Palette::for_window(window);
-        // (the system's accent, as the app's selection: DirectLook's own theme colour is a neutral grey)
+        // (the system's accent, as the app's selection: Peek's own theme colour is a neutral grey)
         let accent = p.accent;
         let field = |k: &str| self.meta.iter().find(|(l, _)| *l == k).map(|(_, v)| v.clone()).filter(|v| !v.trim().is_empty());
         let title = field("Başlık").unwrap_or_else(|| {

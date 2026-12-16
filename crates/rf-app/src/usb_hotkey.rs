@@ -90,7 +90,7 @@ pub enum Target {
 }
 
 /// The press's target: a stopped drive is reconnected first (bringing back beats stopping another), else the first
-/// removable drive is stopped, else — with the demo hook on (`RUSTYFILES_EJECT_FAKE=1`, the switch
+/// removable drive is stopped, else — with the demo hook on (`MOONFILES_EJECT_FAKE=1`, the switch
 /// [`crate::admin_helper::eject_fake`]) — the made-up `Z:` drive is stopped, since the real drive read never lists it.
 pub fn toggle_target(stopped: &[char], removable: &[char], fake: bool) -> Option<Target> {
     if let Some(&letter) = stopped.first() {

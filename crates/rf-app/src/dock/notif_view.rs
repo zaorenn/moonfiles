@@ -1,5 +1,5 @@
 //! The bell's panel: what opens above the right island when its bell is clicked (`panel.rs` opens, places and closes it; this is what
-//! is inside). About 380 logical px wide, on HyperGlass, in the look of the control centre's.
+//! is inside). About 380 logical px wide, on MoonGlass, in the look of the control centre's.
 //!
 //! WHAT IT SHOWS. The notifications other programs have posted, as Windows lists them (`rf_win::toasts`, read through the WinRT
 //! `UserNotificationListener`, which works for a program with no package identity): grouped by program, the program with the newest

@@ -133,7 +133,7 @@ impl Render for TabDragPopupView {
     }
 }
 
-/// Live tab temporarily snapped into another RustyFiles window's tab bar mid-drag.
+/// Live tab temporarily snapped into another MoonFiles window's tab bar mid-drag.
 struct SnappedTab {
     hwnd: isize,
     handle: AnyWindowHandle,
@@ -238,7 +238,7 @@ struct TabDragPopupHost {
     last_cursor: Option<(i32, i32)>,
     last_move: Option<std::time::Instant>,
     snapped: Option<SnappedTab>,
-    /// Another RustyFiles window currently hovered by the floating pill (below its tab bar), highlighted as a drop target.
+    /// Another MoonFiles window currently hovered by the floating pill (below its tab bar), highlighted as a drop target.
     hovered_target: Option<WeakEntity<Workspace>>,
     _tracker: Option<Task<()>>,
 }
@@ -472,7 +472,7 @@ fn show_tab_drag_popup(
                     h.last_move = Some(now);
                     return (TabDragStep::ShowPill(tab_drag_popup_rect(c, h.cursor_offset, h.pill, mon_scale)), 0);
                 }
-                // 2. Floating pill over another RustyFiles window: snap into its tab bar, or highlight its body as a drop target.
+                // 2. Floating pill over another MoonFiles window: snap into its tab bar, or highlight its body as a drop target.
                 let mut hovered_ws: Option<WeakEntity<Workspace>> = None;
                 if under != 0
                     && under != owner_hwnd
@@ -777,7 +777,7 @@ pub struct Workspace {
     tabs_vertical: bool,
     /// Last rendered width (logical px) of each tab in `self.tabs`, used for accurate cross-window tab-bar snapping.
     tab_widths: Vec<f32>,
-    /// True while a tab dragged from another RustyFiles window is hovering over this window's body.
+    /// True while a tab dragged from another MoonFiles window is hovering over this window's body.
     ext_tab_drag_over: bool,
     /// Tab being opened with an animation: (its view, a serial so each opening animates anew).
     tab_anim: Option<(Entity<FolderView>, u64)>,
@@ -815,7 +815,7 @@ pub struct Workspace {
     /// The address box's width for the path as last laid out (logical px; 0 before the first layout): what the breadcrumb folds its
     /// leading folders to fit (issue 164: a guess from the window's width folded them with room to spare).
     crumb_room: std::rc::Rc<std::cell::Cell<f32>>,
-    /// HyperDownload is installed: the sidebar has its row (looked at on start and when the Add-ons page changes something).
+    /// MoonGet is installed: the sidebar has its row (looked at on start and when the Add-ons page changes something).
     hd_installed: bool,
     /// The tab being opened now stays a single pane whatever "Open new tabs in dual pane" says (`open_tab_selecting`).
     single_pane_once: bool,
@@ -903,7 +903,7 @@ pub(crate) fn save_closed_placement(id: WindowId, cx: &mut App) {
 /// pins or the language change; test runs (several instances) leave the user's list alone.
 fn update_jump_list(places: &crate::places::Places) {
     static LAST: std::sync::Mutex<Option<(Vec<(String, PathBuf)>, Vec<(String, PathBuf)>, [&'static str; 4])>> = std::sync::Mutex::new(None);
-    if !places.loaded || !places.extras_loaded || std::env::var_os("RUSTYFILES_MULTI_INSTANCE").is_some() || std::env::var_os("RUSTYFILES_INSTANCE").is_some() {
+    if !places.loaded || !places.extras_loaded || std::env::var_os("MOONFILES_MULTI_INSTANCE").is_some() || std::env::var_os("MOONFILES_INSTANCE").is_some() {
         return;
     }
     // as the sidebar shows them: a built in title in the UI language and a folder name as it is
@@ -957,7 +957,7 @@ fn update_jump_list(places: &crate::places::Places) {
 /// How long the jump list waits after a change of its content before it is written (see `update_jump_list`).
 const JUMP_LIST_SETTLE: std::time::Duration = std::time::Duration::from_millis(400);
 
-/// Settings, asked for from outside a window (DirectLook's tray icon, the tray menu, a start with `--settings=<page>`): the window
+/// Settings, asked for from outside a window (Peek's tray icon, the tray menu, a start with `--settings=<page>`): the window
 /// that has Settings open comes forward, on that tab; a new window is opened only when none has. WHY (issue 33: "... opens the
 /// Settings window multiple times (up to 5)"): every such request opened another window, so the five messages a tray sends for a
 /// double click made five windows. 0.8.2 made those five one request; with this a second request is harmless whoever sends it.
@@ -1099,7 +1099,7 @@ pub(crate) fn reread_archive(archive: &Path, cx: &mut App) {
 }
 
 /// Whether any app window (not a menu / flyout popup) is still open.
-/// The open main windows (not Settings, DirectLook or popups).
+/// The open main windows (not Settings, Peek or popups).
 pub fn main_windows(cx: &App) -> Vec<AnyWindowHandle> {
     let open = cx.windows();
     cx.try_global::<OpenWorkspaces>()
@@ -1123,7 +1123,7 @@ pub(crate) fn browser_windows(cx: &App) -> Vec<AnyWindowHandle> {
         .unwrap_or_default()
 }
 
-/// The folders open in the tabs of rustyfiles' windows (not an Open / Save dialog's), each once, in the order of the windows and their
+/// The folders open in the tabs of MoonFiles' windows (not an Open / Save dialog's), each once, in the order of the windows and their
 /// tabs. Issue 226: the dialog offers them as tabs of its own, one click away.
 pub(crate) fn open_folders(cx: &App) -> Vec<PathBuf> {
     let open = cx.windows();
@@ -1203,20 +1203,20 @@ pub(crate) const WIN_E_ARG: &str = "--win-e";
 pub(crate) const WIN_E_PLACE: &str = "shell:MyComputerFolder";
 
 /// A second launch's message that asks for a file to be shown selected in its folder
-/// (`rustyfiles /select,<file>`, like Explorer).
+/// (`MoonFiles /select,<file>`, like Explorer).
 pub const SELECT_PREFIX: &str = "\u{1}select:";
 
 /// A file to select in the window that just opened its folder ("Show in folder" from another app,
 /// see rf_win::shell_window): selected in place, or its folder opened when no window shows it.
 pub const SELECT_HERE_PREFIX: &str = "\u{1}select-here:";
 
-/// A file to show selected from inside rustyfiles itself (the Downloads page's "Show in folder"): a new tab of the last window,
-/// even with "open folders from other programs in a new window" on, which is about other programs (HyperDownload issue 1).
+/// A file to show selected from inside MoonFiles itself (the Downloads page's "Show in folder"): a new tab of the last window,
+/// even with "open folders from other programs in a new window" on, which is about other programs (MoonGet issue 1).
 pub const SELECT_TAB_PREFIX: &str = "\u{1}select-tab:";
 
 /// A second launch on a shell folder (a phone, Network…) reaches the running window as this
 /// prefix plus the folder's parsing name (and, in a saved session, a tab and its name).
-pub const SHELL_PREFIX: &str = "rustyfiles-shell:";
+pub const SHELL_PREFIX: &str = "moonfiles-shell:";
 
 /// How a tab is kept in the saved session: a folder's path, a search's folder, the Recycle Bin
 /// and shell folders (a phone…) by name; other places come back as Home ("").
@@ -1225,7 +1225,7 @@ fn session_text(loc: &Location) -> String {
         Location::Path(p) => rf_core::history::redact_credentials(&p.to_string_lossy()),
         Location::Search { root, .. } => root.to_string_lossy().into_owned(),
         Location::RecycleBin => "shell:RecycleBinFolder".into(),
-        Location::Downloads => "rustyfiles:downloads".into(),
+        Location::Downloads => "MoonFiles:downloads".into(),
         Location::Shell { parsing, name } => format!("{SHELL_PREFIX}{parsing}\t{name}"),
         _ => String::new(),
     }
@@ -1343,8 +1343,8 @@ pub fn parse_launch(msg: &str) -> (Location, Option<String>) {
     if m.is_empty() { (Location::Home, None) } else { (Location::Path(PathBuf::from(m)), None) }
 }
 
-/// DirectLook asked for the next or the previous item (an arrow key in its window): the list of the newest window moves its
-/// selection by one and DirectLook is sent the item now selected. Only while DirectLook was opened from our list.
+/// Peek asked for the next or the previous item (an arrow key in its window): the list of the newest window moves its
+/// selection by one and Peek is sent the item now selected. Only while Peek was opened from our list.
 fn step_quick_look(forward: bool, cx: &mut App) {
     if !crate::folder_view::QUICK_LOOK_OPEN.load(std::sync::atomic::Ordering::Relaxed) {
         return;
@@ -1458,7 +1458,7 @@ fn select_in_open_folder(file: &std::path::Path, cx: &mut App) -> bool {
 /// The `/select,` file of the first launch, picked up by the first window.
 pub static START_SELECT: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
-/// DirectLook'a en son gönderilen dosya (seçim değişince yalnız yenisi gider).
+/// Peek'a en son gönderilen dosya (seçim değişince yalnız yenisi gider).
 static LOOK_FOLLOWED: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 
 /// The two files Space compares: exactly two selected, both files. A folder is not compared, nor
@@ -1470,7 +1470,7 @@ fn look_pair(selection: &[(PathBuf, bool)], inside_archive: impl Fn(&Path) -> bo
     }
 }
 
-/// Two files selected in one pane, for the preview pane to offer their diff (issue 1915): the pair Space gives DirectLook
+/// Two files selected in one pane, for the preview pane to offer their diff (issue 1915): the pair Space gives Peek
 /// (`look_pair`), the upper one first. A selection of more or fewer, a folder, or an item inside an archive gives none.
 fn two_selected_files(tab: &FolderView) -> Option<(PathBuf, PathBuf)> {
     let mut sel = tab.selected.iter().copied();
@@ -1491,19 +1491,19 @@ fn one_selected_file(tab: &FolderView) -> Option<PathBuf> {
     tab.path_of(ei)
 }
 
-/// True for a picture that a double click or Enter should show in DirectLook (Settings → DirectLook → "Open pictures in
-/// DirectLook") instead of handing it to the system's photo viewer, whose arrows only walk the folder it was given.
+/// True for a picture that a double click or Enter should show in Peek (Settings → Peek → "Open pictures in
+/// Peek") instead of handing it to the system's photo viewer, whose arrows only walk the folder it was given.
 pub(crate) fn opens_in_look(path: &std::path::Path, cx: &App) -> bool {
     let s = cx.global::<crate::settings::Settings>();
     s.look_pictures_open
-        && s.directlook_enabled
+        && s.peek_enabled
         && path
             .extension()
             .map(|x| x.to_string_lossy().to_lowercase())
             .is_some_and(|x| crate::look::viewers::image::EXTENSIONS.contains(&x.as_str()))
 }
 
-/// Shows `path` in DirectLook the way Space does (`toggle_quick_look`): the list keeps its item selected, and the arrows in the
+/// Shows `path` in Peek the way Space does (`toggle_quick_look`): the list keeps its item selected, and the arrows in the
 /// preview — the keys and the ones on the picture — step to the items beside it. For `opens_in_look`.
 pub(crate) fn open_in_quick_look(path: PathBuf, size: u64) {
     *LOOK_FOLLOWED.lock().unwrap() = Some(path.clone());
@@ -1620,7 +1620,7 @@ pub fn route_ipc_shown(msg: String, cx: &mut App) -> bool {
         }
         None => {}
     }
-    // `rustyfiles --settings=<page>` while rustyfiles runs (the Dock's "Dock settings", its control centre)
+    // `MoonFiles --settings=<page>` while MoonFiles runs (the Dock's "Dock settings", its control centre)
     if let Some(page) = msg.strip_prefix(crate::settings_view::OPEN_PAGE_PREFIX) {
         crate::settings_view::open_place(crate::settings_nav::place_from_arg(page.trim()), cx);
         return show_settings(cx);
@@ -1643,9 +1643,9 @@ pub fn route_ipc_shown(msg: String, cx: &mut App) -> bool {
         crate::quick_search::toggle(cx);
         return true;
     }
-    // a download the browser handed to HyperDownload: a card of the Status Center
-    if let Some(gid) = msg.trim().strip_prefix(crate::hyperdownload::FOLLOW_PREFIX) {
-        crate::hyperdownload::follow(gid.to_string(), cx);
+    // a download the browser handed to MoonGet: a card of the Status Center
+    if let Some(gid) = msg.trim().strip_prefix(crate::moonget::FOLLOW_PREFIX) {
+        crate::moonget::follow(gid.to_string(), cx);
         return true;
     }
     crate::shell::desktop::open::mark("main: the line to open a place arrived");
@@ -1671,7 +1671,7 @@ pub fn route_ipc_shown(msg: String, cx: &mut App) -> bool {
     for (handle, ws) in list.into_iter().rev() {
         let Some(ws) = ws.upgrade() else { continue };
         // an Open/Save picker is another app's dialog: a launch never becomes one of its tabs
-        // (with only a picker open, rustyfiles started from the Start menu opened in it)
+        // (with only a picker open, MoonFiles started from the Start menu opened in it)
         if ws.read(cx).picker.is_some() {
             continue;
         }
@@ -1706,7 +1706,7 @@ pub fn route_ipc_shown(msg: String, cx: &mut App) -> bool {
 /// manager window (the Downloads window of its own), a window is picked as for any request ([`route_ipc`]). Call it OUTSIDE every
 /// window's update (deferred).
 ///
-/// WHY (HyperDownload issue 1, twice: "Show in folder still opens a tab in a new window instead of opening a tab in the current
+/// WHY (MoonGet issue 1, twice: "Show in folder still opens a tab in a new window instead of opening a tab in the current
 /// window"). The button's handler runs inside its own window's update, and `route_ipc` updates the window it picks: the very
 /// window that was being updated could not be updated again, the loop found no other one, and a new window was made. So with one
 /// window open, which is the usual case, the button always opened a second one.
@@ -2080,7 +2080,7 @@ impl Workspace {
                 // Key-up may be delivered to a different application after switching away.
                 this.parent_backspace.reset();
             }
-            // (a drag picture left on the screen after a drag goes when rustyfiles comes to the front: issue 80)
+            // (a drag picture left on the screen after a drag goes when MoonFiles comes to the front: issue 80)
             if window.is_window_active() {
                 rf_win::dnd::sweep_drag_images();
             }
@@ -2210,7 +2210,7 @@ impl Workspace {
             picker_size_gen: 0,
             viewport_w: 1300.,
             crumb_room: Default::default(),
-            hd_installed: crate::addons::installed(crate::hyperdownload::ID).is_some(),
+            hd_installed: crate::addons::installed(crate::moonget::ID).is_some(),
             single_pane_once: false,
             hd_seen: crate::addons::CHANGES.load(std::sync::atomic::Ordering::Relaxed),
             last_session: Vec::new(),
@@ -2367,7 +2367,7 @@ impl Workspace {
         pk.filter_ix.set(ix);
         let patterns = pk.patterns();
         // Save: the name's extension follows the chosen type, as in Windows' own dialog (issue 424)
-        if pk.req.mode == rustyfiles_dialog::proto::Mode::Save {
+        if pk.req.mode == moonfiles_dialog::proto::Mode::Save {
             let typed = pk.name.read(cx).value().to_string();
             if let Some(name) = crate::picker::renamed_for_type(&typed, &before, &patterns) {
                 pk.name.update(cx, |st, cx| st.set_value(name, window, cx));
@@ -2583,7 +2583,7 @@ impl Workspace {
                 });
             }
             FolderEvent::QuickLook => this.toggle_quick_look(cx),
-            FolderEvent::CloseDirectLook => this.close_direct_look(cx),
+            FolderEvent::ClosePeek => this.close_direct_look(cx),
             // (Windows' own Open / Save dialog closes on Escape: ours too, issue 389)
             FolderEvent::Escape => {
                 if this.picker.is_some() {
@@ -2698,7 +2698,7 @@ impl Workspace {
     }
 
     pub fn open_tab(&mut self, loc: Location, window: &mut Window, cx: &mut Context<Self>) {
-        // Settings, the Recycle Bin and HyperDownload's page are one tab per window: a second request goes to the tab that is there
+        // Settings, the Recycle Bin and MoonGet's page are one tab per window: a second request goes to the tab that is there
         // (issues 281, 300, 1412). Home is not in this rule: a new tab IS a Home tab.
         if one_tab_per_window(&loc)
             && let Some(ix) = self.tab_showing(&loc, cx)
@@ -3269,7 +3269,7 @@ impl Workspace {
             items.insert(5, Item::action(t!("Terminalde aç"), MenuIcon::Lucide(L::SquareTerminal), open));
             // the tab's folder in Windows' own File Explorer, for what only Explorer's menus carry, such as an encryption
             // program's right-click entries (issue 2845). Explorer's own "open in new window" verb, so it is not handed back to us
-            // when rustyfiles is the default; its window is left alone by the catch of Explorer windows
+            // when MoonFiles is the default; its window is left alone by the catch of Explorer windows
             #[cfg(windows)]
             items.insert(
                 6,
@@ -3387,10 +3387,10 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Boşluk: DirectLook'a (ayrı süreç) aç/kapat iletisi. DirectLook kapalıyken bir şey yapmaz.
+    /// Boşluk: Peek'a (ayrı süreç) aç/kapat iletisi. Peek kapalıyken bir şey yapmaz.
     fn toggle_quick_look(&mut self, cx: &mut Context<Self>) {
         use std::sync::atomic::Ordering;
-        // Settings › DirectLook › "Space opens QuickLook": the file goes to QuickLook. A file
+        // Settings › Peek › "Space opens QuickLook": the file goes to QuickLook. A file
         // inside an archive is extracted first so QuickLook gets a real copy (issue 2998).
         let settings = cx.global::<crate::settings::Settings>();
         if settings.space_quicklook {
@@ -3400,7 +3400,7 @@ impl Workspace {
             }
             return;
         }
-        // Settings › DirectLook › "Space opens Seer": the file goes to Seer (a file inside an archive has no path it can open)
+        // Settings › Peek › "Space opens Seer": the file goes to Seer (a file inside an archive has no path it can open)
         if cx.global::<crate::settings::Settings>().space_seer {
             match self.active_tab().read(cx).preview_target() {
                 Some((path, _)) if crate::archive_view::split_inside(&path).is_none() => crate::seer::space(path),
@@ -3408,11 +3408,11 @@ impl Workspace {
             }
             return;
         }
-        if !cx.global::<crate::settings::Settings>().directlook_enabled {
+        if !cx.global::<crate::settings::Settings>().peek_enabled {
             return;
         }
         let open = crate::folder_view::QUICK_LOOK_OPEN.load(Ordering::Relaxed);
-        // two files selected: DirectLook shows them side by side
+        // two files selected: Peek shows them side by side
         if !open {
             let tab = self.active_tab().read(cx);
             // (the upper one on the left; a selection of thousands is not walked for this)
@@ -3622,7 +3622,7 @@ impl Workspace {
         }
     }
 
-    /// Opens or closes Quick Jump (`Ctrl+G`): switch to open rustyfiles / Explorer folders,
+    /// Opens or closes Quick Jump (`Ctrl+G`): switch to open MoonFiles / Explorer folders,
     /// bookmarks, recent folders, or fuzzy-search every indexed drive.
     pub(crate) fn toggle_quick_jump(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         use crate::quick_jump::{JumpMode, QuickJump, QuickJumpEvent};
@@ -3644,7 +3644,7 @@ impl Workspace {
         }
         let (mode, return_to_name) = match self.picker() {
             Some(s) => {
-                use rustyfiles_dialog::proto::Mode;
+                use moonfiles_dialog::proto::Mode;
                 let m = match s.req.mode {
                     Mode::Open => JumpMode::PickerOpen,
                     Mode::Save => JumpMode::PickerSave,
@@ -3680,7 +3680,7 @@ impl Workspace {
             this.quick_jump = None;
             this._quick_jump_sub = None;
             let to_name = std::mem::take(&mut this.quick_jump_return_to_name);
-            let is_save_picker = this.picker().is_some_and(|s| s.req.mode == rustyfiles_dialog::proto::Mode::Save);
+            let is_save_picker = this.picker().is_some_and(|s| s.req.mode == moonfiles_dialog::proto::Mode::Save);
             let restore_focus = |this: &mut Self, window: &mut Window, cx: &mut Context<Self>, prefer_name: bool| {
                 if prefer_name && let Some(s) = this.picker() {
                     s.name.update(cx, |st, cx| st.focus(window, cx));
@@ -3837,12 +3837,12 @@ impl Workspace {
             self.activate(ix, window, cx);
             return;
         }
-        // HyperDownload's page in its own window, when the setting says so (the page's own button does it for one time)
+        // MoonGet's page in its own window, when the setting says so (the page's own button does it for one time)
         if matches!(loc, Location::Downloads) && cx.global::<crate::settings::Settings>().hd_own_window {
             crate::downloads_view::open_window(cx);
             return;
         }
-        // HyperDownload's page asked for in a tab while another tab shows it: that tab comes to the front (issue 1412)
+        // MoonGet's page asked for in a tab while another tab shows it: that tab comes to the front (issue 1412)
         if matches!(loc, Location::Downloads)
             && let Some(ix) = self.tab_showing(&loc, cx)
             && ix != self.active
@@ -5379,7 +5379,7 @@ impl Workspace {
         );
     }
 
-    /// Right-click on HyperDownload's sidebar row (it is a page of the add-on, not a folder): pin it to the top, or put it back.
+    /// Right-click on MoonGet's sidebar row (it is a page of the add-on, not a folder): pin it to the top, or put it back.
     fn hd_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         use crate::fluent_menu::{Item, Menu, MenuIcon};
         let top = cx.global::<crate::settings::Settings>().hd_pinned_top;
@@ -5890,7 +5890,7 @@ impl Workspace {
     }
 
     /// The button came up while a tab was dragged. Inside the window the drop targets take it as before; outside, the tab moves into the
-    /// rustyfiles window under the pointer (it becomes that window's last tab, and a window left with no tab closes), or, over anything
+    /// MoonFiles window under the pointer (it becomes that window's last tab, and a window left with no tab closes), or, over anything
     /// else, into a new window where it was let go of (issue 305: "dragging a tab into another existing window does not snap").
     fn tab_released_outside(&mut self, ev: &MouseUpEvent, window: &mut Window, cx: &mut Context<Self>) {
         let (popup_hwnd, snapped) = take_tab_drag_state(cx);
@@ -5949,7 +5949,7 @@ impl Workspace {
                     return;
                 }
                 let loc = this.tabs[ix].left.read(cx).location().clone();
-                // the rustyfiles window under the pointer, if it is one (an Open / Save dialog's is not)
+                // the MoonFiles window under the pointer, if it is one (an Open / Save dialog's is not)
                 let me = cx.entity();
                 let list = cx.try_global::<OpenWorkspaces>().map(|g| g.0.clone()).unwrap_or_default();
                 let target = list.into_iter().find_map(|(handle, ws)| {
@@ -7138,7 +7138,7 @@ impl Workspace {
                     .map(|d| d.label.trim().to_string())
                     .filter(|l| !l.is_empty())
                     .unwrap_or_else(|| {
-                        if std::env::var_os("RUSTYFILES_EJECT_FAKE").is_some() {
+                        if std::env::var_os("MOONFILES_EJECT_FAKE").is_some() {
                             "DENEME".to_string()
                         } else {
                             crate::i18n::t("USB Sürücü").to_string()
@@ -7653,7 +7653,7 @@ impl Workspace {
         let changes = crate::addons::CHANGES.load(std::sync::atomic::Ordering::Relaxed);
         if changes != self.hd_seen {
             self.hd_seen = changes;
-            self.hd_installed = crate::addons::installed(crate::hyperdownload::ID).is_some();
+            self.hd_installed = crate::addons::installed(crate::moonget::ID).is_some();
         }
         let cur = self.active_tab().read(cx).location().clone();
         let places = self.places.read(cx);
@@ -7870,13 +7870,13 @@ impl Workspace {
                     .child(item),
             );
         }
-        // HyperDownload, when the user pinned it: right under the pinned folders
+        // MoonGet, when the user pinned it: right under the pinned folders
         if hd_top {
             head = head.child(self.sidebar_item(
                 "sb-downloads".into(),
                 L::ArrowDownToLine,
                 crate::downloads_view::ember(),
-                "HyperDownload".into(),
+                "MoonGet".into(),
                 Location::Downloads,
                 cur == Location::Downloads,
                 false,
@@ -8295,17 +8295,17 @@ impl Workspace {
             ));
         }
         col = col.child(div().h(px(if extra_compact { 4. } else { 8. })).when(explorer_look, |d| d.flex_shrink_0()));
-        // HyperDownload and the Recycle Bin: at the bottom above Settings, in the list under the tags, or the Recycle Bin pinned
+        // MoonGet and the Recycle Bin: at the bottom above Settings, in the list under the tags, or the Recycle Bin pinned
         // among folders (Settings › Appearance › Sidebar sections, PR 847)
         let mut bottom: Vec<AnyElement> = Vec::new();
-        // HyperDownload's page, when the add-on is installed (above the Recycle Bin)
+        // MoonGet's page, when the add-on is installed (above the Recycle Bin)
         if bin_layout.hd_in_list || bin_layout.hd_at_bottom {
             let row = self.sidebar_item(
                 "sb-downloads".into(),
                 L::ArrowDownToLine,
-                // in the accent like the other places' icons (HyperDownload issue 1), not the add-on's own ember
+                // in the accent like the other places' icons (MoonGet issue 1), not the add-on's own ember
                 p.accent,
-                "HyperDownload".into(),
+                "MoonGet".into(),
                 Location::Downloads,
                 cur == Location::Downloads,
                 false,
@@ -8440,7 +8440,7 @@ impl Workspace {
             )
             // (the Explorer look: the line runs the sidebar's whole width, under the scrollbar's track too; inset, it stopped 8 px short
             // of the track's right edge and left a notch in the corner, issue 229)
-            // HyperDownload and the Recycle Bin at the bottom, under a line, with the same insets as Settings below them
+            // MoonGet and the Recycle Bin at the bottom, under a line, with the same insets as Settings below them
             .when(!bottom.is_empty(), |d| {
                 d.child(div().when(!explorer_look, |d| d.mx_2()).h(px(1.)).when(explorer_look, |d| d.flex_shrink_0()).bg(p.divider))
                     .child(
@@ -8884,7 +8884,7 @@ mod pin_insert_tests {
     }
 }
 
-/// Which sidebar slots hold the Recycle Bin and unpinned HyperDownload (PR 847).
+/// Which sidebar slots hold the Recycle Bin and unpinned MoonGet (PR 847).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct SidebarBinLayout {
     recycle_in_pinned: bool,
@@ -9095,7 +9095,7 @@ fn rail_peek_overlap(full: f32, shown: f32) -> f32 {
     (rail_peek_width(full, shown) - RAIL_W).max(0.)
 }
 
-/// Background of the floating sidebar (`rail-peek`): over HyperGlass it keeps `content_bg`'s surface wash so the glass shows through;
+/// Background of the floating sidebar (`rail-peek`): over MoonGlass it keeps `content_bg`'s surface wash so the glass shows through;
 /// over Mica / Solid it stays opaque (`sampled` from the rail, or opaque `content_bg`) so the content underneath does not bleed through.
 fn rail_peek_bg_color(glass_on: bool, sampled: Option<Hsla>, content_bg: Hsla) -> Hsla {
     if glass_on {
@@ -9439,11 +9439,11 @@ fn drop_with_keys(sources: Vec<PathBuf>, dest: PathBuf, ctrl: bool, shift: bool,
     });
 }
 
-/// The one staging folder under TEMP\rustyfiles-drop that every source sits in. Virtual files are written there at the drop
+/// The one staging folder under TEMP\moonfiles-drop that every source sits in. Virtual files are written there at the drop
 /// (issue 2705) and only swept a day later. The transfer is their last use once every item has arrived. Anything mixed or
 /// elsewhere returns None so a folder the user owns is never removed.
 fn staged_drop_dir(sources: &[PathBuf], temp: &Path) -> Option<PathBuf> {
-    let root = temp.join("rustyfiles-drop");
+    let root = temp.join("moonfiles-drop");
     let mut dir: Option<PathBuf> = None;
     for source in sources {
         let rest = source.strip_prefix(&root).ok()?;
@@ -9465,7 +9465,7 @@ fn staged_drop_dir(sources: &[PathBuf], temp: &Path) -> Option<PathBuf> {
 
 /// The folder under TEMP where drops from archivers are kept (see [`hold_archiver_drop`]).
 fn drops_dir(temp: &Path) -> PathBuf {
-    temp.join("rustyfiles-drops")
+    temp.join("moonfiles-drops")
 }
 
 /// Removes the drops kept more than a day ago: what a transfer that never finished left there (at every start and before a new
@@ -9481,7 +9481,7 @@ pub(crate) fn sweep_old_drops(temp: &Path) {
 
 /// Archivers hand a drop the files they extracted into a folder of their own under TEMP (7-Zip `7zE…`, WinRAR `Rar$DRa…`) and delete
 /// that folder as soon as the drop returns. Our transfer starts after it (and after a "replace?" question) and found nothing: "The
-/// system cannot find the file specified" (issue 139, 131). So while the drop is still going on such files are kept in rustyfiles'
+/// system cannot find the file specified" (issue 139, 131). So while the drop is still going on such files are kept in MoonFiles'
 /// own folder under TEMP, hard-linked (instant on the same volume, and the file lives on when the archiver deletes its name) or else
 /// copied, and the transfer takes them from there. Anything else is returned as it was: a user's own files are never touched.
 /// Returns the items to transfer and the folder they were kept in (to remove once they have arrived), if any.
@@ -9635,7 +9635,7 @@ mod archiver_drop_tests {
         std::fs::write(seven.join("doc.txt"), b"inside the archive").unwrap();
         std::fs::write(seven.join("folder").join("deep.txt"), b"deeper").unwrap();
         let (held, here) = hold_archiver_drop(vec![seven.join("doc.txt"), seven.join("folder")], &temp);
-        assert!(held.iter().all(|p| p.starts_with(temp.join("rustyfiles-drops"))), "{held:?}");
+        assert!(held.iter().all(|p| p.starts_with(temp.join("moonfiles-drops"))), "{held:?}");
         let here = here.expect("kept in a folder of its own");
         assert!(held.iter().all(|p| p.starts_with(&here)), "the folder to clean up holds them all");
         // the archiver deletes its folder when the drop returns: what the transfer will read is still there
@@ -9656,12 +9656,12 @@ mod archiver_drop_tests {
     #[test]
     fn one_staging_folder_is_recognised_and_mixed_sources_are_left_alone() {
         let temp = std::env::temp_dir().join(format!("rfstaged{}", std::process::id()));
-        let here = temp.join("rustyfiles-drop").join("123-456-0");
+        let here = temp.join("moonfiles-drop").join("123-456-0");
         let sources = vec![here.join("a.txt"), here.join("folder").join("b.txt")];
         assert_eq!(super::staged_drop_dir(&sources, &temp), Some(here.clone()));
         assert_eq!(super::staged_drop_dir(&[here.join("a.txt"), temp.join("mine.txt")], &temp), None);
         assert_eq!(super::staged_drop_dir(&[here.clone()], &temp), None);
-        assert_eq!(super::staged_drop_dir(&[temp.join("rustyfiles-drop").join("..").join("mine.txt")], &temp), None);
+        assert_eq!(super::staged_drop_dir(&[temp.join("moonfiles-drop").join("..").join("mine.txt")], &temp), None);
     }
 
     /// A drop kept more than a day ago goes at the next sweep (every start); today's stays.
@@ -10011,7 +10011,7 @@ impl Render for Workspace {
         let p = Palette::for_window(window);
         // (the Open / Save window is matte, see `Palette::matte`, unless the material is Mica: Mica shows the wallpaper's colour, never
         // the program the window opens over, and a user missed it there, issue 226)
-        // (or when the user wants the window's own material there too, HyperGlass included: Settings › Advanced)
+        // (or when the user wants the window's own material there too, MoonGlass included: Settings › Advanced)
         let picker_matte = self.picker.is_some()
             && !cx.global::<crate::settings::Settings>().picker_see_through
             && !matches!(cx.global::<crate::settings::Settings>().backdrop_in_use(), crate::settings::BackdropPref::Mica | crate::settings::BackdropPref::MicaAlt);
@@ -10035,7 +10035,7 @@ impl Render for Workspace {
         let strip_due = surface == crate::transfer_view::Surface::Strip && crate::transfer_view::strip_due(&self.ops, cx);
         let show_statusbar = show_statusbar && (strip_due || !matches!(self.active_tab().read(cx).location(), Location::Home | Location::Settings));
         use crate::settings::BackdropPref;
-        // RUSTYFILES_GLASS=1 forces Glass for this run (nothing is saved); a window whose glass failed is on Mica until the setting changes
+        // MOONFILES_GLASS=1 forces Glass for this run (nothing is saved); a window whose glass failed is on Mica until the setting changes
         if self.backdrop_pref_seen != Some(backdrop) {
             if self.backdrop_pref_seen.is_some() {
                 // the user chose again: whatever was said about an earlier failure is old
@@ -10268,7 +10268,7 @@ impl Render for Workspace {
                     Animation::new(std::time::Duration::from_millis(ms)).with_easing(move |t| rf_win::dock::spring::curve_with(t, bounce)),
                     move |el, t| {
                         let shown = if opening { t } else { 1.0 - t };
-                        // (the width alone moves: over Mica/Solid the panel is matte; over HyperGlass the rail and overlapped content are hidden/clipped)
+                        // (the width alone moves: over Mica/Solid the panel is matte; over MoonGlass the rail and overlapped content are hidden/clipped)
                         el.w(px(rail_peek_width(full_w, shown)))
                     },
                 )
@@ -10313,12 +10313,12 @@ impl Render for Workspace {
                 .text_xs()
                 .text_color(p.text_secondary)
                 .child(Icon::new(L::Star).size(px(12.)).text_color(p.accent))
-                .child(div().flex_1().child(t!("rustyfiles işinize yarıyor mu? GitHub'da bir yıldız, başkalarının da bulmasına yardım eder.")))
+                .child(div().flex_1().child(t!("MoonFiles işinize yarıyor mu? GitHub'da bir yıldız, başkalarının da bulmasına yardım eder.")))
                 .child(action("star-yes", t!("Yıldız ver"), true))
                 .child(action("star-no", t!("Bir daha gösterme"), false))
         });
         // one suggestion at a time, when something on screen showed it would help (suggest.rs); never while a copy runs
-        // (something rustyfiles turned on by itself is said first, once, in place of a tip: notices.rs)
+        // (something MoonFiles turned on by itself is said first, once, in place of a tip: notices.rs)
         let tip_strip = if self.picker.is_none() {
             crate::notices::strip(&p, cx).or_else(|| {
                 let busy = self.ops.read(cx).running() > 0;
@@ -10755,8 +10755,8 @@ impl Render for Workspace {
                 });
             }))
             .on_action(cx.listener(|this, _: &CloseTab, window, cx| {
-                // With a DirectLook preview on the screen, Ctrl+W closes the preview and keeps the tab; the next one closes the tab
-                // (issue 2292: DirectLook opens without the keyboard, so the key came here and closed the tab behind it)
+                // With a Peek preview on the screen, Ctrl+W closes the preview and keeps the tab; the next one closes the tab
+                // (issue 2292: Peek opens without the keyboard, so the key came here and closed the tab behind it)
                 if crate::folder_view::QUICK_LOOK_OPEN.load(std::sync::atomic::Ordering::Relaxed) {
                     crate::look::ipc::send(crate::look::ipc::Msg::Close, false);
                     crate::folder_view::QUICK_LOOK_OPEN.store(false, std::sync::atomic::Ordering::Relaxed);
@@ -11022,7 +11022,7 @@ impl Render for Workspace {
                             .children(donate_strip)
                             .when(show_statusbar, |d| d.child(status))
                             .children(picker_footer)
-                            // Windows' own Open / Save keys in rustyfiles' dialog (issue 389): Alt+S saves, Alt+O opens (a folder dialog
+                            // Windows' own Open / Save keys in MoonFiles' dialog (issue 389): Alt+S saves, Alt+O opens (a folder dialog
                             // takes either), Alt+N goes to the name box; from the list or from the box
                             .when(self.picker.is_some(), |d| {
                                 // the list's arrow keys pick as a click does (PickSession::touched); Escape, when nothing in the
@@ -11050,7 +11050,7 @@ impl Render for Workspace {
                                         return;
                                     }
                                     let Some(s) = this.picker() else { return };
-                                    use rustyfiles_dialog::proto::Mode;
+                                    use moonfiles_dialog::proto::Mode;
                                     match (k.key.as_str(), s.req.mode) {
                                         ("s", Mode::Save | Mode::Folder) | ("o", Mode::Open | Mode::Folder) => {
                                             cx.stop_propagation();
@@ -11070,7 +11070,7 @@ impl Render for Workspace {
                             let serial = self.rail_peek_serial;
                             let clip_box = div().id("content-peek-clip").absolute().top_0().bottom_0().right_0().overflow_hidden();
                             let inner_box = h_flex().id("content-peek-inner").absolute().top_0().bottom_0().right_0().child(content_card);
-                            // Clip the overlapped strip of the content card so HyperGlass shows cleanly behind the translucent peek panel
+                            // Clip the overlapped strip of the content card so MoonGlass shows cleanly behind the translucent peek panel
                             // instead of text/lenses bleeding through, without changing the content card's layout width.
                             let clipped = if crate::settings::animations() {
                                 let (ms, bounce) = if opening { (RAIL_OUT_MS, RAIL_BOUNCE) } else { (RAIL_IN_MS, 0.0) };
@@ -11577,12 +11577,12 @@ mod rail_peek_tests {
     }
 
     #[test]
-    fn rail_peek_uses_glass_wash_over_hyperglass_and_opaque_over_other_backdrops() {
+    fn rail_peek_uses_glass_wash_over_moonglass_and_opaque_over_other_backdrops() {
         let mut content_bg: gpui_kit::Hsla = gpui_kit::rgb(0x141414).into();
         content_bg.a = 0.22;
         let sampled: gpui_kit::Hsla = gpui_kit::rgb(0x2A3B4C).into();
 
-        // Over HyperGlass: keeps content_bg's translucent surface wash even if a stale sampled color was present.
+        // Over MoonGlass: keeps content_bg's translucent surface wash even if a stale sampled color was present.
         assert_eq!(rail_peek_bg_color(true, None, content_bg), content_bg);
         assert_eq!(rail_peek_bg_color(true, Some(sampled), content_bg), content_bg);
 

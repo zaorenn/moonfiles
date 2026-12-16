@@ -1,5 +1,5 @@
 //! The clock's panel: what opens above the right island when its clock is clicked (`panel.rs` opens, places and closes it; this is what
-//! is inside). About 340 logical px wide, on HyperGlass, in the look of the control centre's.
+//! is inside). About 340 logical px wide, on MoonGlass, in the look of the control centre's.
 //!
 //! Top to bottom: today's long date; the month with the buttons to the month before and after (a click on the month's name goes back to
 //! today); the month grid (six rows, the week starts on the user's own first day, today filled with the accent, the days of the

@@ -1,7 +1,7 @@
-//! Cross-process HyperGlass freeze-and-reveal handshake for Rustyfiles's own screen snip (`Win+Shift+S` / `--snip`) on Windows 10
+//! Cross-process MoonGlass freeze-and-reveal handshake for Moonfiles's own screen snip (`Win+Shift+S` / `--snip`) on Windows 10
 //! (`CaptureMode::Affinity`).
 //!
-//! When `Windows.Graphics.Capture` `SetWindowExclusionList` is unavailable (Windows 10), HyperGlass uses DXGI Desktop Duplication with
+//! When `Windows.Graphics.Capture` `SetWindowExclusionList` is unavailable (Windows 10), MoonGlass uses DXGI Desktop Duplication with
 //! `WDA_EXCLUDEFROMCAPTURE`, which hides glass windows (and registered popups) from GDI `BitBlt` too. Before `capture_screen` grabs
 //! the desktop, [`reveal_for_capture`] signals active affinity glass processes via named Win32 events: each engine pauses drawing on
 //! its command channel, clears `WDA_EXCLUDEFROMCAPTURE`, and signals its per-process ack event. Dropping [`RevealGuard`] signals the
@@ -21,9 +21,9 @@ use windows::Win32::System::Threading::{
 };
 use windows::core::PCWSTR;
 
-const REVEAL_EVENT: &str = "Local\\rustyfiles.glass.reveal.v1";
-const REVEAL_DONE_EVENT: &str = "Local\\rustyfiles.glass.reveal.done.v1";
-const REVEAL_LOCK: &str = "Local\\rustyfiles.glass.reveal.lock.v1";
+const REVEAL_EVENT: &str = "Local\\moonfiles.glass.reveal.v1";
+const REVEAL_DONE_EVENT: &str = "Local\\moonfiles.glass.reveal.done.v1";
+const REVEAL_LOCK: &str = "Local\\moonfiles.glass.reveal.lock.v1";
 const MAXIMUM_WAIT_OBJECTS: usize = 64;
 
 /// Safety cap for how long an engine stays revealed if the snip process crashes before dropping [`RevealGuard`].
@@ -34,7 +34,7 @@ fn wide_z(s: &str) -> Vec<u16> {
 }
 
 fn ack_event_name(pid: u32) -> Vec<u16> {
-    wide_z(&format!("Local\\rustyfiles.glass.revealed.v1.{pid}"))
+    wide_z(&format!("Local\\moonfiles.glass.revealed.v1.{pid}"))
 }
 
 #[derive(Clone, Copy)]
@@ -241,7 +241,7 @@ fn close_handles(handles: Vec<RawHandle>) {
     }
 }
 
-/// Temporarily freezes active `CaptureMode::Affinity` HyperGlass windows across Rustyfiles processes and lifts
+/// Temporarily freezes active `CaptureMode::Affinity` MoonGlass windows across Moonfiles processes and lifts
 /// `WDA_EXCLUDEFROMCAPTURE` until the returned guard is dropped.
 ///
 /// Returns an immediate no-op guard on Windows 11 (`CaptureMode::Session`) or when no affinity glass windows exist.
@@ -346,9 +346,9 @@ mod tests {
         let pid = unsafe { GetCurrentProcessId() };
         let suffix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(1);
         (
-            wide_z(&format!("Local\\rustyfiles.glass.test.{tag}.reveal.{pid}.{suffix}")),
-            wide_z(&format!("Local\\rustyfiles.glass.test.{tag}.done.{pid}.{suffix}")),
-            wide_z(&format!("Local\\rustyfiles.glass.test.{tag}.ack.{pid}.{suffix}")),
+            wide_z(&format!("Local\\moonfiles.glass.test.{tag}.reveal.{pid}.{suffix}")),
+            wide_z(&format!("Local\\moonfiles.glass.test.{tag}.done.{pid}.{suffix}")),
+            wide_z(&format!("Local\\moonfiles.glass.test.{tag}.ack.{pid}.{suffix}")),
         )
     }
 

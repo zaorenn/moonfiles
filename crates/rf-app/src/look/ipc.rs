@@ -1,33 +1,33 @@
-//! rustyfiles ↔ DirectLook iletileri (tek örnek borusu üzerinden, satır başına bir ileti).
+//! MoonFiles ↔ Peek iletileri (tek örnek borusu üzerinden, satır başına bir ileti).
 
 use std::path::PathBuf;
 
 use super::ShowOpts;
 
-/// DirectLook'un tek örnek adı (boru ve kilit).
-pub const APP: &str = "directlook";
+/// Peek'un tek örnek adı (boru ve kilit).
+pub const APP: &str = "peek";
 
-/// The single-instance name. `RUSTYFILES_LOOK_INSTANCE=<x>` gives a test copy its own
-/// ("directlook-<x>"), so it never talks to the user's running DirectLook.
+/// The single-instance name. `MOONFILES_LOOK_INSTANCE=<x>` gives a test copy its own
+/// ("peek-<x>"), so it never talks to the user's running Peek.
 pub fn app_name() -> String {
-    match std::env::var("RUSTYFILES_LOOK_INSTANCE") {
+    match std::env::var("MOONFILES_LOOK_INSTANCE") {
         Ok(x) if !x.is_empty() => format!("{APP}-{x}"),
         _ => APP.to_string(),
     }
 }
-/// `--parent <pid>`: the rustyfiles process that started DirectLook.
+/// `--parent <pid>`: the MoonFiles process that started Peek.
 pub const PARENT_ARG: &str = "--parent";
 const PREFIX: &str = "\u{1}dl:";
-const TO_APP_PREFIX: &str = "\u{1}directlook:";
+const TO_APP_PREFIX: &str = "\u{1}peek:";
 /// Between the two paths of [`Msg::Compare`].
 const PAIR: char = '\u{1F}';
 
-/// DirectLook'a giden ileti.
+/// Peek'a giden ileti.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Msg {
     /// Göster (komut satırı `--look`).
     Show(PathBuf, ShowOpts),
-    /// Açıksa kapat, değilse göster (rustyfiles'ta Boşluk).
+    /// Açıksa kapat, değilse göster (MoonFiles'ta Boşluk).
     Toggle(PathBuf),
     /// Seçim değişti: açıksa bu dosyaya geç, değilse bir şey yapma.
     Follow(PathBuf),
@@ -39,9 +39,9 @@ pub enum Msg {
     Quit,
     /// Yalnız çalışsın (arka planda başlatma).
     Wake,
-    /// The icon in the notification area is to be looked at again (rustyfiles' own came or went; see `app::sync_tray`).
+    /// The icon in the notification area is to be looked at again (MoonFiles' own came or went; see `app::sync_tray`).
     TrayAgain,
-    /// The rustyfiles that started DirectLook has ended (see `app::watch_parent`).
+    /// The MoonFiles that started Peek has ended (see `app::watch_parent`).
     ParentGone,
 }
 
@@ -98,14 +98,14 @@ impl Msg {
     }
 }
 
-/// DirectLook'tan rustyfiles'a giden ileti.
+/// Peek'tan MoonFiles'a giden ileti.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToApp {
-    /// Önizleme penceresi kapandı (rustyfiles "açık" bilgisini bırakır).
+    /// Önizleme penceresi kapandı (MoonFiles "açık" bilgisini bırakır).
     LookClosed,
-    /// Ayarlar → DirectLook sayfasını aç.
+    /// Ayarlar → Peek sayfasını aç.
     OpenSettings,
-    /// An arrow key in DirectLook: the list's selection moves to the next (true) or the previous item, and DirectLook shows that.
+    /// An arrow key in Peek: the list's selection moves to the next (true) or the previous item, and Peek shows that.
     Step(bool),
 }
 
@@ -130,18 +130,15 @@ impl ToApp {
     }
 }
 
-/// peek.exe (veya eski kurulumlarda directlook.exe): bu programın yanında.
+/// peek.exe: bu programın yanında.
 pub fn exe() -> Option<PathBuf> {
     let me = std::env::current_exe().ok()?;
-    let peek = me.with_file_name(format!("peek{}", std::env::consts::EXE_SUFFIX));
-    if peek.exists() {
-        return Some(peek);
-    }
-    let legacy = me.with_file_name(format!("directlook{}", std::env::consts::EXE_SUFFIX));
-    legacy.exists().then_some(legacy)
+    // (no ".exe" outside Windows: on Linux the file is plain "peek", issue 2)
+    let p = me.with_file_name(format!("peek{}", std::env::consts::EXE_SUFFIX));
+    p.exists().then_some(p)
 }
 
-/// İletiyi DirectLook'a gönderir; çalışmıyorsa (ve `start` ise) onu bu iletiyle başlatır.
+/// İletiyi Peek'a gönderir; çalışmıyorsa (ve `start` ise) onu bu iletiyle başlatır.
 /// Hiç beklemez: arka planda yapılır.
 pub fn send(msg: Msg, start: bool) {
     std::thread::spawn(move || {
@@ -153,7 +150,7 @@ pub fn send(msg: Msg, start: bool) {
             return;
         }
         let Some(exe) = exe() else {
-            log::warn!("directlook.exe bulunamadı");
+            log::warn!("peek.exe bulunamadı");
             return;
         };
         let mut cmd = std::process::Command::new(exe);
@@ -162,10 +159,10 @@ pub fn send(msg: Msg, start: bool) {
         } else {
             cmd.args(["--msg", &text]);
         }
-        // (DirectLook leaves with this process when nothing else needs it, a crash included: see `app::watch_parent`)
+        // (Peek leaves with this process when nothing else needs it, a crash included: see `app::watch_parent`)
         cmd.args([PARENT_ARG, &std::process::id().to_string()]);
         if let Err(e) = cmd.spawn() {
-            log::warn!("directlook başlatılamadı: {e}");
+            log::warn!("peek başlatılamadı: {e}");
         }
     });
 }
@@ -201,7 +198,7 @@ mod tests {
     }
 
     #[test]
-    fn messages_to_rustyfiles() {
+    fn messages_to_moonfiles() {
         for m in [ToApp::LookClosed, ToApp::OpenSettings, ToApp::Step(true), ToApp::Step(false)] {
             assert_eq!(ToApp::decode(&m.encode()), Some(m));
         }

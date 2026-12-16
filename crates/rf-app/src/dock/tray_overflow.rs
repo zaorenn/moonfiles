@@ -1,5 +1,5 @@
 //! The overflow panel of the tray strip: what opens above the right island when the strip's chevron is clicked (`panel.rs` opens, places
-//! and closes it; `tray_panel.rs` is its slot). A small panel on HyperGlass holding the icons that did not fit the strip and the ones the
+//! and closes it; `tray_panel.rs` is its slot). A small panel on MoonGlass holding the icons that did not fit the strip and the ones the
 //! user moved here, in rows of up to six, each a 20 px picture in a 40 px cell.
 //!
 //! WHAT IT DOES. A click on a cell is the click on the icon (left, right, middle, double): it goes to the program through the tray host.

@@ -170,12 +170,12 @@ pub struct CompareView {
     hunk: Option<usize>,
     hoff: f32,
     view_w: Rc<Cell<f32>>,
-    /// DirectLook's settings when the view is made outside DirectLook, which has them as a global (issue 1915).
+    /// Peek's settings when the view is made outside Peek, which has them as a global (issue 1915).
     settings: Option<LookSettings>,
 }
 
 impl CompareView {
-    /// (also made by rustyfiles' preview pane for two selected files, issue 1915)
+    /// (also made by MoonFiles' preview pane for two selected files, issue 1915)
     pub(crate) fn new(left: PathBuf, right: PathBuf, cx: &mut Context<Self>) -> Self {
         let cancelled = Arc::new(AtomicBool::new(false));
         cx.on_release(|v: &mut Self, _| v.cancelled.store(true, Ordering::Relaxed)).detach();
@@ -217,7 +217,7 @@ impl CompareView {
         cx.notify();
     }
 
-    /// An arrow key. Every arrow is taken: in rustyfiles it would move the list's selection, and
+    /// An arrow key. Every arrow is taken: in MoonFiles it would move the list's selection, and
     /// the window would leave the comparison for that one file.
     fn key(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
         if !matches!(key, "up" | "down" | "left" | "right") {
@@ -484,7 +484,7 @@ fn bar(p: &Palette) -> Div {
 impl CompareView {
     fn render_text(&mut self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
         let State::Text(t) = &self.state else { return div().into_any_element() };
-        // DirectLook's settings are a global of its own process; rustyfiles' preview pane read them when it made the view (issue 1915)
+        // Peek's settings are a global of its own process; MoonFiles' preview pane read them when it made the view (issue 1915)
         let Some(s) = self.settings.as_ref().or_else(|| cx.try_global::<LookSettings>()) else { return div().into_any_element() };
         let font_size = s.look_text_font_size.clamp(6.0, 72.0);
         let font: SharedString = if s.look_text_font.trim().is_empty() { "Cascadia Mono".into() } else { s.look_text_font.clone().into() };

@@ -45,7 +45,7 @@ fn rect(r: [f32; 4]) -> Rect {
 }
 
 fn backdrop(s: &LookSettings) -> WindowBackgroundAppearance {
-    // (opaque with "ClearType text" while rustyfiles' material is Solid)
+    // (opaque with "ClearType text" while MoonFiles' material is Solid)
     crate::theme::cleartype_material(match s.look_backdrop {
         LookBackdrop::Mica => WindowBackgroundAppearance::MicaBackdrop,
         LookBackdrop::Acrylic => WindowBackgroundAppearance::Blurred,
@@ -191,7 +191,7 @@ impl LookManager {
         }
     }
 
-    /// Two files side by side (Space on two selected files in rustyfiles): in the open window,
+    /// Two files side by side (Space on two selected files in MoonFiles): in the open window,
     /// else in a new one.
     pub fn compare(left: PathBuf, right: PathBuf, cx: &mut App) {
         trace::start();

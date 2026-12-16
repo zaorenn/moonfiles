@@ -1,7 +1,7 @@
 use gpui_kit::*;
 
 gpui_kit::actions!(
-    rustyfiles,
+    MoonFiles,
     [
         GoBack,
         BackspaceBack,
@@ -191,7 +191,7 @@ fn bind_user(cx: &mut App) {
         if crate::keymap_editor::is_cleared(&keys) {
             continue;
         }
-        let name = if action.contains("::") { action.clone() } else { format!("rustyfiles::{action}") };
+        let name = if action.contains("::") { action.clone() } else { format!("moonfiles::{action}") };
         match cx.build_action(&name, None) {
             Ok(a) => match user_binding(&keys, a, cx) {
                 Ok(b) => bindings.push(b),
@@ -241,7 +241,7 @@ fn bind_defaults(cx: &mut App, bindings: impl IntoIterator<Item = KeyBinding>) {
     cx.bind_keys(without_customized(bindings, &custom));
 }
 
-/// "rustyfiles::DuplicateItems" → "DuplicateItems" (settings.toml may hold either).
+/// "moonfiles::DuplicateItems" → "DuplicateItems" (settings.toml may hold either).
 fn short_name(action: &str) -> &str {
     action.rsplit("::").next().unwrap_or(action)
 }
@@ -331,7 +331,7 @@ fn bind(cx: &mut App) {
         KeyBinding::new("alt-right", GoForward, None),
         KeyBinding::new("alt-up", GoUp, None),
         KeyBinding::new("alt-home", GoHome, None),
-        // Backspace goes back only from the list itself (issue 171: "after deleting letters rustyfiles navigates up"): a text box
+        // Backspace goes back only from the list itself (issue 171: "after deleting letters MoonFiles navigates up"): a text box
         // in the view (the rename box, the filter) passes Backspace on when its caret is at the start, and that went back
         // Parent navigation intercepts the keystroke before actions and waits for release, so holding Backspace cannot run
         // past the last filter character or climb several folders (PR 1248).
@@ -488,7 +488,7 @@ fn bind_layout_shifted(cx: &mut App) {
     let forms = forms.join(" ");
     let said = LAYOUT_FORMS.with(|f| f.replace(forms.clone()));
     if said != forms {
-        log::info!(target: "rustyfiles::start", "shortcuts: Ctrl+Shift+1..6 and the terminal's keys arrive as [{forms}] on this keyboard layout");
+        log::info!(target: "moonfiles::start", "shortcuts: Ctrl+Shift+1..6 and the terminal's keys arrive as [{forms}] on this keyboard layout");
     }
     bind_defaults(cx, bindings);
 }
@@ -602,7 +602,7 @@ mod tests {
         // nothing customized: every built-in binding stays
         assert_eq!(without_customized(defaults(), &Default::default()).len(), 4);
         // settings.toml may name the action with or without its namespace; all of its built-in keys go
-        let custom = ["DuplicateItems".to_string(), short_name("rustyfiles::ZoomIn").to_string()].into_iter().collect();
+        let custom = ["DuplicateItems".to_string(), short_name("moonfiles::ZoomIn").to_string()].into_iter().collect();
         assert_eq!(names(without_customized(defaults(), &custom)), ["NewTab"]);
     }
 

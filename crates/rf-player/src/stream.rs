@@ -1,4 +1,4 @@
-//! Playing a file while it downloads (HyperDownload, the download manager add-on): the file is read from the add-on's local
+//! Playing a file while it downloads (MoonGet, the download manager add-on): the file is read from the add-on's local
 //! stream (`http://127.0.0.1:<port>/api/torrents/<id>/stream/<file>`, which answers byte ranges and waits for the pieces it is asked
 //! for, putting them first). Reads go in blocks of 1 MiB, the last few kept, so the decoder's many small reads do not each become a
 //! request.

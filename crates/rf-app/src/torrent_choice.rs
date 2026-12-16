@@ -1,7 +1,7 @@
 //! Choosing which files of a torrent to download: the torrent's folders as a tree with check boxes (a folder's box ticks or clears
 //! everything in it, and shows when only part of it is ticked), in a list that draws only the rows on the screen.
 //!
-//! WHY (HyperDownload issue 4: "this window lags badly and the choice is awkward, you have to scroll through everything, why not a
+//! WHY (MoonGet issue 4: "this window lags badly and the choice is awkward, you have to scroll through everything, why not a
 //! tree"): the files were rows of the plain dialog, one element each, all of them drawn every frame, and a torrent of a few thousand
 //! files made the window crawl; and without folders a season of a series was a flat list to tick one by one.
 //!
@@ -206,7 +206,7 @@ pub fn open(name: String, files: Vec<(String, u64)>, suggested: Vec<usize>, repl
 }
 
 /// Takes the layer away. It never touches the view itself: it is called from the view's own handlers, while the view is being
-/// updated (updating it again there panicked: Escape and Cancel closed rustyfiles). An answer not given by then is "cancelled",
+/// updated (updating it again there panicked: Escape and Cancel closed MoonFiles). An answer not given by then is "cancelled",
 /// given when the view goes (`Drop`), so the download's thread never waits for ever.
 fn close(window: &mut Window, cx: &mut App) {
     let Some(Some((_, _, restore))) = cx.try_global::<Host>().map(|h| h.0.clone()) else { return };
@@ -446,7 +446,7 @@ mod tests {
         t.rows().iter().map(|&n| format!("{}{}", "  ".repeat(t.nodes[n].depth), t.nodes[n].name)).collect()
     }
 
-    /// HyperDownload issue 4: the files as folders, folders first, natural order.
+    /// MoonGet issue 4: the files as folders, folders first, natural order.
     #[test]
     fn a_torrents_files_become_a_tree() {
         let f = files(&["Show/S01/E10.mkv", "Show/S01/E2.mkv", "Show/readme.txt", "Show/S02/E1.mkv"]);

@@ -89,7 +89,7 @@ pub const CATS: [(Cat, L, &str); 12] = [
     (Cat::Input, L::Keyboard, "Klavye ve fare"),
     (Cat::Search, L::Search, "Arama"),
     (Cat::Shell, L::PanelBottom, "Dock ve kabuk"),
-    (Cat::Look, L::Eye, "DirectLook"),
+    (Cat::Look, L::Eye, "Peek"),
     (Cat::Addons, L::Package, "Eklentiler"),
     (Cat::Advanced, L::Wrench, "Gelişmiş"),
     (Cat::About, L::Info, "Hakkında"),
@@ -151,7 +151,7 @@ pub static SUBS: [SubInfo; 47] = [
     s(Sub::ContextMenu, Cat::ContextMenu, L::Menu, "Sağ tık menüsü", "Menüdeki komutlar ve menünün davranışı", true),
     s(Sub::Shortcuts, Cat::Input, L::Keyboard, "Kısayollar", "Klavye kısayolları, komut paleti", true),
     s(Sub::Scrolling, Cat::Input, L::Mouse, "Kaydırma ve fare", "Akıcı kaydırma", true),
-    // the pointer's motion blur and shake to find (cursor_blur): named in the family of HyperGlass, HyperTask, HyperSearch, on its
+    // the pointer's motion blur and shake to find (cursor_blur): named in the family of MoonGlass, MoonTask, HyperSearch, on its
     // own page, as the user and the main session agreed on 2026-12-13
     s(Sub::HyperMouse, Cat::Input, L::MousePointer, "HyperMouse", "İmleç hareket bulanıklığı, sallayınca büyüyen imleç", true),
     s(Sub::HyperSearch, Cat::Search, L::Search, "HyperSearch", "Her yerden arama: kısayolu, web araması, yer imleri", true),
@@ -160,9 +160,9 @@ pub static SUBS: [SubInfo; 47] = [
     s(Sub::DockLeft, Cat::Shell, L::PanelLeft, "Dock: sol ada", "Başlat, arama, hava durumu", true),
     s(Sub::DockMiddle, Cat::Shell, L::LayoutGrid, "Dock: orta ada", "Uygulamalar, önizlemeler, simgeler", true),
     s(Sub::DockRight, Cat::Shell, L::PanelRight, "Dock: sağ ada", "Tepsi, saat, takvim, bildirimler", true),
-    s(Sub::Desktop, Cat::Shell, L::Monitor, "Masaüstü", "rustyfiles masaüstü ve simgeleri", true),
+    s(Sub::Desktop, Cat::Shell, L::Monitor, "Masaüstü", "MoonFiles masaüstü ve simgeleri", true),
     s(Sub::Integration, Cat::Shell, L::AppWindow, "Windows ile bütünleşme", "Varsayılan dosya yöneticisi, Windows kabuğu, Aç / Kaydet", true),
-    s(Sub::LookWindow, Cat::Look, L::Eye, "Pencere", "DirectLook'u açma, penceresi ve davranışı", true),
+    s(Sub::LookWindow, Cat::Look, L::Eye, "Pencere", "Peek'u açma, penceresi ve davranışı", true),
     s(Sub::LookContent, Cat::Look, L::FileText, "İçerik", "Resim zemini, videolar, metin", true),
     s(Sub::LookTypes, Cat::Look, L::FileType, "Önizlenecek dosyalar", "Hangi dosyaların önizleneceği", true),
     s(Sub::Addons, Cat::Addons, L::Package, "Eklenti mağazası", "Eklentileri ve temaları kurma, kaldırma", true),
@@ -172,7 +172,7 @@ pub static SUBS: [SubInfo; 47] = [
     s(Sub::Admin, Cat::Advanced, L::ShieldCheck, "Yönetici izinleri", "Yönetici izni gereken özellikler", true),
     s(Sub::Developer, Cat::Advanced, L::Code, "Geliştirici", "Düzenleyici, Git durumu", true),
     s(Sub::Diagnostics, Cat::Advanced, L::FileText, "Tanılama", "Günlük dosyası, önbellek, betikler", true),
-    s(Sub::Speed, Cat::Advanced, L::Gauge, "Hız testi", "rustyfiles'ın hızını bu bilgisayarda ölçme", true),
+    s(Sub::Speed, Cat::Advanced, L::Gauge, "Hız testi", "MoonFiles'ın hızını bu bilgisayarda ölçme", true),
     s(Sub::About, Cat::About, L::Info, "Hakkında", "Sürüm, güncellemeler, lisanslar", true),
 ];
 
@@ -235,7 +235,7 @@ pub fn from_old(page: Page) -> Place {
     })
 }
 
-/// The place `--settings=<name>` opens. The old page names keep opening what they opened (the dock's Settings button, DirectLook's,
+/// The place `--settings=<name>` opens. The old page names keep opening what they opened (the dock's Settings button, Peek's,
 /// the tray menu and links people keep); `category/sub` names reach any sub-page (`files/archives`).
 pub fn place_from_arg(name: &str) -> Place {
     let name = name.trim().to_ascii_lowercase();
@@ -254,9 +254,9 @@ pub fn place_from_arg(name: &str) -> Place {
         "advanced" => Place::cat(Cat::Advanced),
         "addons" => Place::sub(Sub::Addons),
         "about" => Place::sub(Sub::About),
-        // (DirectLook's own "Settings": its page, as before the categories)
-        "directlook" => Place::sub(Sub::LookWindow),
-        // a category's own name: its list of cards; anything else is DirectLook's, what the argument was first made for
+        // (Peek's own "Settings": its page, as before the categories)
+        "peek" => Place::sub(Sub::LookWindow),
+        // a category's own name: its list of cards; anything else is Peek's, what the argument was first made for
         other => CATS.iter().find(|c| arg_of_cat(c.0) == other).map_or(Place::sub(Sub::LookWindow), |c| Place::cat(c.0)),
     }
 }
@@ -272,7 +272,7 @@ pub fn arg_of_cat(cat: Cat) -> &'static str {
         Cat::Input => "input",
         Cat::Search => "search",
         Cat::Shell => "shell",
-        Cat::Look => "directlook",
+        Cat::Look => "peek",
         Cat::Addons => "addons",
         Cat::Advanced => "advanced",
         Cat::About => "about",
@@ -382,8 +382,8 @@ mod tests {
         // a category's own name opens it (its list of cards)
         assert_eq!(place_from_arg("files"), Place::cat(Cat::Files));
         assert_eq!(place_from_arg("shell"), Place::cat(Cat::Shell));
-        // DirectLook's own "Settings" (its tray menu) opens its page, as it always did (review)
-        assert_eq!(place_from_arg("directlook"), Place::sub(Sub::LookWindow));
+        // Peek's own "Settings" (its tray menu) opens its page, as it always did (review)
+        assert_eq!(place_from_arg("peek"), Place::sub(Sub::LookWindow));
         // Edit panel in the control centre opens the page that holds its card (issue 3067)
         assert_eq!(place_from_arg("shell/dockright"), Place::sub(Sub::DockRight));
         // a sub-page of the old page's category holds what the old page had

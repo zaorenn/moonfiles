@@ -41,7 +41,7 @@ const MENU_OTHER_MOVE: u32 = 20;
 const MENU_EXTRACT_SMART: u32 = 21;
 const MENU_EXTRACT_PICK: u32 = 22;
 const MENU_TERMINAL_ADMIN: u32 = 23;
-const MENU_HYPERDOWNLOAD: u32 = 24;
+const MENU_MOONGET: u32 = 24;
 const MENU_FERRY: u32 = 25;
 const MENU_COPY_NAME: u32 = 26;
 const MENU_COPY_STEM: u32 = 27;
@@ -721,12 +721,12 @@ impl FolderView {
                 });
                 let Ok(Some(made)) = crx.await else { return };
                 let _ = cx.update(|cx| {
-                    // a link on the clipboard, with HyperDownload installed: offered for download into this folder
+                    // a link on the clipboard, with MoonGet installed: offered for download into this folder
                     if let Pasted::Text(text) = &made
-                        && crate::hyperdownload::is_link(text.trim())
-                        && crate::addons::installed(crate::hyperdownload::ID).is_some()
+                        && crate::moonget::is_link(text.trim())
+                        && crate::addons::installed(crate::moonget::ID).is_some()
                     {
-                        crate::hyperdownload::offer_pasted_link(text.trim().to_string(), dir.clone(), cx);
+                        crate::moonget::offer_pasted_link(text.trim().to_string(), dir.clone(), cx);
                         return;
                     }
                     // a picture or text: a file of it here, with the rename box on it (issue 151)
@@ -987,7 +987,7 @@ impl FolderView {
                 self.expect_new_item_listed(name);
             } else {
                 let name = crate::archive_view::unique_name(t!("Yeni metin belgesi"), ".txt", &taken);
-                let tmp = std::env::temp_dir().join(format!("rustyfiles-new-{}", std::process::id()));
+                let tmp = std::env::temp_dir().join(format!("moonfiles-new-{}", std::process::id()));
                 let file = tmp.join(&name);
                 if std::fs::create_dir_all(&tmp).and_then(|_| std::fs::write(&file, b"")).is_ok() {
                     crate::archive_view::add_into(cx, archive, std::path::PathBuf::from(inner), vec![file]);
@@ -1013,7 +1013,7 @@ impl FolderView {
                 if folder {
                     return rf_win::ftp::make_dir(&url, &made);
                 }
-                let tmp = std::env::temp_dir().join(format!("rustyfiles-new-{}", std::process::id()));
+                let tmp = std::env::temp_dir().join(format!("moonfiles-new-{}", std::process::id()));
                 std::fs::create_dir_all(&tmp)?;
                 let file = tmp.join(&made);
                 std::fs::write(&file, b"")?;
@@ -1391,13 +1391,13 @@ impl FolderView {
                 }
                 v.push(item(MENU_EXTRACT_PICK, t!("Şuraya çıkar…")));
             }
-            // a .torrent file, with HyperDownload installed, as in our menu (issue 641)
+            // a .torrent file, with MoonGet installed, as in our menu (issue 641)
             if items.len() == 1
                 && items[0].extension().is_some_and(|e| e.eq_ignore_ascii_case("torrent"))
                 && items[0].is_file()
-                && crate::addons::installed(crate::hyperdownload::ID).is_some()
+                && crate::addons::installed(crate::moonget::ID).is_some()
             {
-                v.push(item(MENU_HYPERDOWNLOAD, t!("HyperDownload ile indir")));
+                v.push(item(MENU_MOONGET, t!("MoonGet ile indir")));
             }
             v.push(item(MENU_ZIP, t!("ZIP olarak sıkıştır")));
             v.push(item(MENU_7Z, t!("7z olarak sıkıştır")));
@@ -1526,10 +1526,10 @@ impl FolderView {
                     crate::status_center::extract_to(cx, tag_items.clone(), to);
                 }
                 MenuOutcome::Custom(MENU_EXTRACT_PICK) => crate::status_center::extract_pick(cx, tag_items.clone()),
-                MenuOutcome::Custom(MENU_HYPERDOWNLOAD) => {
+                MenuOutcome::Custom(MENU_MOONGET) => {
                     if let Some(file) = tag_items.first() {
                         let dir = file.parent().map(|d| d.to_path_buf()).unwrap_or_default();
-                        crate::hyperdownload::download_torrent(file.clone(), dir, cx)
+                        crate::moonget::download_torrent(file.clone(), dir, cx)
                     }
                 }
                 MenuOutcome::Custom(id @ (MENU_ZIP | MENU_7Z)) => {

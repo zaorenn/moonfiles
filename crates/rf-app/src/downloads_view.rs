@@ -1,8 +1,8 @@
-//! HyperDownload's page (`Location::Downloads`, the sidebar's row above the Recycle Bin) and its window: what is downloading, with
-//! the molten bar, and what was downloaded, with the space it takes. The design is in `notes/hyperdownload-ui.md`.
+//! MoonGet's page (`Location::Downloads`, the sidebar's row above the Recycle Bin) and its window: what is downloading, with
+//! the molten bar, and what was downloaded, with the space it takes. The design is in `notes/moonget-ui.md`.
 //!
 //! THE MOLTEN BAR. One bar a download, split into the pieces its connections fetch (each as wide as its share of the file). The
-//! written part of a piece is ember (HyperDownload's colour); where a connection is writing at this moment its fill ends in a hot cap.
+//! written part of a piece is ember (MoonGet's colour); where a connection is writing at this moment its fill ends in a hot cap.
 //! A torrent's bar is its piece map: 120 cells, each as ember as the share of that stretch that has arrived.
 //!
 //! THE DATA. A watch (every [`EVERY`]) asks the running add-on for its active and waiting downloads (it is never started from here: a
@@ -21,11 +21,11 @@ use rf_core::format;
 use serde_json::{Value, json};
 
 use crate::hd_history::{self, Entry};
-use crate::hyperdownload::Rpc;
+use crate::moonget::Rpc;
 use crate::t;
 use crate::theme::{self, Palette};
 
-/// The start argument (and the message to a running rustyfiles) that opens HyperDownload's window.
+/// The start argument (and the message to a running MoonFiles) that opens MoonGet's window.
 pub const LAUNCH_ARG: &str = "--downloads";
 
 /// How often the add-on is asked.
@@ -35,7 +35,7 @@ const HISTORY: usize = 100;
 /// The piece map's cells.
 const MAP_CELLS: usize = 120;
 
-/// HyperDownload's ember (its logo's colour) and the hot cap of a writing connection.
+/// MoonGet's ember (its logo's colour) and the hot cap of a writing connection.
 pub fn ember() -> Hsla {
     rgb(0xff6a1a).into()
 }
@@ -63,7 +63,7 @@ pub struct Live {
     pub error: String,
     /// The file list waits for the user's choice.
     pub choosing: bool,
-    /// A finished torrent that goes on sharing until its ratio or time limit (HyperDownload issue 5), and what it has sent.
+    /// A finished torrent that goes on sharing until its ratio or time limit (MoonGet issue 5), and what it has sent.
     pub seeding: bool,
     pub uploaded: u64,
     pub eta: Option<u64>,
@@ -72,7 +72,7 @@ pub struct Live {
 }
 
 /// Whether a download is a magnet still getting its file list from the peers: a torrent waiting, with no size yet, no choice to make
-/// and no error (HyperDownload reports it so until the list arrives). Pure.
+/// and no error (MoonGet reports it so until the list arrives). Pure.
 pub fn is_searching(v: &Value) -> bool {
     v.get("hdKind").and_then(Value::as_str) == Some("torrent")
         && v.get("status").and_then(Value::as_str) == Some("waiting")
@@ -85,14 +85,14 @@ fn num(v: &Value, k: &str) -> u64 {
     v.get(k).and_then(|x| x.as_str().and_then(|s| s.parse().ok()).or(x.as_u64())).unwrap_or(0)
 }
 
-/// One download from aria2's status object (with HyperDownload's own fields).
+/// One download from aria2's status object (with MoonGet's own fields).
 pub fn live_of(v: &Value) -> Live {
     let torrent = v.get("hdKind").and_then(Value::as_str) == Some("torrent");
     let file = v.pointer("/files/0/path").and_then(Value::as_str).filter(|p| !p.is_empty()).map(PathBuf::from);
     let name = if torrent {
         v.get("hdTitle").and_then(Value::as_str).filter(|s| !s.is_empty()).or_else(|| v.pointer("/bittorrent/info/name").and_then(Value::as_str)).unwrap_or_default().to_string()
     } else {
-        file.as_ref().and_then(|f| f.file_name()).map(|n| n.to_string_lossy().into_owned()).or_else(|| v.pointer("/files/0/uris/0/uri").and_then(Value::as_str).map(crate::hyperdownload::label_of)).unwrap_or_default()
+        file.as_ref().and_then(|f| f.file_name()).map(|n| n.to_string_lossy().into_owned()).or_else(|| v.pointer("/files/0/uris/0/uri").and_then(Value::as_str).map(crate::moonget::label_of)).unwrap_or_default()
     };
     let segments = v
         .get("hdSegments")
@@ -137,7 +137,7 @@ pub fn searching_bar(id: impl Into<ElementId>, p: &Palette) -> AnyElement {
 
 /// One look at the add-on: its downloads (torrents with their piece maps), or `None` when it is not running.
 fn fetch(rpc: &Option<Rpc>) -> (Option<Rpc>, Option<Vec<Live>>) {
-    let rpc = rpc.clone().filter(|r| r.call("aria2.getVersion", vec![]).is_ok()).or_else(crate::hyperdownload::running);
+    let rpc = rpc.clone().filter(|r| r.call("aria2.getVersion", vec![]).is_ok()).or_else(crate::moonget::running);
     let Some(r) = rpc else { return (None, None) };
     let mut all: Vec<Value> = Vec::new();
     for (m, p) in [("aria2.tellActive", vec![]), ("aria2.tellWaiting", vec![json!(0), json!(1000)])] {
@@ -194,7 +194,7 @@ impl DownloadsView {
                     v.rpc = rpc;
                     let total: u64 = live.as_ref().map_or(0, |l| l.iter().map(|d| d.speed).sum());
                     // nothing downloading (all finished, cancelled or paused): the skyline goes, it does not stand on for a minute
-                    // as if something were still running (HyperDownload issue 3)
+                    // as if something were still running (MoonGet issue 3)
                     let running = live.as_ref().is_some_and(|l| l.iter().any(|d| d.status == "active" && !d.seeding));
                     let emptied = !running && total == 0 && !v.speeds.is_empty();
                     if running || total > 0 {
@@ -389,7 +389,7 @@ impl Render for DownloadsView {
         let (seeding, live): (Vec<Live>, Vec<Live>) = self.live.clone().unwrap_or_default().into_iter().partition(|d| d.seeding);
         list = list.child(section_title(t!("İndiriliyor"), Some(live.len().to_string()), None, &p));
         if live.is_empty() {
-            let line = if self.live.is_none() { t!("HyperDownload şu an çalışmıyor: bir indirme başlayınca kendiliğinden açılır.") } else { t!("Şu an inen bir şey yok. Bir bağlantıyı herhangi bir klasöre yapıştırın ya da buradan ekleyin.") };
+            let line = if self.live.is_none() { t!("MoonGet şu an çalışmıyor: bir indirme başlayınca kendiliğinden açılır.") } else { t!("Şu an inen bir şey yok. Bir bağlantıyı herhangi bir klasöre yapıştırın ya da buradan ekleyin.") };
             list = list.child(div().px_2().py_3().text_sm().text_color(p.text_secondary).child(line));
         }
         for d in &live {
@@ -437,7 +437,7 @@ impl DownloadsView {
         let total: u64 = self.live.as_ref().map_or(0, |l| l.iter().map(|d| d.speed).sum());
         let add = crate::settings_view::button("dl-add", p, t!("Bağlantı ekle"), |window, cx| {
             if let Some(dir) = dirs::download_dir() {
-                crate::hyperdownload::ask_link(dir, window, cx);
+                crate::moonget::ask_link(dir, window, cx);
             }
         });
         let pop = (!self.windowed).then(|| icon_button("dl-window", L::PictureInPicture2, t!("Ayrı pencerede aç"), p).on_click(|_, _, cx| open_window(cx)));
@@ -452,7 +452,7 @@ impl DownloadsView {
                     .gap_3()
                     .items_center()
                     .child(div().size(px(28.)).flex().items_center().justify_center().rounded(px(7.)).bg(ember().opacity(0.14)).child(Icon::new(L::ArrowDownToLine).size(px(16.)).text_color(ember())))
-                    .child(div().text_xl().font_weight(FontWeight::SEMIBOLD).child("HyperDownload"))
+                    .child(div().text_xl().font_weight(FontWeight::SEMIBOLD).child("MoonGet"))
                     .child(div().flex_1())
                     .when(total > 0, |d| d.child(div().text_lg().font_weight(FontWeight::SEMIBOLD).text_color(ember()).child(crate::transfer_view::speed_text(total as f64))))
                     .child(add)
@@ -605,7 +605,7 @@ fn seeding_row(d: &Live, p: &Palette, me: WeakEntity<DownloadsView>) -> AnyEleme
 }
 
 /// The tooltip of a finished download's row: where it came from, as the site and a short path. The whole address was shown before,
-/// and a signed link (a cloud drive's, a CDN's) is hundreds of characters of numbers and tokens (hyperdownload issue 8).
+/// and a signed link (a cloud drive's, a CDN's) is hundreds of characters of numbers and tokens (moonget issue 8).
 fn source_tip(source: &str) -> String {
     const MAX: usize = 60;
     let rest = source.split_once("://").map_or(source, |(_, r)| r);
@@ -624,7 +624,7 @@ fn source_tip(source: &str) -> String {
     format!("{host}/…{tail}")
 }
 
-/// A download's id in HyperDownload (16 hex digits): what a download taken from the browser kept as its source before it kept the
+/// A download's id in MoonGet (16 hex digits): what a download taken from the browser kept as its source before it kept the
 /// address. Such a row has no tooltip. Pure.
 fn is_gid(source: &str) -> bool {
     source.len() == 16 && source.bytes().all(|b| b.is_ascii_hexdigit())
@@ -648,7 +648,7 @@ fn done_row(i: usize, e: &Entry, there: bool, p: &Palette) -> AnyElement {
         }))
         .child(div().size(px(32.)).flex_shrink_0().flex().items_center().justify_center().rounded(px(8.)).bg(p.card_bg).child(Icon::new(if e.torrent { L::FolderDown } else { L::FileCheck }).size(px(16.)).text_color(if there { ember() } else { p.text_tertiary })))
         // where it came from is the name's tooltip, not the row's: the row stays hovered over its buttons, and its tooltip came up
-        // there before theirs (hyperdownload issue 8)
+        // there before theirs (moonget issue 8)
         .child(
             div()
                 .id(("dl-name", i))
@@ -709,7 +709,7 @@ impl Render for DownloadsWindow {
                     .h(theme::TITLEBAR_H)
                     .bg(p.titlebar_bg)
                     .border_color(gpui_kit::transparent_black())
-                    .child(h_flex().gap_2().items_center().text_xs().text_color(p.text_secondary).child("HyperDownload")),
+                    .child(h_flex().gap_2().items_center().text_xs().text_color(p.text_secondary).child("MoonGet")),
             )
             .child(div().flex_1().min_h_0().child(self.view.clone()))
             // (issue 2371: Add link asks through the prompt dialog and this window must paint it or the click shows nothing)
@@ -717,7 +717,7 @@ impl Render for DownloadsWindow {
     }
 }
 
-/// HyperDownload's own window (the page's button); one at a time: a second ask brings the first forward.
+/// MoonGet's own window (the page's button); one at a time: a second ask brings the first forward.
 pub fn open_window(cx: &mut App) {
     if let Some(h) = cx.try_global::<OpenWindow>().and_then(|w| w.0)
         && h.update(cx, |_, window, _| window.activate_window()).is_ok()
@@ -737,7 +737,7 @@ pub fn open_window(cx: &mut App) {
         return;
     }
     let opened = cx.open_window(options, |window, cx| {
-        window.set_window_title("HyperDownload");
+        window.set_window_title("MoonGet");
         let view = cx.new(|cx| DownloadsView::new(true, cx));
         cx.new(|_| DownloadsWindow { view })
     });

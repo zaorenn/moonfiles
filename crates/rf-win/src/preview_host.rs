@@ -428,7 +428,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
 
 /// Automated UI tests set this: a test must never make a sound.
 fn muted_for_tests() -> bool {
-    std::env::var_os("RUSTYFILES_MUTE").is_some()
+    std::env::var_os("MOONFILES_MUTE").is_some()
 }
 
 /// The volume (0..1, as f32 bits) and mute the look window asked for: kept here so a file that is still opening gets
@@ -503,7 +503,7 @@ pub fn mf_decodes(codec: &str) -> bool {
         return false;
     };
     let input = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: sub };
-    // DirectLook may ask from a worker thread that has no apartment yet (already in one is fine)
+    // Peek may ask from a worker thread that has no apartment yet (already in one is fine)
     let _ = unsafe { windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED) };
     unsafe {
         let mut list: *mut Option<IMFActivate> = std::ptr::null_mut();
@@ -757,7 +757,7 @@ fn is_window_alive(hwnd: isize) -> bool {
 ///
 /// On the host's own thread (the preview STA: `hide`, `media_play`, `show`) it is hidden at once instead:
 /// `ShowWindowAsync` posts the hide to that same thread's queue, so when a show came in the same batch of
-/// jobs (DirectLook moving through 4K videos: the last one's `hide`, then the next one's `media_play`) the
+/// jobs (Peek moving through 4K videos: the last one's `hide`, then the next one's `media_play`) the
 /// window was shown first and hidden after it, and the next video played behind a black window.
 unsafe fn detach_window(hwnd: HWND) {
     use windows::Win32::System::Threading::GetCurrentThreadId;
@@ -784,7 +784,7 @@ fn ensure_host_window() -> Option<HWND> {
         }
         unsafe {
             let inst = GetModuleHandleW(None).ok()?;
-            let class = w!("rustyfiles-preview-host");
+            let class = w!("moonfiles-preview-host");
             // CS_DBLCLKS: the picture's double click arrives as one (see WM_LBUTTONDBLCLK)
             let wc = WNDCLASSW {
                 style: windows::Win32::UI::WindowsAndMessaging::CS_DBLCLKS,
@@ -858,7 +858,7 @@ pub fn stopped_answering(path: &Path) -> bool {
 /// put in the host is asked to answer. One that does not within [`ANSWER_WITHIN_MS`] (it hangs) has the host taken off the app
 /// window and hidden at once, without waiting on any thread, the handler let go, and the type is not previewed again this session.
 ///
-/// WHY (issue 748: right-clicking an .epub froze rustyfiles with the preview pane open; with it closed it never did; the machine has
+/// WHY (issue 748: right-clicking an .epub froze MoonFiles with the preview pane open; with it closed it never did; the machine has
 /// Readest, calibre and SumatraPDF, one of which previews .epub). A preview handler is someone else's code running in Windows'
 /// `prevhost.exe`; its window sits in ours, so when it hangs, the window it sits in stops answering too. Whatever the handler does,
 /// it must not take the file manager with it (modular isolation).
@@ -877,7 +877,7 @@ fn watch_shown(epoch: u64, host: HWND, handler: usize, path: &Path) {
             if GEN.load(Ordering::SeqCst) != epoch {
                 return;
             }
-            log::warn!("preview: the handler for {kind} files stopped answering; its preview is put away and {kind} files are not previewed again until rustyfiles restarts");
+            log::warn!("preview: the handler for {kind} files stopped answering; its preview is put away and {kind} files are not previewed again until MoonFiles restarts");
             HUNG_TYPES.lock().unwrap_or_else(|e| e.into_inner()).push(kind.clone());
             ABANDONED.store(handler, Ordering::SeqCst);
             GEN.fetch_add(1, Ordering::SeqCst);
@@ -1053,9 +1053,9 @@ fn attach_and_position(hwnd: HWND, owner: isize, rect: RECT) {
                 // window above an ordinary owner means the owner is already the top ordinary window.
                 Some(p) if owner_topmost || (GetWindowLongPtrW(p, GWL_EXSTYLE) as u32 & WS_EX_TOPMOST.0 == 0) => Some(p),
                 Some(_) | None if owner_topmost => Some(HWND_TOPMOST),
-                // The owner is the top ordinary window. HWND_TOP is not enough when DirectLook does not have the focus
+                // The owner is the top ordinary window. HWND_TOP is not enough when Peek does not have the focus
                 // (opened without it, the keyboard still in the list): Windows keeps the host under the active window, so
-                // under its owner, and a video played behind DirectLook's window, black, until the window was clicked.
+                // under its owner, and a video played behind Peek's window, black, until the window was clicked.
                 // Topmost and back puts it at the top of the ordinary windows the way `raise_without_focus` raises the owner.
                 _ => {
                     flags |= SWP_NOZORDER;
@@ -1393,7 +1393,7 @@ mod mf_tests {
         // Create a real owner window on this thread (simulating the UI thread)
         let owner_hwnd = unsafe {
             let inst = GetModuleHandleW(None).unwrap();
-            let class = w!("rustyfiles-preview-test-owner");
+            let class = w!("moonfiles-preview-test-owner");
             let wc = WNDCLASSW { lpfnWndProc: Some(test_wndproc), hInstance: inst.into(), lpszClassName: class, ..Default::default() };
             RegisterClassW(&wc);
             CreateWindowExW(WINDOW_EX_STYLE(0), class, w!(""), WS_OVERLAPPEDWINDOW, 40, 40, 400, 300, None, None, Some(inst.into()), None).unwrap()

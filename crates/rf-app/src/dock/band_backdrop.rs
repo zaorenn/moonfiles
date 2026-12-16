@@ -1,7 +1,7 @@
 //! Full-edge backdrop behind the Dock's floating islands when space is reserved and a maximised window is on that monitor (or always
 //! one bar when `dock_backdrop_always` is enabled).
 //!
-//! * `MergeBar`: liquid HyperGlass bar that stretches smoothly from the middle island's rounded, bordered glass over 520 ms,
+//! * `MergeBar`: liquid MoonGlass bar that stretches smoothly from the middle island's rounded, bordered glass over 520 ms,
 //!   dissolving the left and right islands' facing inner borders and wiping their individual glasses pixel-by-pixel as its curved
 //!   ends glide off the screen edges while filling the entire reserved band from pixel 0 to the last pixel with zero gaps or borders.
 //! * `Blur`: borderless GPU frosted blur (`rf_win::glass`) expanding smoothly behind the floating islands on a fixed full-band window

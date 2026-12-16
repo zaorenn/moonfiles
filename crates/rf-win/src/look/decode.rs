@@ -1,4 +1,4 @@
-//! DirectLook image decoding, including a separate fast path for embedded RAW previews.
+//! Peek image decoding, including a separate fast path for embedded RAW previews.
 
 use std::io::{Cursor, Read, Seek, SeekFrom};
 use std::path::Path;
@@ -227,7 +227,7 @@ fn svg(bytes: &[u8], max_side: u32) -> anyhow::Result<Decoded> {
 }
 
 /// usvg's options for an SVG file that comes from anywhere: an `<image href>` may only carry its picture inside the file
-/// (`data:`). usvg's default opens whatever path the href names, so showing a folder with an SVG in it made rustyfiles read
+/// (`data:`). usvg's default opens whatever path the href names, so showing a folder with an SVG in it made MoonFiles read
 /// any local file, or connect to another computer's share and offer the user's sign-in there (reported privately). Icon packs
 /// were already drawn this way (`icon_theme.rs`).
 pub(crate) fn svg_options<'a>() -> resvg::usvg::Options<'a> {
@@ -508,7 +508,7 @@ pub fn dimensions(path: &Path) -> Option<(u32, u32)> {
         let tree = resvg::usvg::Tree::from_data(&bytes, &svg_options()).ok()?;
         return Some((tree.size().width().round() as u32, tree.size().height().round() as u32));
     }
-    // (issue 1318: read from the file's own header; without Windows' JPEG XL codec the WIC reading below fails and DirectLook's
+    // (issue 1318: read from the file's own header; without Windows' JPEG XL codec the WIC reading below fails and Peek's
     // window stayed at 800 × 600 around a picture a thumbnail handler gave)
     if ext == "jxl" {
         if let Some(d) = std::fs::File::open(path).ok().and_then(|f| jxl_size(&mut std::io::BufReader::new(f))) {
@@ -802,7 +802,7 @@ mod tests {
         assert!(d.frames[0].0.width <= 256 && d.frames[0].0.height <= 256, "{}x{}", d.frames[0].0.width, d.frames[0].0.height);
     }
 
-    /// Issue 1318: a JPEG XL file's size comes from its own header, so DirectLook fits the window to it even where Windows has no
+    /// Issue 1318: a JPEG XL file's size comes from its own header, so Peek fits the window to it even where Windows has no
     /// JPEG XL codec (the picture then came from a thumbnail handler and the window stayed at 800 × 600).
     #[test]
     fn a_jpeg_xl_header_gives_the_picture_size() {

@@ -576,7 +576,7 @@ fn open_stream(en: &IMMDeviceEnumerator) -> std::result::Result<Stream, String> 
         let (rate, channels) = (wf.nSamplesPerSec, wf.nChannels as usize);
         // A device whose mix format is neither 32-bit float nor 16-bit PCM (24- or 32-bit integer: common on headphones, USB and
         // HDMI outputs) is given 32-bit float at its own rate and channels, and the audio engine converts. WHY (issue 660:
-        // "DirectLook: no audio"; it played through the TV, not through the headphones, and DirectLook was not even in the
+        // "Peek: no audio"; it played through the TV, not through the headphones, and Peek was not even in the
         // volume mixer): such a device was refused here and the video played silently. The preview pane's player always opened
         // its stream this way, and had sound on the same PCs.
         let float_for_any = WAVEFORMATEX {

@@ -1,4 +1,4 @@
-//! The dock's panels: borderless windows on HyperGlass that open above an island (the Start panel above the left island, the control
+//! The dock's panels: borderless windows on MoonGlass that open above an island (the Start panel above the left island, the control
 //! centre above the right one). The arithmetic and the decisions are `rf_win::dock::panel` (placement, toggle, what closes a panel,
 //! who gets the keyboard back, the 120 ms easing); this file puts them on windows. Each panel is a slot: its id, the island it sits
 //! above and lines up with, its window, and the hooks that tell its view what is happening to it.

@@ -108,7 +108,7 @@ pub fn panel_fill(dark: bool, fallback: bool) -> gpui_kit::Hsla {
         (false, false) => (0xFFFFFF, 0.45),
     };
     let mut c: gpui_kit::Hsla = gpui_kit::rgb(rgb).into();
-    // when glass is disabled via `RUSTYFILES_NO_BACKDROP` the plain panel is all there ever is: opaque, so that it reads
+    // when glass is disabled via `MOONFILES_NO_BACKDROP` the plain panel is all there ever is: opaque, so that it reads
     c.a = if fallback && !crate::settings::glass_available() { 1.0 } else { a };
     c
 }
@@ -202,7 +202,7 @@ impl PopupGlass {
     }
 
     /// A popup that never gets glass: it keeps its plain fill and the engine is not asked.
-    /// While the dock follows the app's theme a dock panel's window is reused across opens and may still hold the glass of a HyperGlass material the
+    /// While the dock follows the app's theme a dock panel's window is reused across opens and may still hold the glass of a MoonGlass material the
     /// user just switched away from, so that glass is taken off first.
     fn without_glass(hwnd: isize) -> PopupGlass {
         if hwnd != 0 && crate::dock::look::follows_app_theme() {
@@ -222,7 +222,7 @@ impl PopupGlass {
 
     fn start_with_options(hwnd: isize, dark: bool, round: bool, shaped: Option<rf_win::glass::GlassOptions>) -> PopupGlass {
         let mut g = PopupGlass { hwnd, machine: Machine::default(), started: Instant::now(), attached: false, gave_up: false };
-        // (respect `RUSTYFILES_NO_BACKDROP` without tying HyperGlass to Windows 11's `DWMWA_SYSTEMBACKDROP_TYPE`, see `dock/backdrop.rs`)
+        // (respect `MOONFILES_NO_BACKDROP` without tying MoonGlass to Windows 11's `DWMWA_SYSTEMBACKDROP_TYPE`, see `dock/backdrop.rs`)
         if hwnd == 0 || !crate::settings::glass_available() {
             g.machine.attach_failed(0);
             g.gave_up = true;

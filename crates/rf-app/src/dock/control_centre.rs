@@ -1,5 +1,5 @@
 //! The control centre: the panel that opens above the right island when its network or volume symbol is clicked (`panel.rs` opens,
-//! places and closes it; this is what is inside). About 360 logical px wide, as tall as what it shows, on HyperGlass, with the app's
+//! places and closes it; this is what is inside). About 360 logical px wide, as tall as what it shows, on MoonGlass, with the app's
 //! liquid controls. Top to bottom, in the layout of the mock-up the user liked:
 //!
 //! 1. Connectivity tiles, two to a row (a last one alone takes the row): Wi-Fi and Bluetooth on a machine that has the radio, the
@@ -117,10 +117,10 @@ const CARD_R: f32 = 12.0;
 const WIFI_POLL: Duration = Duration::from_secs(5);
 
 /// A developer's switch, for a look at the panel of a machine that lacks something on a machine that has everything: the parts
-/// named in `RUSTYFILES_CC_WITHOUT` (a comma list of media, sound, brightness, wifi, bluetooth, network) are treated as not there.
+/// named in `MOONFILES_CC_WITHOUT` (a comma list of media, sound, brightness, wifi, bluetooth, network) are treated as not there.
 fn without(part: &str) -> bool {
     static NAMES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
-    NAMES.get_or_init(|| std::env::var("RUSTYFILES_CC_WITHOUT").map(|v| v.split(',').map(|s| s.trim().to_lowercase()).collect()).unwrap_or_default()).iter().any(|p| p == part)
+    NAMES.get_or_init(|| std::env::var("MOONFILES_CC_WITHOUT").map(|v| v.split(',').map(|s| s.trim().to_lowercase()).collect()).unwrap_or_default()).iter().any(|p| p == part)
 }
 
 /// Whether a part of the panel is hidden: by the user (Settings > Dock: `dock_cc_hidden`, the names of `cc_model::PARTS` and of the
@@ -1087,7 +1087,7 @@ impl CcView {
         }
         self.closing = true;
         // The card that chooses what this panel shows stands on the right island page (issue 3067). The general Dock page does not hold it.
-        super::actions::run_rustyfiles(vec!["--settings=shell/dockright".to_string()]);
+        super::actions::run_moonfiles(vec!["--settings=shell/dockright".to_string()]);
         cx.defer(|cx| super::panel::close(CloseCause::Chosen, cx));
     }
 

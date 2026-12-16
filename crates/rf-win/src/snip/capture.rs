@@ -8,7 +8,7 @@
 //! tens of milliseconds, needs no device and no first-frame wait, and cannot fail because someone else has a duplication open. Its
 //! limits are the ones Windows' own GDI capture has: a window excluded from capture (`WDA_EXCLUDEFROMCAPTURE`, which the glass engine
 //! sets on its own windows when it works by Desktop Duplication) is left out unless temporarily revealed (which [`capture_screen`] does
-//! by freezing affinity HyperGlass windows and lifting `WDA_EXCLUDEFROMCAPTURE` across the `BitBlt` grab), a protected video surface is
+//! by freezing affinity MoonGlass windows and lifting `WDA_EXCLUDEFROMCAPTURE` across the `BitBlt` grab), a protected video surface is
 //! black, and an HDR monitor is captured as its SDR rendering.
 //!
 //! NEEDS A PER-MONITOR-DPI-AWARE PROCESS (the app is; a probe calls `desktop::monitors::make_process_per_monitor_aware` first): in an

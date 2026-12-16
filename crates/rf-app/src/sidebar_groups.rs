@@ -110,7 +110,7 @@ pub fn update(cx: &mut App, f: impl FnOnce(&mut Vec<SidebarGroup>)) {
     crate::settings::update(cx, |s| f(&mut s.sidebar_groups));
 }
 
-/// The groups follow a folder renamed or deleted in rustyfiles (`places::pins_follow` calls it).
+/// The groups follow a folder renamed or deleted in MoonFiles (`places::pins_follow` calls it).
 pub fn follow(cx: &mut App, from: &Path, to: Option<&Path>) {
     if let Some(next) = after_move(&cx.global::<crate::settings::Settings>().sidebar_groups, from, to) {
         crate::settings::update(cx, move |s| s.sidebar_groups = next);

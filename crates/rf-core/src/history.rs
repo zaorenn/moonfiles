@@ -19,7 +19,7 @@ pub enum Location {
     Shell { parsing: String, name: String },
     /// Where the space goes under a folder or drive (the disk usage view).
     DiskUsage(PathBuf),
-    /// HyperDownload's page: what is downloading and what was downloaded.
+    /// MoonGet's page: what is downloading and what was downloaded.
     Downloads,
 }
 
@@ -39,8 +39,8 @@ impl Location {
             "::{645ff040-5081-101b-9f08-00aa002f954e}" | "shell:recyclebinfolder" | "shell:::{645ff040-5081-101b-9f08-00aa002f954e}" => {
                 Some(Location::RecycleBin)
             }
-            // (HyperDownload's page, as a saved session names it)
-            "rustyfiles:downloads" => Some(Location::Downloads),
+            // (MoonGet's page, as a saved session names it)
+            "MoonFiles:downloads" => Some(Location::Downloads),
             _ => None,
         }
     }
@@ -123,7 +123,7 @@ impl Location {
             Location::Shell { parsing, name } if name.is_empty() => shell_last_segment(parsing).to_string(),
             Location::Shell { name, .. } => name.clone(),
             Location::DiskUsage(p) => crate::tr::tr("Disk kullanımı — {name}").replace("{name}", &display_name(p)),
-            Location::Downloads => "HyperDownload".into(),
+            Location::Downloads => "MoonGet".into(),
             Location::Path(p) => display_name(p),
         }
     }
