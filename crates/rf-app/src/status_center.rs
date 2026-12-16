@@ -1122,6 +1122,34 @@ fn transfer_inner(
     transfer_now(cx, kind, sources, dest, record, after);
 }
 
+/// Entries of an archive into the folder `dest`: extracted (only those entries) with progress, then copied into place. WHY
+/// (issue 3235): Shift+F5 in the twin pane returned at once when the active pane was inside an archive, though dragging the same
+/// entries or Ctrl+C / Ctrl+V already extracted them.
+fn copy_out_of_archive(cx: &mut App, sources: Vec<std::path::PathBuf>, dest: std::path::PathBuf) {
+    let title = format!("{} {} → {}", t!("Arşivden kopyalanıyor:"), named(&sources), short(&dest));
+    let (reread, noted) = reread_after();
+    let on_done: OnDone = Box::new(move |_, cx: &mut App| {
+        reread(cx);
+        cx.refresh_windows();
+    });
+    start_with(
+        cx,
+        title,
+        move |t| {
+            let cancel = t.cancel.clone();
+            let mut prog = archive_progress(&t);
+            let real = match crate::archive_view::extract_items(&sources, &|| cancel.load(Ordering::Relaxed), &mut prog) {
+                Ok(r) => r,
+                Err(e) if e.downcast_ref::<rf_archive::Cancelled>().is_some() => return Ok(false),
+                Err(e) => return Err(e),
+            };
+            noted.note(Transfer::Copy, &real, &dest);
+            fileops::transfer_tracked(Transfer::Copy, &real, &dest, t.clone())
+        },
+        Some(on_done),
+    );
+}
+
 fn transfer_now(
     cx: &mut App,
     kind: Transfer,
@@ -1133,6 +1161,13 @@ fn transfer_now(
     // into a folder inside an archive: add to the archive (copy semantics; RAR/ISO refuse)
     if let Some((archive, inner)) = crate::archive_view::split(&dest) {
         crate::archive_view::add_into(cx, archive, inner, sources);
+        return;
+    }
+    // out of an archive (Shift+F5 / F6 in the twin pane, issue 3235): the entries are extracted first, then copied the way the
+    // others are. An archive is never changed by a move, as with Ctrl+X on its entries, so a move here is a copy.
+    // (the names are looked at first: `needs_extract` asks the disk about every source, and this is the interface thread)
+    if sources.first().is_some_and(|p| crate::archive_view::is_browsable_path_by_name(p)) && crate::archive_view::needs_extract(&sources) {
+        copy_out_of_archive(cx, sources, dest);
         return;
     }
     // onto an FTP server: the server's own upload, folders with all they hold (Windows' FTP folder cannot be reached through its
@@ -1573,11 +1608,15 @@ fn extract_now(cx: &mut App, archive: std::path::PathBuf, to: ExtractTo) {
         let mut parent = archive.parent().map(|p| p.to_path_buf()).unwrap_or_default();
         if !archive.exists() {
             if let Some((outer, _)) = crate::archive_view::split_inside(&archive) {
-                if let Some(real) = crate::archive_view::member_file(&archive) {
+                if let Some(real) = crate::archive_view::member_file_with(&archive, &|| t.cancel.load(Ordering::Relaxed)) {
                     parent = outer.parent().map(|p| p.to_path_buf()).unwrap_or_default();
                     archive = real;
                 }
             }
+        }
+        // (stopped while the inner archive was being taken out: nothing to extract, and not a failure)
+        if t.cancel.load(Ordering::Relaxed) {
+            return Ok(false);
         }
         let opts = crate::archive_view::options(&archive);
         let (into, place) = match &to {
@@ -2769,19 +2808,19 @@ pub fn sync_popup(ops: &Entity<Ops>, cx: &mut App) {
         (true, None) if !in_window => {
             let Some(owner) = owner else { return };
             // the app window keeps its active look (Mica, caption) while the flyout has focus
-            gpui_windows::KEEP_ACTIVE_LOOK.store(true, std::sync::atomic::Ordering::Relaxed);
+            gpui_platform_windows::KEEP_ACTIVE_LOOK.store(true, std::sync::atomic::Ordering::Relaxed);
             let opened = if crate::fluent_menu::in_window_menus() { None } else { open_popup(ops, owner, cx) };
             match opened {
                 Some(h) => cx.set_global(ScPopup(Some(h))),
                 None => ops.update(cx, |o, cx| {
-                    gpui_windows::KEEP_ACTIVE_LOOK.store(false, std::sync::atomic::Ordering::Relaxed);
+                    gpui_platform_windows::KEEP_ACTIVE_LOOK.store(false, std::sync::atomic::Ordering::Relaxed);
                     o.in_window = true;
                     cx.notify();
                 }),
             }
         }
         (false, Some(h)) => {
-            gpui_windows::KEEP_ACTIVE_LOOK.store(false, std::sync::atomic::Ordering::Relaxed);
+            gpui_platform_windows::KEEP_ACTIVE_LOOK.store(false, std::sync::atomic::Ordering::Relaxed);
             cx.set_global(ScPopup(None));
             let _ = h.update(cx, |_, w, _| w.remove_window());
         }
@@ -2819,7 +2858,7 @@ fn open_popup(ops: &Entity<Ops>, owner: AnyWindowHandle, cx: &mut App) -> Option
         ..Default::default()
     };
     let ops = ops.clone();
-    let r = cx.open_window(opts, move |w, cx| {
+    let r = cx.open_window_sync(opts, move |w, cx| {
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
         if let Ok(h) = w.window_handle() {
             if let RawWindowHandle::Win32(h) = h.as_raw() {

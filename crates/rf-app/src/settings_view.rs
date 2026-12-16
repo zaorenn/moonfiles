@@ -10,7 +10,7 @@ use gpui_kit::assets::IconName as L;
 use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use gpui_windows::hybrid;
+use gpui_platform_windows::hybrid;
 
 use crate::fluent_menu::{self, Item, Menu, MenuIcon};
 use crate::select_box::{Choice, select_box};
@@ -316,7 +316,7 @@ const FIND_MARK_FOR: std::time::Duration = std::time::Duration::from_millis(1600
 
 /// A setting's row as drawn: when a search result was picked for it, with a soft accent wash, and the page scrolled (at its first paint)
 /// so that the row stands near the top.
-fn found_mark<E: Styled + ParentElement>(title: &str, p: &Palette, row: E) -> E {
+pub(crate) fn found_mark<E: Styled + ParentElement>(title: &str, p: &Palette, row: E) -> E {
     if collecting() || !FIND.with(|f| f.borrow().as_ref().is_some_and(|t| t.title == title)) {
         return row;
     }
@@ -615,18 +615,30 @@ fn result_for_now(query: &str, result_for: Option<&str>) -> Option<String> {
     if query.is_empty() { None } else { result_for.map(str::to_string) }
 }
 
+/// From a page opened from the search back to the results of the query that is still in the box (the results from their top, not
+/// where the page was scrolled to).
+fn show_results(cx: &mut App) {
+    ui(cx).result_for = None;
+    PAGE_SCROLL.with(|s| {
+        if let Some(scroll) = s.borrow().as_ref() {
+            scroll.set_offset(Point::default());
+        }
+    });
+}
+
+/// Whether what happened in the search box asks for the results again: Enter, or the box being clicked into (typing does it already:
+/// a changed query is no picked one).
+fn shows_results_again(ev: &gpui_kit::component::input::InputEvent) -> bool {
+    use gpui_kit::component::input::InputEvent;
+    matches!(ev, InputEvent::PressEnter { .. } | InputEvent::Focus)
+}
+
 /// Back in Settings (the tab's Back, Alt+Left, the mouse's back button): from a page opened from the search back to its results;
 /// else one level up, from a sub-page to its category's cards. False when the tab's own Back is to go on.
 pub fn go_up(cx: &mut App) -> bool {
     let step = { let u = ui(cx); back_step(&u.query_now, u.result_for.as_deref(), u.at) };
     if step == BackStep::Results {
-        ui(cx).result_for = None;
-        // (the results from their top, not where the page was scrolled to)
-        PAGE_SCROLL.with(|s| {
-            if let Some(scroll) = s.borrow().as_ref() {
-                scroll.set_offset(Point::default());
-            }
-        });
+        show_results(cx);
         return true;
     }
     match step {
@@ -1198,6 +1210,15 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
             let e = cx.new(|cx| InputState::new(window, cx).placeholder(t!("Ayarlarda ara")));
             // typing redraws the page (the box is not part of a view of its own)
             cx.observe(&e, |_, cx| cx.refresh_windows()).detach();
+            // Enter in the box, or a click into it, shows the results of what is in it again (issue 3166: after a result was picked
+            // the box kept its text and the page, and only deleting the text and typing it again brought the results back)
+            cx.subscribe(&e, |_, ev: &gpui_kit::component::input::InputEvent, cx| {
+                if shows_results_again(ev) {
+                    show_results(cx);
+                    cx.refresh_windows();
+                }
+            })
+            .detach();
             ui(cx).search = Some(e.clone());
             e
         }
@@ -1419,7 +1440,7 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
 
 /// Marks a setting's row for a moment and scrolls the page to it at its first paint (a search result or a related setting was
 /// picked: issue 126).
-fn mark_found(title: String, window: &mut Window, cx: &mut App) {
+pub(crate) fn mark_found(title: String, window: &mut Window, cx: &mut App) {
     FIND.with(|f| *f.borrow_mut() = Some(FindTarget { title, scrolled: false }));
     window
         .spawn(cx, async move |cx| {
@@ -5961,6 +5982,8 @@ mod ext_tests {
 
 fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     let start_on = rf_win::dialogs::starts_with_windows();
+    // (the fork samples the two loads only while asked, and the ask lasts 30 s: every look at this page renews it)
+    hybrid::watch_load(true);
     let load = hybrid::load_snapshot();
     let pct = |v: Option<f32>| v.map(crate::i18n::pct).unwrap_or_else(|| "—".into());
     let live = format!(
@@ -6887,6 +6910,8 @@ fn pick_into(window: &mut Window, cx: &mut App, title: &str, target: PickTarget)
                     return;
                 }
                 let mut what: Vec<String> = programs.iter().map(|k| program_key_name(k).to_string()).collect();
+                // (Ferry's three switches are one line)
+                what.dedup();
                 if dialogs_on {
                     what.push(t!("rustyfiles'ın Aç / Kaydet pencereleri").to_string());
                 }
@@ -6951,6 +6976,9 @@ fn program_key_name(key: &str) -> &'static str {
         "open_rules" => t!("Dosya türlerinin açıldığı programlar"),
         "toolbar_commands" => t!("Özel komutlar"),
         "app_icon" => t!("Uygulama simgesi"),
+        "background_image" => t!("Arka plan resmi"),
+        "dock_start_icon" => t!("Başlat düğmesi simgesi"),
+        "ferry_enabled" | "ferry_visibility" | "ferry_auto_accept_trusted" => t!("Ferry"),
         _ => t!("Tema klasörü"),
     }
 }
@@ -7696,6 +7724,17 @@ mod placement_tests {
         // a box cleared since a result was picked: that pick is over
         assert_eq!(super::result_for_now("", Some("kopya")), None);
         assert_eq!(super::result_for_now("kopya", Some("kopya")).as_deref(), Some("kopya"));
+    }
+
+    /// Issue 3166: Enter in the search box, or a click into it, brings the results back after a result was picked; typing and leaving
+    /// the box do not.
+    #[test]
+    fn enter_and_a_click_in_the_search_box_show_the_results_again() {
+        use gpui_kit::component::input::InputEvent;
+        assert!(super::shows_results_again(&InputEvent::PressEnter { secondary: false, shift: false }));
+        assert!(super::shows_results_again(&InputEvent::Focus));
+        assert!(!super::shows_results_again(&InputEvent::Change));
+        assert!(!super::shows_results_again(&InputEvent::Blur));
     }
 
     /// The subs named in a function's marks (`part_at`, `note_as`), from its source.

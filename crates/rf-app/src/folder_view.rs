@@ -1333,6 +1333,9 @@ enum Msg {
     ShellTrail(Vec<(String, String)>),
     /// What a search is doing now, shown while it runs (issue 67: the steps are shown, so a slow search is understood).
     Stage(SearchStage),
+    /// Where new items of the library being listed go (its file, the folder): known once the library is read, which the places do not
+    /// do for a sidebar that shows no libraries.
+    LibrarySave(PathBuf, PathBuf),
     Done(Result<usize, String>),
 }
 
@@ -2136,7 +2139,7 @@ impl FolderView {
                 dirs_first: prefs.folders_first,
                 files_first: !prefs.folders_first && prefs.files_first,
             },
-            sort_then: SortThen::NONE,
+            sort_then: SortThen::from_list(prefs.default_sort, &prefs.default_sort_then),
             group: GroupBy::None,
             collapsed: HashSet::new(),
             tag_snap: Default::default(),
@@ -3164,6 +3167,10 @@ impl FolderView {
         crate::hover_tip::dismiss(cx);
         // every folder landed on (navigating, Back/Forward, a refresh) is remembered for the palette's folder search
         crate::folder_history::record(self.location());
+        // (Home lists the recent items, which the places read later in a start that opens a folder: see `Places::first_recent`)
+        if matches!(self.location(), Location::Home) {
+            self.places.update(cx, |p, cx| p.ensure_recent(cx));
+        }
         self.apply_folder_layout(cx);
         self.images.update(cx, |c, _| c.cancel_pending());
         self.git = None;
@@ -3523,6 +3530,9 @@ impl FolderView {
                         let _ = tx.unbounded_send(Msg::Done(Err("Kütüphane açılamadı".into())));
                         return;
                     };
+                    if let Some(dir) = lib.default_save.clone().or_else(|| lib.folders.first().cloned()) {
+                        let _ = tx.unbounded_send(Msg::LibrarySave(file.clone(), dir));
+                    }
                     let mut total = 0usize;
                     let mut last_err = None;
                     for dir in &lib.folders {
@@ -4036,6 +4046,7 @@ impl FolderView {
                 Msg::ShellName(n) => self.shell_title = Some(n),
                 Msg::ShellTrail(t) => self.shell_trail = t,
                 Msg::Stage(s) => self.search_stage = Some(s),
+                Msg::LibrarySave(file, dir) => self.library_save = Some((file, dir)),
                 Msg::Done(r) => {
                     done = true;
                     self.loading = false;
@@ -4244,7 +4255,7 @@ impl FolderView {
                         p.extend(b)
                     }
                 }
-                Msg::Hits(..) | Msg::Shell(..) | Msg::ShellKept(..) | Msg::ShellName(_) | Msg::ShellTrail(_) | Msg::Stage(_) => {}
+                Msg::Hits(..) | Msg::Shell(..) | Msg::ShellKept(..) | Msg::ShellName(_) | Msg::ShellTrail(_) | Msg::Stage(_) | Msg::LibrarySave(..) => {}
                 Msg::Done(Err(e)) if e.contains("bulunamadı") => {
                     // The folder we are showing was deleted/renamed away: step up.
                     self.soft_pending = None;
@@ -4693,6 +4704,9 @@ impl FolderView {
             if !l.sort.is_extra() {
                 s.default_sort = l.sort;
                 s.default_sort_desc = l.desc;
+                // the whole ordered list of columns, not only the first (issue 3226); a single
+                // column layout clears any extra columns an earlier default held
+                s.default_sort_then = l.then.to_list();
             }
             s.folders_first = l.dirs_first;
             s.files_first = l.files_first;
@@ -4932,7 +4946,7 @@ fn folder_layout_for(p: &Path, s: &crate::settings::Settings, cx: &mut App) -> (
                         row_size: s.default_row_size.min(ROW_SIZES.len() as u8 - 1),
                         grid_size: s.default_grid_size.min(GRID_SIZES.len() as u8 - 1),
                         group: if grid { crate::settings_view::group_ix(&s.default_group) as u8 } else { 3 },
-                        then: SortThen::NONE,
+                        then: if grid { SortThen::from_list(s.default_sort, &s.default_sort_then) } else { SortThen::NONE },
                         sort_property: None,
                         group_property: None,
                     },
@@ -4955,7 +4969,7 @@ fn folder_layout_for(p: &Path, s: &crate::settings::Settings, cx: &mut App) -> (
                     row_size: s.default_row_size.min(ROW_SIZES.len() as u8 - 1),
                     grid_size: s.default_grid_size.min(GRID_SIZES.len() as u8 - 1),
                     group: crate::settings_view::group_ix(&s.default_group) as u8,
-                    then: SortThen::NONE,
+                    then: SortThen::from_list(s.default_sort, &s.default_sort_then),
                     sort_property: None,
                     group_property: None,
                 },
@@ -8104,7 +8118,7 @@ impl FolderView {
                         ring.hot_since = Instant::now();
                     }
                     // a format: a copy is made; the middle: nothing happens
-                    gpui_windows::dnd_hint::set(if h.is_some() { gpui_windows::dnd_hint::COPY } else { gpui_windows::dnd_hint::NONE });
+                    gpui_platform_windows::dnd_hint::set(if h.is_some() { gpui_platform_windows::dnd_hint::COPY } else { gpui_platform_windows::dnd_hint::NONE });
                     return (true, changed, None);
                 }
             }
@@ -8144,7 +8158,7 @@ impl FolderView {
         let center = cr::fit_center(center + self.content_origin, self.viewport, targets.len()) - self.content_origin;
         let r = &mut self.ring;
         r.show(cr::Ring::new(center, targets, serial, cr::Mode::Drag));
-        gpui_windows::dnd_hint::set(gpui_windows::dnd_hint::NONE);
+        gpui_platform_windows::dnd_hint::set(gpui_platform_windows::dnd_hint::NONE);
         cx.notify();
         // (Esc, or the drag left the window: no drop comes, the drag events stop)
         cx.spawn(async move |this, cx| {
@@ -8451,6 +8465,16 @@ impl FolderView {
                 cx.emit(FolderEvent::OpenInNewTab(Location::Path(path)));
             } else {
                 self.navigate(Location::Path(path), cx);
+            }
+        } else if !self.picking && is_library_file(&path) {
+            // A `.library-ms` file listed in a folder (the Libraries folder under AppData opened by hand) opens as the library, here
+            // (issue 3280: it went to the shell, which opens Windows' own window, and with the sidebar's libraries off nothing here did).
+            let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let at = Location::Library { file: path, name };
+            if cx.global::<crate::settings::Settings>().open_folders_in_new_tab {
+                cx.emit(FolderEvent::OpenInNewTab(at));
+            } else {
+                self.navigate(at, cx);
             }
         } else if self.picking && is_lnk(&path) {
             // a shortcut to a folder opens the folder in the dialog, one to a file is picked as before (issue 1298)
@@ -9062,7 +9086,7 @@ impl FolderView {
         let widest = names
             .iter()
             .take(400)
-            .map(|n| f32::from(window.text_system().layout_line(n, size, &[style.to_run(n.len())], None).width))
+            .map(|n| f32::from(window.text_system().layout_line(*n, size, &[style.to_run(n.len())], None).width))
             .fold(0., f32::max);
         let checkbox = if cx.global::<crate::settings::Settings>().show_checkboxes { 24. } else { 0. };
         // icon 16 + gap 8 + the cell's padding 16, and a little air
@@ -9174,6 +9198,17 @@ impl FolderView {
     }
 
     fn render_rows(&mut self, range: std::ops::Range<usize>, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        // `uniform_list` asks for the first row twice at every frame (in its layout and again in its prepaint) only to learn how tall a
+        // row is, and each time the row was built whole and laid out. Every row, and every group heading, is `row_h` high, so a bare
+        // box of that height answers the question. Only when the list is known to be tall enough for more than one row, so that a row
+        // asked for alone is never one that has to be seen.
+        let total = if self.grouped() { self.rows.len() } else { self.visible.len() };
+        if range.len() == 1 && range.start == 0 && total > 1 {
+            let row_h = self.row_h();
+            if self.scroll.0.borrow().base_handle.bounds().size.height >= row_h * 2. {
+                return vec![div().h(row_h).w_full().into_any_element()];
+            }
+        }
         let p = Palette::for_window(window);
         // the items a copy or a move is still writing here (a folder copied in shows up before its files are all in)
         let arriving = self.location().path().map(crate::status_center::arriving_names_in).unwrap_or_default();
@@ -10022,6 +10057,7 @@ impl FolderView {
                                     let (x, y) = match ev.delta {
                                         ScrollDelta::Lines(p) => (p.x * 40., p.y * 40.),
                                         ScrollDelta::Pixels(p) => (f32::from(p.x), f32::from(p.y)),
+                                        // (a wheel set to one screen at a time: a page is the width and the height of the list)
                                     };
                                     let dx = if x != 0. { x } else if ev.modifiers.shift { y } else { 0. };
                                     if dx == 0. {
@@ -10058,6 +10094,7 @@ impl FolderView {
                                             rf_win::appvolume::notches_of_lines(if p.y != 0. { p.y } else { p.x }, rf_win::appvolume::wheel_lines()) * ZOOM_STEP
                                         }
                                         ScrollDelta::Pixels(p) => f32::from(if p.y != px(0.) { p.y } else { p.x }),
+                                        // (a wheel set to one screen at a time: a page is one notch, one step of zoom)
                                     };
                                     let shift = ev.modifiers.shift;
                                     let _ = me.update(cx, |v, cx| {
@@ -10334,6 +10371,7 @@ impl FolderView {
         let pinned = places.pinned.clone();
         let drives = places.drives.clone();
         let windows_file_explorer_theme = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
+        let sidebar_windows_icons = cx.global::<crate::settings::Settings>().sidebar_windows_icons;
         let devices = places.devices.clone();
         let network = places.network.clone();
         let (hidden, cleared, removed) = {
@@ -10446,7 +10484,9 @@ impl FolderView {
         for (i, f) in pinned.into_iter().enumerate() {
             let path = f.path.clone();
             let menu_path = f.path.clone();
-            let shell_icon = if windows_file_explorer_theme {
+            // the sidebar asks the shell for every pinned folder when its "Windows icons" switch is on, so a folder given a Windows
+            // icon (imageres.dll, shell32.dll) showed it there and a drawn glyph here (Discord, 2026-12-16: "Different icons in sidebar and quick access")
+            let shell_icon = if windows_file_explorer_theme || sidebar_windows_icons {
                 self.images.update(cx, |images, cx| {
                     images.shell_icon_ui(&path.to_string_lossy(), 28, cx)
                 })
@@ -12174,6 +12214,11 @@ fn is_lnk(path: &std::path::Path) -> bool {
     path.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk"))
 }
 
+/// Whether `path` names a Windows library (`.library-ms`), by its name only.
+fn is_library_file(path: &std::path::Path) -> bool {
+    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("library-ms"))
+}
+
 /// The folder a `.lnk` file points at, if it points at one (reads the link and asks the disk: call it off the UI thread).
 pub(crate) fn shortcut_folder(link: &std::path::Path) -> Option<PathBuf> {
     rf_win::shortcut::resolve(link).ok().map(|i| i.target).filter(|t| !t.as_os_str().is_empty() && t.is_dir())
@@ -12701,11 +12746,11 @@ pub(crate) fn scrollbar_mode() -> ScrollbarMode {
     if always { ScrollbarMode::Always } else { ScrollbarMode::Scrolling }
 }
 
-/// The grid's name of a right-to-left name in at most two lines (issue 115): GPUI wraps such a run after every letter, so the name is
-/// split here, at a space, by measured width; each line is then drawn unwrapped (the last one ends in "…" when it is still too long).
-/// One line when it fits or has no space to split at. A last line that is still too long is cut here too, with the "…" at the END
-/// of its text: drawn right to left, that is its LEFT side, where a right-to-left reader expects it (issue 115: the text renderer's own
-/// cut put it on the right).
+/// The grid's name of a right-to-left name in as many lines as the grid gives a name (issue 115): GPUI wraps such a run after every
+/// letter, so the name is split here, at its spaces, by measured width; each line is then drawn unwrapped (the last one ends in "…"
+/// when it is still too long). One line when it fits or has no space to split at. A last line that is still too long is cut here
+/// too, with the "…" at the END of its text: drawn right to left, that is its LEFT side, where a right-to-left reader expects it
+/// (issue 115: the text renderer's own cut put it on the right).
 fn rtl_grid_lines(name: &str, avail: Pixels, window: &Window) -> Vec<String> {
     let style = window.text_style();
     let size = crate::settings::list_text_px(window);
@@ -12714,21 +12759,37 @@ fn rtl_grid_lines(name: &str, avail: Pixels, window: &Window) -> Vec<String> {
         let run = style.to_run(text.len());
         window.text_system().shape_line(text, size, &[run], None).width
     };
+    rtl_lines(name, avail, 2 + extra_name_lines(), &width)
+}
+
+/// [`rtl_grid_lines`] with the measuring handed in: at most `max` lines, each as many whole words as fit.
+///
+/// WHY `max` (issue 3315). The split was written for the two lines a tile had; with "Name lines in the grid" set to 3 or 4 an Arabic
+/// name still stopped after two, while a Latin one beside it used all four.
+fn rtl_lines(name: &str, avail: Pixels, max: usize, width: &dyn Fn(&str) -> Pixels) -> Vec<String> {
     if width(name) <= avail {
         return vec![name.to_string()];
     }
     let words: Vec<&str> = name.split(' ').collect();
-    let mut take = 0;
-    for i in 1..words.len() {
-        if width(&words[..i].join(" ")) > avail {
+    let mut rest = &words[..];
+    let mut lines = Vec::new();
+    while lines.len() + 1 < max.max(1) && width(&rest.join(" ")) > avail {
+        let mut take = 0;
+        for i in 1..rest.len() {
+            if width(&rest[..i].join(" ")) > avail {
+                break;
+            }
+            take = i;
+        }
+        // (a first word wider than the tile: it and what follows are the last line, cut)
+        if take == 0 {
             break;
         }
-        take = i;
+        lines.push(rest[..take].join(" "));
+        rest = &rest[take..];
     }
-    if take == 0 {
-        return vec![cut_to_width(name, avail, &width)];
-    }
-    vec![words[..take].join(" "), cut_to_width(&words[take..].join(" "), avail, &width)]
+    lines.push(cut_to_width(&rest.join(" "), avail, width));
+    lines
 }
 
 /// `text` as it is when it fits in `avail`, else shortened at its end (in reading order) to what fits with "…" after it.
@@ -13537,7 +13598,7 @@ fn file_drop_target(row: Stateful<Div>, target: PathBuf, is_dir: bool, p: &Palet
             if is_dir {
                 show_drop_effect(ev.drag(cx).paths(), &target);
             } else {
-                gpui_windows::dnd_hint::set(gpui_windows::dnd_hint::COPY);
+                gpui_platform_windows::dnd_hint::set(gpui_platform_windows::dnd_hint::COPY);
             }
         }
     })
@@ -13591,9 +13652,9 @@ pub(crate) fn show_drop_effect(paths: &[PathBuf], dir: &std::path::Path) {
     }
     let t = rf_win::dnd::default_transfer(paths, dir, false, false);
     log::debug!("drag over {}: {t:?} ({} item(s), the first {:?})", dir.display(), paths.len(), paths.first());
-    gpui_windows::dnd_hint::set(match t {
-        rf_win::fileops::Transfer::Move => gpui_windows::dnd_hint::MOVE,
-        rf_win::fileops::Transfer::Copy => gpui_windows::dnd_hint::COPY,
+    gpui_platform_windows::dnd_hint::set(match t {
+        rf_win::fileops::Transfer::Move => gpui_platform_windows::dnd_hint::MOVE,
+        rf_win::fileops::Transfer::Copy => gpui_platform_windows::dnd_hint::COPY,
     });
 }
 
@@ -14271,5 +14332,52 @@ mod view_cost_tests {
         let after = super::patch_entries(&es, found.clone(), None);
         assert_eq!(before.2, after.kept);
         assert_eq!(before.1, after.remap);
+    }
+}
+
+#[cfg(test)]
+mod library_file_tests {
+    // (no `use super::*`: it brings gpui's own `test` attribute in and `#[test]` then recurses)
+    use super::is_library_file;
+    use std::path::Path;
+
+    /// Issue 3280: a library file opens as the library, whatever the case of its name; other files do not.
+    #[test]
+    fn a_library_file_is_known_by_its_extension() {
+        assert!(is_library_file(Path::new(r"C:\Users\x\AppData\Roaming\Microsoft\Windows\Libraries\Documents.library-ms")));
+        assert!(is_library_file(Path::new("Pictures.LIBRARY-MS")));
+        assert!(!is_library_file(Path::new("Documents.library-ms.txt")));
+        assert!(!is_library_file(Path::new("library-ms")));
+    }
+}
+
+#[cfg(test)]
+mod rtl_lines_tests {
+    // (no `use super::*`: it brings gpui's own `test` attribute in and `#[test]` then recurses)
+    use super::rtl_lines;
+    use gpui_kit::px;
+
+    /// Issue 3315: a right-to-left name takes as many lines as the grid gives a name, not two whatever the setting says.
+    #[test]
+    fn a_right_to_left_name_uses_every_line_the_grid_gives() {
+        // every character 10 px wide, a tile 100 px wide: ten characters a line
+        let width = |s: &str| px(10. * s.chars().count() as f32);
+        let name = "اب جد هوز حطي كلمن سعفص قرشت ثخذ ضظغ";
+        let two = rtl_lines(name, px(100.), 2, &width);
+        assert_eq!(two.len(), 2, "{two:?}");
+        assert_eq!(two[0], "اب جد هوز");
+        assert!(two[1].contains('…'), "what is left does not fit the second line: {two:?}");
+        let four = rtl_lines(name, px(100.), 4, &width);
+        assert_eq!(four, ["اب جد هوز", "حطي كلمن", "سعفص قرشت", "ثخذ ضظغ"]);
+        assert!(four.iter().all(|l| width(l) <= px(100.)));
+        // a name that fits is one line, and so is one with no space to split at (cut)
+        assert_eq!(rtl_lines("اب جد", px(100.), 4, &width), ["اب جد"]);
+        let unbroken = rtl_lines("ابجدهوزحطيكلمنسعفص", px(100.), 4, &width);
+        assert_eq!(unbroken.len(), 1);
+        assert!(unbroken[0].contains('…'));
+        // a word wider than the tile in the middle ends the splitting there: it and the rest are the last line
+        let stuck = rtl_lines("اب ابجدهوزحطيكلمنسعفص جد", px(100.), 4, &width);
+        assert_eq!(stuck.len(), 2, "{stuck:?}");
+        assert_eq!(stuck[0], "اب");
     }
 }
