@@ -31,6 +31,8 @@ struct SharedTheme {
     paper: String,
     #[serde(default)]
     opacity: f64,
+    #[serde(default, rename = "fullGlass")]
+    full_glass: Option<bool>,
     #[serde(default)]
     colors: BTreeMap<String, String>,
 }
@@ -132,6 +134,65 @@ pub fn apply_palette(p: &mut crate::theme::Palette) {
     };
     let acc = parse_hex_rgb(acc_hex).unwrap_or(0xE5383B);
 
+    if t.material == "neumorph" {
+        let raw = if !t.paper.is_empty() { t.paper.as_str() } else if !t.tint.is_empty() { t.tint.as_str() } else { "#E7EBF0" };
+        let bg = parse_hex_rgb(raw).unwrap_or(0xE7EBF0);
+        if is_light(bg) {
+            let ink = 0x1B2028;
+            p.dark = false;
+            p.window_bg = hex(bg);
+            p.titlebar_bg = hex(bg);
+            p.sidebar_bg = hex(mix(bg, 0xA2AEBD, 0.08));
+            p.content_bg = hex(bg);
+            p.address_bg = hex(mix(bg, 0xFFFFFF, 0.42));
+            p.toolbar_bg = hex(bg);
+            p.card_bg = hex(mix(bg, 0xFFFFFF, 0.36));
+            p.bar_bg = hex(mix(bg, 0xA2AEBD, 0.08));
+            p.tile_bg = hex(mix(bg, 0xFFFFFF, 0.28));
+            p.tile_hover = hex(mix(bg, 0xFFFFFF, 0.50));
+            p.border = hexa(0x8D9BB0, 0.32);
+            p.divider = hexa(0xFFFFFF, 0.70);
+            p.text = hex(ink);
+            p.text_secondary = hexa(ink, 0.70);
+            p.text_tertiary = hexa(ink, 0.48);
+            p.accent = hex(acc);
+            p.accent_text = if is_light(acc) { hex(0x16191D) } else { hex(0xFAFBFD) };
+            p.hover = hexa(ink, 0.045);
+            p.pressed = hexa(ink, 0.09);
+            p.selection = hexa(acc, 0.14);
+            p.selection_border = hexa(acc, 0.48);
+            p.tab_active = hex(mix(bg, 0xFFFFFF, 0.45));
+            p.liquid = false;
+            return;
+        }
+        let ink = 0xEEF1F6;
+        p.dark = true;
+        p.window_bg = hex(bg);
+        p.titlebar_bg = hex(bg);
+        p.sidebar_bg = hex(mix(bg, 0x000000, 0.14));
+        p.content_bg = hex(bg);
+        p.address_bg = hex(mix(bg, 0xFFFFFF, 0.045));
+        p.toolbar_bg = hex(bg);
+        p.card_bg = hex(mix(bg, 0xFFFFFF, 0.05));
+        p.bar_bg = hex(mix(bg, 0x000000, 0.14));
+        p.tile_bg = hex(mix(bg, 0xFFFFFF, 0.035));
+        p.tile_hover = hex(mix(bg, 0xFFFFFF, 0.075));
+        p.border = hexa(0xFFFFFF, 0.075);
+        p.divider = hexa(0x000000, 0.35);
+        p.text = hex(ink);
+        p.text_secondary = hexa(ink, 0.68);
+        p.text_tertiary = hexa(ink, 0.46);
+        p.accent = hex(acc);
+        p.accent_text = if is_light(acc) { hex(0x16191D) } else { hex(0xFAFBFD) };
+        p.hover = hexa(0xFFFFFF, 0.05);
+        p.pressed = hexa(0x000000, 0.24);
+        p.selection = hexa(acc, 0.18);
+        p.selection_border = hexa(acc, 0.52);
+        p.tab_active = hex(mix(bg, 0xFFFFFF, 0.06));
+        p.liquid = false;
+        return;
+    }
+
     if t.material == "paper" {
         let paper = parse_hex_rgb(&t.paper).unwrap_or(0xEFE8DA);
         let light = is_light(paper);
@@ -179,11 +240,19 @@ pub fn apply_palette(p: &mut crate::theme::Palette) {
     let card = mix(matte_bg, 0xFFFFFF, 0.085);
     let text = 0xF3F1F5;
 
+    let is_glass = matches!(t.material.as_str(), "glass" | "frost");
+    let full = t.full_glass.unwrap_or(true);
+    let ga = if is_glass {
+        let base_a = if t.opacity > 0.01 { t.opacity as f32 } else if t.material == "frost" { 0.60 } else { 0.42 };
+        base_a.clamp(0.14, 0.96)
+    } else {
+        1.0
+    };
     p.dark = true;
-    p.window_bg = hex(matte_bg);
-    p.titlebar_bg = hex(matte_bg);
-    p.sidebar_bg = hex(sidebar);
-    p.content_bg = hex(content);
+    p.window_bg = hexa(matte_bg, ga);
+    p.titlebar_bg = hexa(matte_bg, ga);
+    p.sidebar_bg = hexa(sidebar, if is_glass && full { (ga + 0.04).min(1.0) } else { 1.0 });
+    p.content_bg = hexa(content, if is_glass && full { (ga + 0.06).min(1.0) } else { 1.0 });
     p.address_bg = hex(card);
     p.toolbar_bg = hex(matte_bg);
     p.card_bg = hex(card);
@@ -202,7 +271,7 @@ pub fn apply_palette(p: &mut crate::theme::Palette) {
     p.selection = hexa(acc, 0.18);
     p.selection_border = hexa(acc, 0.58);
     p.tab_active = hex(content);
-    p.liquid = false;
+    p.liquid = is_glass;
 }
 
 fn register_app() {
