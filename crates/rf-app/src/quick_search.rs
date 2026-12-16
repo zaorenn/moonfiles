@@ -59,7 +59,8 @@ const APPS_STALE: Duration = Duration::from_secs(300);
 /// The shortcut held now (None: none) and whether registering it failed.
 static HELD: Mutex<Option<(Option<String>, Option<rf_win::hotkey::HotkeyError>)>> = Mutex::new(None);
 
-static NO_HOTKEY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+// Disabled by default in MoonFiles so Alt+Space never collides with FoolMoon Launcher.
+static NO_HOTKEY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
 /// A side copy of rustyfiles (the taskbar preview) must not take the user's hotkey.
 pub fn disable_hotkey() {

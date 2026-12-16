@@ -19,6 +19,7 @@ mod background;
 mod cut_marks;
 pub mod bench;
 mod fast_start;
+mod foolmoon_bridge;
 mod bench_view;
 mod brand;
 mod settings_transfer;
@@ -1432,6 +1433,7 @@ pub fn main() {
         cx.on_keyboard_layout_change(actions::rebind).detach();
         keymap_editor::init(cx);
         theme::follow_system_accent(cx);
+        foolmoon_bridge::init(cx);
         if let Some(page) = &settings_arg {
             settings_view::open_place(settings_nav::place_from_arg(page), cx);
         }
