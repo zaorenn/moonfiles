@@ -2,7 +2,12 @@ use std::cmp::Ordering;
 use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
 use std::sync::OnceLock;
 
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
+
+/// Above this threshold, parallel multi-core sorting beats single-threaded sorting while keeping
+/// small folders free of thread-pool overhead.
+const PAR_SORT_THRESHOLD: usize = 2_048;
 
 use crate::entry::Entry;
 
@@ -174,8 +179,13 @@ impl SortSpec {
     }
 
     /// Sorts indices into `entries` (we sort indices, not entries, so re-sorting is cheap).
+    /// Uses multi-core Rayon parallel sorting on large folders (>= 2,048 items).
     pub fn sort_indices(&self, entries: &[Entry], idx: &mut [u32]) {
-        idx.sort_unstable_by(|&x, &y| self.compare(&entries[x as usize], &entries[y as usize]));
+        if idx.len() >= PAR_SORT_THRESHOLD {
+            idx.par_sort_unstable_by(|&x, &y| self.compare(&entries[x as usize], &entries[y as usize]));
+        } else {
+            idx.sort_unstable_by(|&x, &y| self.compare(&entries[x as usize], &entries[y as usize]));
+        }
     }
 
     /// [`sort_indices`](Self::sort_indices) with one rank per entry (`ranks[i]` for `entries[i]`;
@@ -185,7 +195,11 @@ impl SortSpec {
             return self.sort_indices(entries, idx);
         }
         let rank = |i: u32| ranks.get(i as usize).copied().unwrap_or(crate::sortkeys::NO_RANK);
-        idx.sort_unstable_by(|&x, &y| self.compare_ranked(&entries[x as usize], rank(x), &entries[y as usize], rank(y)));
+        if idx.len() >= PAR_SORT_THRESHOLD {
+            idx.par_sort_unstable_by(|&x, &y| self.compare_ranked(&entries[x as usize], rank(x), &entries[y as usize], rank(y)));
+        } else {
+            idx.sort_unstable_by(|&x, &y| self.compare_ranked(&entries[x as usize], rank(x), &entries[y as usize], rank(y)));
+        }
     }
 }
 
@@ -295,7 +309,11 @@ impl SortSpec {
         if then.is_empty() || self.key.needs_ranks() {
             return self.sort_indices(entries, idx);
         }
-        idx.sort_unstable_by(|&x, &y| self.compare_then(then, &entries[x as usize], &entries[y as usize]));
+        if idx.len() >= PAR_SORT_THRESHOLD {
+            idx.par_sort_unstable_by(|&x, &y| self.compare_then(then, &entries[x as usize], &entries[y as usize]));
+        } else {
+            idx.sort_unstable_by(|&x, &y| self.compare_then(then, &entries[x as usize], &entries[y as usize]));
+        }
     }
 }
 
