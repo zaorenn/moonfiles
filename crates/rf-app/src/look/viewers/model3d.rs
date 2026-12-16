@@ -358,7 +358,7 @@ fn rasterize(mesh: &Mesh, yaw: f32, pitch: f32, wireframe: bool, light_bg: bool)
     let l_key = Vec3(0.55, 0.72, 0.42).norm();
     let l_rim = Vec3(-0.6, 0.25, -0.75).norm();
 
-    let mut draw_line = |x0: f32, y0: f32, x1: f32, y1: f32, col: [u8; 3]| {
+    fn draw_line(bgra: &mut [u8], x0: f32, y0: f32, x1: f32, y1: f32, col: [u8; 3]) {
         let steps = (x1 - x0).abs().max((y1 - y0).abs()).min(1200.0) as i32;
         if steps <= 0 { return; }
         for s in 0..=steps {
@@ -370,7 +370,7 @@ fn rasterize(mesh: &Mesh, yaw: f32, pitch: f32, wireframe: bool, light_bg: bool)
                 bgra[i] = col[2]; bgra[i + 1] = col[1]; bgra[i + 2] = col[0]; bgra[i + 3] = 255;
             }
         }
-    };
+    }
 
     let step = if mesh.tris.len() > 60_000 { 2 } else { 1 };
     for tri in mesh.tris.iter().step_by(step) {
@@ -384,9 +384,9 @@ fn rasterize(mesh: &Mesh, yaw: f32, pitch: f32, wireframe: bool, light_bg: bool)
 
         if wireframe {
             let col = if light_bg { [145, 58, 42] } else { [229, 95, 98] };
-            draw_line(pa.0, pa.1, pb.0, pb.1, col);
-            draw_line(pb.0, pb.1, pc.0, pc.1, col);
-            draw_line(pc.0, pc.1, pa.0, pa.1, col);
+            draw_line(&mut bgra, pa.0, pa.1, pb.0, pb.1, col);
+            draw_line(&mut bgra, pb.0, pb.1, pc.0, pc.1, col);
+            draw_line(&mut bgra, pc.0, pc.1, pa.0, pa.1, col);
             continue;
         }
 
