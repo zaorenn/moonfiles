@@ -1510,31 +1510,10 @@ pub fn main() {
             let on = cx.global::<settings::Settings>().state_api;
             state_api::apply(on, cx);
         }
-        // updates from GitHub Releases (installed copies only)
-        installer::set_beta_updates(cx.global::<settings::Settings>().beta_updates);
-        installer::spawn_checks(cx, |cx| cx.refresh_windows());
-        // add-on updates: looked for in the background, offered in the status bar (or installed, when the user wants that)
-        if !bar_preview {
-            addons_page::start_checks(cx);
-        }
-        // The add-ons move out of rustyfiles' own folder, where an update ended them (see `addons::root`); HyperDownload's browser
-        // registration then names its new place. Otherwise that registration is written again only when an older rustyfiles
-        // wrote it without an extension id this one knows.
-        if std::env::var_os("RUSTYFILES_MULTI_INSTANCE").is_none() && !bar_preview {
-            let _ = std::thread::Builder::new().name("hd-host".into()).spawn(|| {
-                if addons::move_out_of_the_app_folder().iter().any(|id| id == hyperdownload::ID) {
-                    hyperdownload::register_host();
-                } else {
-                    hyperdownload::refresh_host_if_stale();
-                }
-                // (the windowed add-ons in Start, where a search finds them; installs from before had none)
-                addons::sync_start_entries();
-            });
-        }
-        // DirectLook ayrı süreç: önceden başlatılır ki ilk Boşluk beklemesin (testlerde değil)
-        if cx.global::<settings::Settings>().directlook_enabled && std::env::var_os("RUSTYFILES_MULTI_INSTANCE").is_none() && !bar_preview && !elevated_one_shot {
-            look::ipc::send(look::ipc::Msg::Wake, true);
-        }
+        // MoonFiles: updates, add-ons, and Alt+Space launcher are handled by FoolMoon Hub / Launcher,
+        // and DirectLook launches lazily on Space instead of pre-spawning an extra background process.
+        // This cuts idle RAM, thread count, and background network/CPU overhead.
+        let _ = (&bar_preview, &elevated_one_shot);
         // "Safely remove" / eject: let go of a drive when Windows asks (see rf_win::removal)
         {
             let (tx, mut rx) = futures::channel::mpsc::unbounded::<(char, std::sync::mpsc::Sender<()>)>();
@@ -1582,7 +1561,6 @@ pub fn main() {
         if !elevated_one_shot {
             background::init(cx);
         }
-        quick_search::init(cx);
         usb_hotkey::init(cx);
         // GPUI would quit by itself when the last window closes (QuitMode::Default on Windows):
         // that cut running copies in half and makes background mode impossible. We decide.

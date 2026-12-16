@@ -264,6 +264,30 @@ pub fn init(cx: &mut App) {
         .name("moonfiles-search-pipe".into())
         .spawn(serve_search_pipe)
         .ok();
+
+    // 4. Smart working-set trimmer: returns cold startup pages (fonts, locale JSONs, init buffers)
+    // to Windows after startup settles and periodically while idle.
+    #[cfg(windows)]
+    std::thread::Builder::new()
+        .name("moonfiles-ram-trim".into())
+        .spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(6));
+            trim_working_set();
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(90));
+                trim_working_set();
+            }
+        })
+        .ok();
+}
+
+#[cfg(windows)]
+fn trim_working_set() {
+    use windows::Win32::System::Memory::{SetProcessWorkingSetSizeEx, SETPROCESSWORKINGSETSIZEEX_FLAGS};
+    use windows::Win32::System::Threading::GetCurrentProcess;
+    unsafe {
+        let _ = SetProcessWorkingSetSizeEx(GetCurrentProcess(), usize::MAX, usize::MAX, SETPROCESSWORKINGSETSIZEEX_FLAGS(0));
+    }
 }
 
 #[cfg(windows)]
