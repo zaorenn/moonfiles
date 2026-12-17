@@ -204,6 +204,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use crate::settings::{self, BackdropPref};
+use crate::stone::Stone as _;
 use crate::t;
 use crate::theme::{self, Palette};
 
@@ -457,9 +458,7 @@ pub fn quick_setup(p: &Palette, width: f32, cx: &App) -> AnyElement {
         .p_4()
         .gap_2()
         .rounded(theme::RADIUS)
-        .bg(p.tile_bg)
-        .border_1()
-        .border_color(p.border)
+        .raised(p, 2, p.tile_bg)
         .child(
             h_flex()
                 .gap_2()

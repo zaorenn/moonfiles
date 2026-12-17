@@ -1,5 +1,4 @@
-//! MoonFiles' own look outside the interface: the wordmark (the logo beside the name, as outlines, from
-//! `assets/moonfiles-wordmark.svg`, made by `tools/make_wordmark.py`) and the brand fonts (Bricolage Grotesque for words,
+//! MoonFiles' own look outside the interface: the wordmark (the icon beside the name, `assets/moonfiles-wordmark.svg`) and the brand fonts (Bricolage Grotesque for words,
 //! Doto for the big numbers; `assets/fonts`, SIL OFL 1.1). The speed test card is drawn with them, and the About page shows the
 //! wordmark at its top. The fonts are read only by the card's SVG renderer, never loaded into the interface.
 
@@ -7,7 +6,7 @@ use std::sync::Arc;
 
 use gpui_kit::RenderImage;
 
-/// The wordmark's SVG: ink `#f2f0ec` for "rusty", ember for "files" and the logo's own colours.
+/// The wordmark's SVG: ink `#f2f0ec` for "Moon", red for "Files" and the icon's own colours.
 pub const WORDMARK: &str = include_str!("../assets/moonfiles-wordmark.svg");
 
 /// The ink the wordmark is made with (for a dark background).
@@ -33,7 +32,7 @@ fn view_box(svg: &str) -> Option<(f32, f32)> {
     (v.len() == 4).then(|| (v[2], v[3]))
 }
 
-/// The wordmark as an `<svg>` element to put inside another SVG, `height` tall with its top left at (`x`, `y`), "rusty" in `ink`.
+/// The wordmark as an `<svg>` element to put inside another SVG, `height` tall with its top left at (`x`, `y`), "Moon" in `ink`.
 pub fn wordmark_nested(x: f32, y: f32, height: f32, ink: &str) -> String {
     let body = WORDMARK.find("<svg").map(|i| &WORDMARK[i..]).unwrap_or(WORDMARK);
     let width = height * wordmark_aspect();
@@ -41,11 +40,14 @@ pub fn wordmark_nested(x: f32, y: f32, height: f32, ink: &str) -> String {
     body.replace(WORDMARK_INK, ink)
 }
 
-/// The wordmark drawn `height_px` pixels tall (device pixels), "rusty" in `ink`, ready for GPUI: BGRA, straight alpha.
+/// The wordmark drawn `height_px` pixels tall (device pixels), "Moon" in `ink`, ready for GPUI: BGRA, straight alpha.
 pub fn wordmark_image(height_px: u32, ink: &str) -> Option<Arc<RenderImage>> {
     use resvg::{tiny_skia, usvg};
     let svg = WORDMARK.replace(WORDMARK_INK, ink);
-    let tree = usvg::Tree::from_data(svg.as_bytes(), &usvg::Options::default()).ok()?;
+    let mut opts = usvg::Options::default();
+    let fonts = opts.fontdb_mut();
+    FONTS.iter().for_each(|f| fonts.load_font_data(f.to_vec()));
+    let tree = usvg::Tree::from_data(svg.as_bytes(), &opts).ok()?;
     let size = tree.size();
     let scale = height_px.max(1) as f32 / size.height();
     let width = (size.width() * scale).ceil() as u32;
@@ -78,6 +80,10 @@ mod tests {
         let img = super::wordmark_image(40, "#000000").expect("drawn");
         let size = img.size(0);
         assert_eq!(size.height.0, 40);
+        // the name is written, not left out for want of its font: its red is on the right
+        let (w, px) = (size.width.0 as usize, img.as_bytes(0).expect("pixels"));
+        let red = (0..40 * w).filter(|i| i % w > w * 7 / 10).filter(|i| px[i * 4 + 2] > 180 && px[i * 4] < 90 && px[i * 4 + 3] > 200).count();
+        assert!(red > 150, "{red} red pixels");
     }
 
     #[test]

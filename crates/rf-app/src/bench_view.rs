@@ -14,8 +14,9 @@ use gpui_kit::*;
 use parking_lot::Mutex;
 use rf_win::bench::{App as BenchApp, AppKind, Machine, OpenResult};
 
-use crate::bench::{AppRuns, OpenResults, OpenTest, Progress, Results};
-use crate::settings::{self, Settings};
+use crate::stone::Stone as _;
+use crate::bench::{OpenResults, OpenTest, Progress, Results};
+use crate::settings::Settings;
 use crate::t;
 use crate::theme::{self, Palette};
 
@@ -581,7 +582,7 @@ fn button(id: impl Into<ElementId>, p: &Palette, icon: L, label: impl Into<Share
         .rounded(theme::RADIUS_SM)
         .text_sm()
         .when(primary, |d| d.bg(p.accent).text_color(p.accent_text).hover(|s| s.opacity(0.9)))
-        .when(!primary, |d| d.bg(p.hover).border_1().border_color(p.border).hover(|s| s.bg(p.pressed)))
+        .when(!primary, |d| d.raised(p, 1, p.hover).hover(|s| s.bg(p.over())))
         .active(|s| s.opacity(0.8))
         .child(Icon::new(icon).size(px(14.)))
         .child(label.into())
@@ -590,7 +591,7 @@ fn button(id: impl Into<ElementId>, p: &Palette, icon: L, label: impl Into<Share
 }
 
 fn shell(p: &Palette) -> Div {
-    v_flex().w_full().rounded(theme::RADIUS).bg(p.hover).border_1().border_color(p.border)
+    v_flex().w_full().rounded(theme::RADIUS).raised(p, 1, p.hover)
 }
 
 pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
@@ -676,9 +677,7 @@ pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
                 .px_4()
                 .py_3()
                 .rounded(theme::RADIUS)
-                .border_1()
-                .border_color(p.border)
-                .bg(p.hover)
+                .raised(p, 1, p.hover)
                 .child(Icon::new(L::Zap).size(px(16.)).text_color(p.accent_ink))
                 .child(div().flex_1().min_w_0().text_sm().text_color(p.text).child(t!(
                     "Arka planda çalışma sizde kapalı, bu yüzden MoonFiles'ınız klasörleri bu testteki \"MoonFiles, arka planda\" satırından yavaş açıyor. Açarsanız o hızda açar."

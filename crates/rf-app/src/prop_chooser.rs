@@ -15,6 +15,7 @@ use gpui_kit::*;
 use rf_core::propcols::{self as pc, Category, ChooserRow, ChosenColumns};
 use rf_win::propcols::{Listing, PropInfo};
 
+use crate::stone::Stone as _;
 use crate::folder_view::prop_cols;
 use crate::t;
 use crate::theme::{self, Palette};
@@ -245,10 +246,7 @@ impl Render for ChooserView {
                     .h(px(520.))
                     .max_h(relative(0.9))
                     .rounded(theme::RADIUS)
-                    .bg(p.card_bg)
-                    .border_1()
-                    .border_color(p.border)
-                    .shadow_lg()
+                    .floats(p)
                     .overflow_hidden()
                     .text_color(p.text)
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())

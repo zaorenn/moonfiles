@@ -13,6 +13,7 @@ use rf_core::organize::rule::parse_ext_list;
 use rf_core::organize::summary::{SizeUnit, show_path};
 use rf_core::organize::{Action, Cmp, Condition, Dest, FileFact, FileKind, Join, NameOp, ProtectedPaths, Rule, RuleProblem, TEMPLATE_VARS, TimeField};
 
+use crate::stone::Stone as _;
 use crate::select_box::{Choice, select_box_fill, select_box_h};
 use crate::t;
 use crate::theme::{self, Palette};
@@ -526,14 +527,14 @@ fn button(id: &'static str, label: &'static str, primary: bool, p: &Palette) -> 
         .cursor_pointer()
         .tab_index(0)
         .when(primary, |d| d.bg(p.accent).text_color(p.accent_text).border_2().border_color(transparent_black()))
-        .when(!primary, |d| d.bg(p.hover).border_1().border_color(p.border))
+        .when(!primary, |d| d.raised(p, 1, p.hover))
         .when(primary, |d| d.hover(|s| p.dialog_primary_hover(s)).active(|s| s.bg(p.dialog_colored_button(p.accent, true))))
         .when(!primary, |d| d.hover(|s| s.bg(p.dialog_button_hover())).active(|s| s.bg(p.dialog_button_pressed())))
         .child(label)
 }
 
 fn input_box(input: &Entity<InputState>, p: &Palette) -> Div {
-    div().h(px(32.)).px_2().flex().items_center().rounded(theme::RADIUS_SM).bg(p.content_bg).border_1().border_color(p.border).child(crate::text_menu::input(input).appearance(false))
+    div().h(px(32.)).px_2().flex().items_center().rounded(theme::RADIUS_SM).sunk(p, 1, p.content_bg).child(crate::text_menu::input(input).appearance(false))
 }
 
 fn label(p: &Palette, text: &'static str) -> Div {
@@ -929,10 +930,7 @@ impl Render for EditorView {
                     .max_w(relative(0.95))
                     .max_h(relative(0.92))
                     .rounded(theme::RADIUS)
-                    .bg(p.card_bg)
-                    .border_1()
-                    .border_color(p.border)
-                    .shadow_lg()
+                    .floats(p)
                     .overflow_hidden()
                     .text_color(p.text)
                     .child(header)

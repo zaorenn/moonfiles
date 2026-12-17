@@ -14,6 +14,7 @@ use gpui_kit::*;
 use rf_core::format;
 use rf_core::recycle_bin::{self, BinSettings, BinSettingsEdit, BinSettingsStore, SaveError, SaveOutcome};
 
+use crate::stone::Stone as _;
 use crate::t;
 use crate::theme::{self, Palette};
 
@@ -187,9 +188,7 @@ impl Render for BinSettingsDialog {
                         .gap_2()
                         .p_3()
                         .rounded(theme::RADIUS_SM)
-                        .bg(p.content_bg)
-                        .border_1()
-                        .border_color(p.border)
+                        .sunk(p, 1, p.content_bg)
                         .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(format!("{}{size}", v.label)))
                         .child(
                             h_flex()
@@ -318,10 +317,7 @@ impl Render for BinSettingsDialog {
                     .max_w(relative(0.94))
                     .max_h(relative(0.92))
                     .rounded(theme::RADIUS)
-                    .bg(p.card_bg)
-                    .border_1()
-                    .border_color(p.border)
-                    .shadow_lg()
+                    .floats(p)
                     .overflow_hidden()
                     .text_color(p.text)
                     .child(div().flex_shrink_0().px_6().pt_6().pb_3().text_lg().font_weight(FontWeight::SEMIBOLD).child(t!("Geri Dönüşüm Kutusu ayarları")))

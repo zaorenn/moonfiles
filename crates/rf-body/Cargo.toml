@@ -1,0 +1,18 @@
+[package]
+name = "rf-body"
+description = "MoonFiles and Peek in one library: two programs, one copy of the code on the disk and in memory"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "moonfiles_core"
+crate-type = ["cdylib"]
+# (nothing to test here; rf-app holds the tests)
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+rf-app = { path = "../rf-app" }

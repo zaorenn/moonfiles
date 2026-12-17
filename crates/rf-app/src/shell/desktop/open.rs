@@ -7,7 +7,7 @@
 //!
 //! 1. THROUGH ITS PIPE. A running MoonFiles serves a named pipe (`rf_win::single_instance`) that every second launch writes its
 //!    argument to; the host writes the same line itself, at once, without starting a process. Before, every open started a new
-//!    `moonfiles.exe` (a large program: the loader, Velopack's start-up check, the panic log, GDI+ and the logger) that had to find
+//!    `moonfiles.exe` (a large program: the loader, the panic log, GDI+ and the logger) that had to find
 //!    the pipe and write the same line before the window could appear.
 //! 2. BY STARTING `moonfiles.exe <argument>` when nothing answers on the pipe (no main app runs): the start is a cold one, as a
 //!    shortcut's would be.

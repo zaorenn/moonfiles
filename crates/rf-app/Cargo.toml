@@ -5,14 +5,6 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
-[[bin]]
-name = "moonfiles"
-path = "src/main.rs"
-
-[[bin]]
-name = "peek"
-path = "src/bin/peek.rs"
-
 [dependencies]
 # the weather, the calendar feeds and the like
 # socks-proxy: a SOCKS5 proxy in ALL_PROXY is used, not refused (issue 1243: the update check failed with "Connection refused"). The
@@ -61,10 +53,11 @@ windows-registry = "0.6"
 windows.workspace = true
 
 [dev-dependencies]
+# src/pictures.rs draws the windows into files with the real renderer
+gpui-kit = { workspace = true, features = ["test-support"] }
+gpui_platform = { version = "=0.3.0", features = ["test-support"] }
 png = "0.18"
 flate2.workspace = true
 memchr = "2"
 zstd.workspace = true
 
-[target.'cfg(windows)'.build-dependencies]
-embed-resource = "3"

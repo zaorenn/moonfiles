@@ -19,6 +19,7 @@ use rf_core::format;
 use rf_core::transfer::{self as xfer, Outcome, Ring, Stage, Strip};
 use rf_win::fastcopy::Resolve;
 
+use crate::stone::Stone as _;
 use crate::settings::TransferProgress;
 use crate::status_center::{OpPhase, OpView, Ops, RingState};
 use crate::t;
@@ -263,7 +264,7 @@ fn text_button(id: impl Into<ElementId>, p: &Palette, label: impl Into<SharedStr
         .text_xs()
         .cursor_pointer()
         .when(primary, |d| d.bg(p.accent).text_color(p.accent_text).hover(|s| s.opacity(0.9)))
-        .when(!primary, |d| d.text_color(p.text).border_1().border_color(p.border).hover(|s| s.bg(p.hover)).active(|s| s.bg(p.pressed)))
+        .when(!primary, |d| d.text_color(p.text).raised(p, 1, p.card_bg).hover(|s| s.bg(p.hover)).active(|s| s.bg(p.pressed)))
         .child(label.into())
         .on_click(move |_, window, cx| {
             cx.stop_propagation();
@@ -555,10 +556,7 @@ fn card(ops: &Entity<Ops>, p: &Palette, v: &OpView) -> Stateful<Div> {
         .p_3()
         .gap_2()
         .rounded(theme::RADIUS)
-        .bg(p.card_bg)
-        .border_1()
-        .border_color(p.border)
-        .shadow_lg()
+        .floats(p)
         // the list behind must not take a click that lands on the card
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())

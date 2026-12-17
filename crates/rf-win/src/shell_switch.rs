@@ -100,7 +100,7 @@ pub const GUARD_EVENT: &str = "Local\\moonfiles-shellguard-escape";
 /// Whether a guard may be watching this session's shell: its event can be opened, or any `moonfiles-shellguard.exe` runs in this
 /// session. The process counts too because a guard Winlogon has just started makes its event only after it has started the app in
 /// the background (the sign-in of 2026-12-11: that app saw no event, started a second guard, the two shell hosts met, and the first
-/// guard fell back to Explorer with the Shell value deleted). After an update none runs at all: Velopack ends them all.
+/// guard fell back to Explorer with the Shell value deleted). Ended by hand, none runs at all.
 pub fn guard_running() -> bool {
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS};

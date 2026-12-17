@@ -13,6 +13,7 @@ use rf_core::organize::summary::show_path;
 use rf_core::organize::{Dest, Plan, Rule};
 
 use super::{RunSpec, Source};
+use crate::stone::Stone as _;
 use crate::t;
 use crate::theme::{self, Palette};
 
@@ -154,7 +155,7 @@ fn button(id: &'static str, label: &'static str, primary: bool, enabled: bool, p
         .text_sm()
         .tab_index(0)
         .when(primary, |d| d.bg(p.accent).text_color(p.accent_text).border_2().border_color(transparent_black()))
-        .when(!primary, |d| d.bg(p.hover).border_1().border_color(p.border))
+        .when(!primary, |d| d.raised(p, 1, p.hover))
         .when(enabled && primary, |d| d.cursor_pointer().hover(|s| p.dialog_primary_hover(s)).active(|s| s.bg(p.dialog_colored_button(p.accent, true))))
         .when(enabled && !primary, |d| d.cursor_pointer().hover(|s| s.bg(p.dialog_button_hover())).active(|s| s.bg(p.dialog_button_pressed())))
         .when(!enabled, |d| d.opacity(0.45))
@@ -422,10 +423,7 @@ impl Render for PreviewView {
                     .h(px(560.))
                     .max_h(relative(0.9))
                     .rounded(theme::RADIUS)
-                    .bg(p.card_bg)
-                    .border_1()
-                    .border_color(p.border)
-                    .shadow_lg()
+                    .floats(p)
                     .overflow_hidden()
                     .text_color(p.text)
                     .child(header)

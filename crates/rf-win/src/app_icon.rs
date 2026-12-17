@@ -9,14 +9,14 @@ use std::path::{Path, PathBuf};
 
 use crate::shortcut;
 
-/// The name Velopack gives the shortcuts (the package title).
-const LINK: &str = "moonfiles.lnk";
+/// The name of the shortcuts the installer makes; a pin takes it over.
+const LINK: &str = "MoonFiles.lnk";
 
 /// The places MoonFiles' shortcuts are kept in: the Start menu's programs, the desktop, the taskbar's pins.
 pub fn candidates() -> Vec<PathBuf> {
     let mut out = Vec::new();
     if let Some(appdata) = std::env::var_os("APPDATA").map(PathBuf::from) {
-        out.push(appdata.join(r"Microsoft\Windows\Start Menu\Programs").join(LINK));
+        out.push(appdata.join(r"Microsoft\Windows\Start Menu\Programs\FoolMoon").join(LINK));
         out.push(appdata.join(r"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar").join(LINK));
     }
     if let Some(desktop) = crate::desktop::items::user_desktop_dir() {

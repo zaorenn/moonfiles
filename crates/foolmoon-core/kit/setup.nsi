@@ -4,6 +4,7 @@
 ;   ID       the app's id in apps.json and in its named events   moonfiles
 ;   NAME     the name people see                                 MoonFiles
 ;   VERSION  1.3.0
+;   AUMID    the id Windows knows the app by                      FoolMoon.MoonFiles
 ;   EXE      the program a shortcut opens                        moonfiles.exe
 ;   DIR      its folder under %LOCALAPPDATA%\FoolMoon            MoonFiles
 ;   PAYLOAD  the folder whose content is installed
@@ -25,9 +26,12 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 !include MUI2.nsh
 !include FileFunc.nsh
+!include TextFunc.nsh
 !include LogicLib.nsh
 !include x64.nsh
 !include WinVer.nsh
+!include "Win\COM.nsh"
+!include "Win\Propkey.nsh"
 
 Name "${NAME}"
 OutFile "${OUT}"
@@ -137,6 +141,73 @@ Function ${un}Closed
   Quit
 FunctionEnd
 !macroend
+; Takes a file away. One that a running program holds (a library another program has loaded, the guard
+; of a session) cannot be deleted but can be renamed: it goes by another name until it is let go.
+!macro AWAY FILE
+  !define A ${__COUNTER__}
+  Delete "${FILE}.old"
+  ClearErrors
+  Delete "${FILE}"
+  IfErrors 0 gone_${A}
+    Rename "${FILE}" "${FILE}.old"
+    Delete /REBOOTOK "${FILE}.old"
+  gone_${A}:
+  ClearErrors
+  !undef A
+!macroend
+
+; Does WHAT to every line of a list. (Asking ${Errors} also clears it, so the end of the file is asked
+; for in one place only.)
+!macro EACH LIST WHAT
+  !define L ${__LINE__}
+  ClearErrors
+  FileOpen $1 "$INSTDIR\${LIST}.txt" r
+  IfErrors none_${L}
+  next_${L}:
+    ClearErrors
+    FileReadUTF16LE $1 $2
+    IfErrors end_${L}
+    ${TrimNewLines} $2 $2
+    StrCmp $2 "" next_${L}
+    !if "${WHAT}" == "AWAY"
+      !insertmacro AWAY "$INSTDIR\$2"
+    !else
+      ${WHAT} "$INSTDIR\$2"
+    !endif
+    Goto next_${L}
+  end_${L}:
+  FileClose $1
+  none_${L}:
+  ClearErrors
+  !undef L
+!macroend
+; The app's id on its shortcut: Windows shows an app's notifications, and keeps its pin and its windows
+; together, by it.
+!macro NAMED LINK
+  !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLink} r0 ""
+  ${If} $0 P<> 0
+    ${IUnknown::QueryInterface} $0 '("${IID_IPersistFile}",.r1)'
+    ${If} $1 P<> 0
+      ${IPersistFile::Load} $1 '("${LINK}", ${STGM_READWRITE})'
+      ${IUnknown::QueryInterface} $0 '("${IID_IPropertyStore}",.r2)'
+      ${If} $2 P<> 0
+        System::Call 'Oleaut32::SysAllocString(w "${AUMID}") i.r3'
+        System::Call '*${SYSSTRUCT_PROPERTYKEY}(${PKEY_AppUserModel_ID})p.r4'
+        System::Call '*${SYSSTRUCT_PROPVARIANT}(${VT_BSTR},,&i4 $3)p.r5'
+        ${IPropertyStore::SetValue} $2 '($4,$5)'
+        System::Call 'Oleaut32::SysFreeString(i $3)'
+        System::Free $4
+        System::Free $5
+        ${IPropertyStore::Commit} $2 ""
+        ${IUnknown::Release} $2 ""
+        ${IPersistFile::Save} $1 '("${LINK}",1)'
+      ${EndIf}
+      ${IUnknown::Release} $1 ""
+    ${EndIf}
+    ${IUnknown::Release} $0 ""
+  ${EndIf}
+!macroend
+
 !insertmacro LOCKED ""
 !insertmacro LOCKED "un."
 
@@ -158,20 +229,7 @@ Section
   Call Closed
   SetOutPath "$INSTDIR"
   ; what an older version left that this one no longer has
-  ${If} ${FileExists} "$INSTDIR\files.txt"
-    ClearErrors
-    FileOpen $1 "$INSTDIR\files.txt" r
-    ${DoUntil} ${Errors}
-      FileReadUTF16LE $1 $2
-      ${IfNot} ${Errors}
-        ${TrimNewLines} $2 $2
-        ${If} $2 != ""
-          Delete "$INSTDIR\$2"
-        ${EndIf}
-      ${EndIf}
-    ${Loop}
-    FileClose $1
-  ${EndIf}
+  !insertmacro EACH files AWAY
   Delete "$INSTDIR\uninstall.cmd"
   ClearErrors
   SetOverwrite try
@@ -202,6 +260,9 @@ Section
   ${If} ${Errors}
     CreateDirectory "$SMPROGRAMS\FoolMoon"
     CreateShortcut "$SMPROGRAMS\FoolMoon\${NAME}.lnk" "$INSTDIR\${EXE}"
+    Push $0
+    !insertmacro NAMED "$SMPROGRAMS\FoolMoon\${NAME}.lnk"
+    Pop $0
   ${EndIf}
   ClearErrors
   ${GetOptions} $0 "/R" $1
@@ -220,31 +281,9 @@ Section Uninstall
   Delete "$SMPROGRAMS\FoolMoon\${NAME}.lnk"
   RMDir "$SMPROGRAMS\FoolMoon"
   Delete "$DESKTOP\${NAME}.lnk"
-  ClearErrors
-  FileOpen $1 "$INSTDIR\files.txt" r
-  ${DoUntil} ${Errors}
-    FileReadUTF16LE $1 $2
-    ${IfNot} ${Errors}
-      ${TrimNewLines} $2 $2
-      ${If} $2 != ""
-        Delete "$INSTDIR\$2"
-      ${EndIf}
-    ${EndIf}
-  ${Loop}
-  FileClose $1
-  ClearErrors
+  !insertmacro EACH files AWAY
   ; folders from the deepest up; one with something of the user's in it stays
-  FileOpen $1 "$INSTDIR\folders.txt" r
-  ${DoUntil} ${Errors}
-    FileReadUTF16LE $1 $2
-    ${IfNot} ${Errors}
-      ${TrimNewLines} $2 $2
-      ${If} $2 != ""
-        RMDir "$INSTDIR\$2"
-      ${EndIf}
-    ${EndIf}
-  ${Loop}
-  FileClose $1
+  !insertmacro EACH folders RMDir
   Delete "$INSTDIR\files.txt"
   Delete "$INSTDIR\folders.txt"
   Delete "$INSTDIR\uninstall.exe"

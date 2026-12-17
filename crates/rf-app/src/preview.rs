@@ -1,6 +1,7 @@
 //! Preview / details pane: large thumbnail, text/code preview and file properties for the
 //! focused item. Content is read on background threads; nothing here blocks the UI.
 
+use crate::stone::Stone as _;
 use crate::t;
 use std::path::{Path, PathBuf};
 
@@ -1227,9 +1228,7 @@ fn render_extra_sized(p: &Palette, x: &Extra, tall: bool) -> AnyElement {
                 .p_2()
                 .gap_1()
                 .rounded(theme::RADIUS_SM)
-                .bg(p.tile_bg)
-                .border_1()
-                .border_color(p.border)
+                .raised(p, 2, p.tile_bg)
                 .child(div().text_xs().text_color(p.text_secondary).child(format!("{} — {}", t!("Arşiv içeriği"), crate::i18n::items(*total))))
                 .children(rows)
                 .into_any_element()
@@ -1460,9 +1459,7 @@ impl Preview {
                         .overflow_y_scroll()
                         .p_2()
                         .rounded(theme::RADIUS_SM)
-                        .bg(p.tile_bg)
-                        .border_1()
-                        .border_color(p.border)
+                        .raised(p, 2, p.tile_bg)
                         .text_xs()
                         // (right-to-left lines and Markdown blocks are drawn by `rtl_markdown`: the toolkit lays them out left to right)
                         .when(is_table(&e), |d| d.p_0().child(table_preview("pv-table", text, &e.ext, &p)))

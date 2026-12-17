@@ -1,5 +1,5 @@
 //! Whether this process runs from an MSIX package: the Microsoft Store edition (notes/design/2026-12-08-store-edition.md). Such a
-//! copy is updated by the Store, not by Velopack, and its writes to the user's registry go to a private copy unless the manifest
+//! copy is updated by the Store, not by FoolMoon, and its writes to the user's registry go to a private copy unless the manifest
 //! leaves a key out of that.
 
 use std::sync::OnceLock;
@@ -10,7 +10,7 @@ unsafe extern "system" {
     fn GetCurrentPackageFullName(len: *mut u32, name: *mut u16) -> i32;
 }
 
-/// The package's full name ("Publisher.App_1.2.0.0_x64__hash"), or None for a copy that is not packaged (Velopack, portable, a
+/// The package's full name ("Publisher.App_1.2.0.0_x64__hash"), or None for a copy that is not packaged (installed, portable, a
 /// build), where Windows answers APPMODEL_ERROR_NO_PACKAGE.
 pub fn full_name() -> Option<String> {
     let mut len = 0u32;

@@ -12,6 +12,7 @@ use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::stone::Stone as _;
 use crate::theme::{self, Palette};
 
 /// Button handler: gets the text box value (if any). `Err(message)` keeps the dialog open and
@@ -542,9 +543,7 @@ impl DialogView {
             .items_center()
             .justify_center()
             .rounded(theme::RADIUS_SM)
-            .border_1()
-            .border_color(p.border)
-            .bg(p.hover)
+            .raised(p, 1, p.hover)
             .text_color(p.text)
             .hover(|s| s.opacity(0.9))
             .active(|s| s.opacity(0.8))
@@ -615,7 +614,7 @@ impl DialogView {
 impl DialogView {
     /// The check boxes, in a list that scrolls past ten rows.
     fn check_list(&self, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
-        let mut list = v_flex().id("dlg-checks").max_h(px(300.)).overflow_y_scroll().rounded(theme::RADIUS_SM).border_1().border_color(p.border).bg(p.content_bg);
+        let mut list = v_flex().id("dlg-checks").max_h(px(300.)).overflow_y_scroll().rounded(theme::RADIUS_SM).sunk(p, 1, p.content_bg);
         for (i, c) in self.checks.iter().enumerate() {
             let on = c.on.get();
             let cell = c.on.clone();
@@ -686,9 +685,9 @@ impl Render for DialogView {
                     .cursor_pointer()
                     .bg(bg)
                     .text_color(fg)
-                    .when(b.kind == Kind::Normal && !keyed, |d| d.border_1().border_color(p.border))
+                    .when(b.kind == Kind::Normal && !keyed, |d| d.raised(p, 1, bg))
                     .when(b.kind != Kind::Normal && !keyed, |d| d.border_2().border_color(transparent_black()))
-                    .when(b.kind == Kind::Normal, |d| d.hover(|s| s.bg(normal_hover)).active(|s| s.bg(normal_pressed)))
+                    .when(b.kind == Kind::Normal, |d| if p.grooved() { d.hover(|s| s.bg(p.over())).active(|s| crate::stone::held(&p, s)) } else { d.hover(|s| s.bg(normal_hover)).active(|s| s.bg(normal_pressed)) })
                     .when(b.kind != Kind::Normal, |d| d.hover(|s| {
                         if b.kind == Kind::Primary {
                             p.dialog_primary_hover(s)
@@ -790,7 +789,7 @@ impl Render for DialogView {
                     .w(px(if self.rich.is_some() { RICH_W } else { PLAIN_W }))
                     // in a small window the body scrolls and the buttons stay in sight
                     .when(held, |d| d.max_h(window.viewport_size().height - px(24.)))
-                    .when(!windowed, |d| d.rounded(theme::RADIUS).bg(p.card_bg).border_1().border_color(p.border).shadow_lg())
+                    .when(!windowed, |d| d.rounded(theme::RADIUS).floats(p))
                     // a window of its own: the glass is its surface, with the popups' wash over it, and it is as tall as this card
                     .when(windowed, |d| {
                         let fill = self.glass.as_ref().map(|g| crate::glass_watch::panel_fill(p.dark, g.fallback())).unwrap_or(p.card_bg);
@@ -832,7 +831,7 @@ pub(crate) fn segmented(id: impl Into<SharedString>, options: &[SharedString], s
     let id: SharedString = id.into();
     let pick = Rc::new(pick);
     let (hover, pressed) = (p.dialog_button_hover(), p.dialog_button_pressed());
-    let mut seg = h_flex().p(px(2.)).gap(px(2.)).rounded(theme::RADIUS_SM).bg(p.content_bg).border_1().border_color(p.border);
+    let mut seg = h_flex().p(px(2.)).gap(px(2.)).rounded(theme::RADIUS_SM).sunk(p, 1, p.content_bg);
     for (oi, o) in options.iter().enumerate() {
         let on = oi == selected;
         let pick = pick.clone();

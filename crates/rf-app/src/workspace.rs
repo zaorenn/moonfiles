@@ -1,6 +1,7 @@
 //! Window chrome: title bar with tabs, toolbar (nav + breadcrumb/address + search),
 //! sidebar, active tab content, status bar.
 
+use crate::stone::Stone as _;
 use crate::t;
 use std::path::{Path, PathBuf};
 
@@ -3807,9 +3808,7 @@ impl Workspace {
                         .flex()
                         .items_center()
                         .rounded(theme::RADIUS_SM)
-                        .bg(p.hover)
-                        .border_1()
-                        .border_color(p.border)
+                        .raised(p, 1, p.hover)
                         // Only the opt-in typing mode takes vertical arrows from the filter input.
                         .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
                             let k = &ev.keystroke;
@@ -4270,7 +4269,7 @@ impl Workspace {
             return None;
         }
         let clear_sel = self.search_hist_sel == Some(history.len());
-        let mut list = v_flex().absolute().top(px(38.)).left_0().right_0().py_1().rounded(theme::RADIUS).bg(p.card_bg).border_1().border_color(p.border).shadow_lg();
+        let mut list = v_flex().absolute().top(px(38.)).left_0().right_0().py_1().rounded(theme::RADIUS).floats(p);
         let row = |id: ElementId| h_flex().id(id).mx_1().px_2().h(px(28.)).gap_2().items_center().rounded(theme::RADIUS_SM).text_sm().hover(|s| s.bg(p.hover)).cursor_pointer();
         for (i, q) in history.into_iter().enumerate() {
             let query = q.clone();
@@ -4321,10 +4320,7 @@ impl Workspace {
             .right_0()
             .py_1()
             .rounded(theme::RADIUS)
-            .bg(p.card_bg)
-            .border_1()
-            .border_color(p.border)
-            .shadow_lg();
+            .floats(p);
         for (i, path) in self.addr_suggest.iter().enumerate() {
             let sel = self.addr_sel == Some(i);
             let target = path.clone();
@@ -4560,7 +4556,7 @@ impl Workspace {
                     .text_sm()
                     // while the tab moves (tabs open or close beside it, the window is resized) the scene paints the fill itself: the
                     // engine's lens would trail the tab (see glass::LensPhase)
-                    .when(active && (tab_lens.is_none() || crate::glass::lens_phase(self.glass_hwnd, crate::glass::SLOT_TAB) != crate::glass::LensPhase::Rest), |d| d.bg(p.tab_active))
+                    .when(active && (tab_lens.is_none() || crate::glass::lens_phase(self.glass_hwnd, crate::glass::SLOT_TAB) != crate::glass::LensPhase::Rest), |d| d.lifted(p, p.tab_active))
                     .when_some(tab_lens, |d, key| {
                         d.relative().child(crate::glass::lens_probe_shaped(
                             crate::glass::SLOT_TAB,
@@ -4862,9 +4858,7 @@ impl Workspace {
                 .gap_1p5()
                 .items_center()
                 .rounded(theme::RADIUS_SM)
-                .bg(p.hover)
-                .border_1()
-                .border_color(p.border)
+                .raised(p, 1, p.hover)
                 .text_xs()
                 .text_color(p.text_secondary)
                 .when(!popups_open, |d| d.tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Kayıtlı oturum")).build(w, cx)))
@@ -5116,7 +5110,7 @@ impl Workspace {
             .text_sm()
             .when(collapsed, |d| d.justify_center())
             .when(!collapsed, |d| d.px_2().gap_2())
-            .when(active, |d| d.bg(p.tab_active))
+            .when(active, |d| d.lifted(p, p.tab_active))
             .when(!active, |d| d.text_color(p.text_secondary).hover(|s| s.bg(p.hover)))
             .child(match shell_tab_icon {
                 Some(image) => img(image).size(px(14.)).flex_shrink_0().into_any_element(),
@@ -6190,8 +6184,8 @@ impl Workspace {
             .when(explorer_look, |d| d.rounded(theme::RADIUS))
             .when(!explorer_look, |d| d.rounded_full())
             .bg(if cx.global::<crate::settings::Settings>().accent_address_bar { theme::wash(p.content_bg, p.accent, theme::accent_wash_amount(p)) } else { p.content_bg })
-            .border_1()
-            .border_color(if focused { p.accent } else { p.border })
+            .rim(p)
+            .when(focused, |d| d.border_color(p.accent))
             .relative()
             // the New Year's frost (seasonal.rs)
             .when(crate::seasonal::on(cx), |d| d.child(crate::seasonal::frost(if explorer_look { f32::from(theme::RADIUS) } else { 18. }, p.dark)))
@@ -10514,10 +10508,7 @@ impl Render for Workspace {
                         .h(relative(0.82))
                         .p_4()
                         .rounded(theme::RADIUS)
-                        .bg(p.card_bg)
-                        .border_1()
-                        .border_color(p.border)
-                        .shadow_lg()
+                        .floats(p)
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .child(ql)
                         .with_animation("ql-in", Animation::new(std::time::Duration::from_millis(140)).with_easing(ease_out_quint()), |el, t| {
@@ -10904,7 +10895,7 @@ impl Render for Workspace {
                             .flex_col()
                             // (compact: no margin and no round corners at the right and the bottom, only the edges that face the
                             // sidebar and the bars)
-                            .when(!windows_theme && !compact, |d| d.mr_2().rounded(theme::RADIUS).border_1().border_color(p.border))
+                            .when(!windows_theme && !compact, |d| d.mr_2().rounded(theme::RADIUS).rim(p))
                             .when(left_inset > 0., |d| d.ml_2())
                             .when(!windows_theme && compact, |d| d.rounded_tl(theme::RADIUS).border_l_1().border_t_1().border_color(p.border))
                             .children(content_commandbar)

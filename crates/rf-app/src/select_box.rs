@@ -16,6 +16,7 @@ use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::stone::Stone as _;
 use crate::glass_watch::{self, PopupGlass};
 use crate::liquid::{self, Glide};
 use crate::t;
@@ -105,7 +106,7 @@ fn field(id: impl Into<SharedString>, p: &Palette, label: impl Into<SharedString
             L::ChevronDown,
         )
     } else {
-        (base.px_3().rounded(theme::RADIUS_SM).bg(p.hover).border_1().border_color(p.border).hover(|s| s.border_color(p.text_tertiary)), L::ChevronsUpDown)
+        (base.px_3().rounded(theme::RADIUS_SM).raised(p, 1, p.hover).hover(|s| s.border_color(p.text_tertiary)), L::ChevronsUpDown)
     };
     field
         .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(label.into()))

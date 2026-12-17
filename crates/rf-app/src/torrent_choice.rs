@@ -15,6 +15,7 @@ use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::stone::Stone as _;
 use crate::t;
 use crate::theme::{self, Palette};
 
@@ -384,10 +385,7 @@ impl Render for ChoiceView {
                     .max_h(relative(0.9))
                     .max_w(relative(0.95))
                     .rounded(theme::RADIUS)
-                    .bg(p.card_bg)
-                    .border_1()
-                    .border_color(p.border)
-                    .shadow_lg()
+                    .floats(p)
                     .overflow_hidden()
                     .text_color(p.text)
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -416,7 +414,7 @@ impl Render for ChoiceView {
                             .child(div().flex_1())
                             .child(div().text_xs().text_color(p.text_secondary).child(summary)),
                     )
-                    .child(div().mx_4().flex_1().min_h_0().flex().flex_col().rounded(theme::RADIUS_SM).border_1().border_color(p.border).bg(p.content_bg).py_1().child(list))
+                    .child(div().mx_4().flex_1().min_h_0().flex().flex_col().rounded(theme::RADIUS_SM).sunk(p, 1, p.content_bg).py_1().child(list))
                     .child(
                         h_flex()
                             .p_4()

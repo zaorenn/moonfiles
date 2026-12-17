@@ -1,0 +1,65 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      # (the decoders' own tests want ffmpeg's samples and stay out: cargo test -p rustdecoder on a PC that has it)
+      - name: Tests
+        env:
+          # the tests keep their settings and the shared folder to themselves
+          MOONFILES_CONFIG_DIR: ${{ runner.temp }}\moonfiles-config
+          FOOLMOON_SHARED: ${{ runner.temp }}\foolmoon-shared
+        run: cargo test -p rf-core -p rf-archive -p rf-convert -p rf-glass -p rf-dialog -p rf-elevate -p rf-jxl -p rf-nearby -p rf-shellguard -p rf-app -p foolmoon-core
+
+      - name: Build
+        run: cargo build --release -p rf-door -p rf-body -p rf-dialog -p rf-shellguard -p rf-elevate
+
+      # What the program is made of and under which licences; stops on one that asks for more than its notice
+      - name: Gather the files
+        run: node scripts/payload.mjs target/release dist/moonfiles
+
+      - name: NSIS
+        shell: pwsh
+        run: if (-not (Test-Path 'C:/Program Files (x86)/NSIS/makensis.exe')) { winget install --id NSIS.NSIS -e --silent --accept-package-agreements --accept-source-agreements }
+
+      # A tag is only packed with the signature the launcher asks for (kit/pack.mjs stops without the key)
+      - name: Installer
+        env:
+          UPDATE_SIGNING_KEY: ${{ github.ref_type == 'tag' && secrets.UPDATE_SIGNING_KEY || '' }}
+        run: node crates/foolmoon-core/kit/pack.mjs dist/moonfiles dist/out
+
+      - name: Installed, opened, removed
+        shell: pwsh
+        run: crates/foolmoon-core/kit/try.ps1 -Setup (Get-ChildItem dist/out/*-setup.exe | Select-Object -First 1).FullName
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoonFiles-setup
+          path: dist/out/*
+          if-no-files-found: error

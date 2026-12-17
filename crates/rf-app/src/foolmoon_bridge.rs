@@ -79,26 +79,36 @@ pub fn ground(dark: bool) -> Option<Hsla> {
     worn().filter(|w| w.palette.dark == dark).map(|w| Hsla { a: 1., ..color(w.look.tokens.canvas) })
 }
 
-/// Raised out of the stone: 1 for a button, 2 for a card, 3 for something that floats just over the page. `None`: draw a border.
-pub fn raised(level: u8) -> Option<Vec<BoxShadow>> {
-    let w = worn()?;
+/// Raised out of the stone: 1 for a button, 2 for a card, 3 for something that floats just over the page; with the stone's colour there.
+/// `None` when `p` is not the worn look's, or is liquid glass: draw a hairline.
+pub fn raised(p: &Palette, level: u8) -> Option<(Hsla, Vec<BoxShadow>)> {
+    let w = worn_by(p)?;
     let r = &w.look.relief;
-    Some(shades(match level {
+    let by = match level {
         0 | 1 => &r.raise1,
         2 => &r.raise2,
         _ => &r.raise3,
-    }))
+    };
+    Some((solid(w.look.tokens.raise), shades(by)))
 }
 
 /// Pressed into the stone: 1 for a groove (a track, a field), 2 for a button held down.
-pub fn sunk(level: u8) -> Option<Vec<BoxShadow>> {
-    let w = worn()?;
-    Some(shades(if level < 2 { &w.look.relief.sink1 } else { &w.look.relief.sink2 }))
+pub fn sunk(p: &Palette, level: u8) -> Option<(Hsla, Vec<BoxShadow>)> {
+    let w = worn_by(p)?;
+    Some((solid(w.look.tokens.sunk), shades(if level < 2 { &w.look.relief.sink1 } else { &w.look.relief.sink2 })))
 }
 
 /// Menus, dialogs and cards over the page.
-pub fn floating() -> Option<Vec<BoxShadow>> {
-    worn().map(|w| shades(&w.look.relief.float))
+pub fn floating(p: &Palette) -> Option<Vec<BoxShadow>> {
+    worn_by(p).map(|w| shades(&w.look.relief.float))
+}
+
+fn worn_by(p: &Palette) -> Option<Arc<Worn>> {
+    worn().filter(|w| !p.liquid && w.palette.dark == p.dark)
+}
+
+fn solid(c: Color) -> Hsla {
+    Hsla { a: 1., ..color(c) }
 }
 
 fn shades(s: &[Shade]) -> Vec<BoxShadow> {
@@ -224,8 +234,8 @@ fn join(_: futures::channel::mpsc::UnboundedSender<News>) {}
 fn join(tx: futures::channel::mpsc::UnboundedSender<News>) {
     use crate::installer::ID;
     use foolmoon_core::{apps, call, pipe};
-    // a copy that is tried out beside the real one takes nobody's place
-    if ["MOONFILES_MULTI_INSTANCE", "MOONFILES_INSTANCE", "MOONFILES_CONFIG_DIR"].iter().any(|v| std::env::var_os(v).is_some()) {
+    // a copy that is tried out beside the real one takes nobody's place (MOONFILES_JOIN: unless just that is tried)
+    if std::env::var_os("MOONFILES_JOIN").is_none() && ["MOONFILES_MULTI_INSTANCE", "MOONFILES_INSTANCE", "MOONFILES_CONFIG_DIR"].iter().any(|v| std::env::var_os(v).is_some()) {
         return;
     }
     let _ = std::thread::Builder::new().name("foolmoon-join".into()).spawn(move || {

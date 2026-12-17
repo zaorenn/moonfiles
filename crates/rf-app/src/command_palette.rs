@@ -10,6 +10,7 @@ use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::stone::Stone as _;
 use crate::actions::*;
 use crate::theme::{self, Palette};
 
@@ -467,10 +468,7 @@ impl Render for CommandPalette {
                     .p_2()
                     .gap_2()
                     .rounded(theme::RADIUS)
-                    .bg(p.card_bg)
-                    .border_1()
-                    .border_color(p.border)
-                    .shadow_lg()
+                    .floats(p)
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
                         let n = this.rows();

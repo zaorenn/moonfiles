@@ -11,6 +11,7 @@ use rf_core::openrules::{self, OpenRule};
 
 use crate::settings::{self, Settings};
 use crate::settings_view::{button, card, card_body, section, shell, switch};
+use crate::stone::Stone as _;
 use crate::t;
 use crate::theme::{self, Palette};
 
@@ -23,9 +24,7 @@ fn small_button(id: impl Into<ElementId>, icon: L, tip: &'static str, p: &Palett
         .items_center()
         .justify_center()
         .rounded(theme::RADIUS_SM)
-        .border_1()
-        .border_color(p.border)
-        .bg(p.hover)
+        .raised(p, 1, p.hover)
         .cursor_pointer()
         .tab_index(0)
         .hover(|s| s.bg(p.pressed))

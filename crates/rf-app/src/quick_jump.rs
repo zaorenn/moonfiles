@@ -16,6 +16,7 @@ use gpui_kit::component::{Icon, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use crate::stone::Stone as _;
 use crate::bookmarks::Bookmark;
 use crate::theme::{self, Palette};
 
@@ -513,9 +514,7 @@ impl QuickJump {
                         .px_1p5()
                         .py_0p5()
                         .rounded(theme::RADIUS_SM)
-                        .bg(p.hover)
-                        .border_1()
-                        .border_color(p.border)
+                        .raised(p, 1, p.hover)
                         .text_xs()
                         .text_color(p.text_secondary)
                         .child(t),
@@ -608,10 +607,7 @@ impl Render for QuickJump {
                     .p_2()
                     .gap_2()
                     .rounded(theme::RADIUS)
-                    .bg(p.card_bg)
-                    .border_1()
-                    .border_color(p.border)
-                    .shadow_lg()
+                    .floats(p)
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
                         let n = this.row_count();

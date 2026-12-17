@@ -12,6 +12,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use gpui_platform_windows::hybrid;
 
+use crate::stone::Stone as _;
 use crate::fluent_menu::{self, Item, Menu, MenuIcon};
 use crate::select_box::{Choice, select_box};
 use crate::i18n::Lang;
@@ -667,11 +668,13 @@ pub(crate) fn switch(id: impl Into<ElementId>, p: &Palette, on: bool, toggle: im
             .px(px(3.))
             .items_center()
             .rounded_full()
-            .border_1()
             // Tab reaches the switch, Enter / Space flips it
             .tab_index(0)
-            .when(on, |d| d.bg(p.accent).border_color(p.accent).justify_end())
-            .when(!on, |d| d.border_color(p.text_secondary).hover(|s| s.bg(p.hover)))
+            .map(|d| match (on, p.grooved()) {
+                (true, _) => d.border_1().bg(p.accent).border_color(p.accent).justify_end(),
+                (false, true) => d.sunk(p, 1, p.hover),
+                (false, false) => d.border_1().border_color(p.text_secondary).hover(|s| s.bg(p.hover)),
+            })
             .child(div().size(px(12.)).rounded_full().bg(knob))
             .on_click(move |_, window, cx| toggle(window, cx))
             .into_any_element()
@@ -817,15 +820,13 @@ pub(crate) fn button(id: impl Into<ElementId>, p: &Palette, label: impl Into<Sha
         .flex()
         .items_center()
         .rounded(theme::RADIUS_SM)
-        .bg(p.hover)
-        .border_1()
-        .border_color(p.border)
+        .raised(p, 1, p.hover)
         .text_sm()
         .cursor_pointer()
         // Tab reaches the button, Enter / Space presses it
         .tab_index(0)
-        .hover(|s| s.bg(p.pressed))
-        .active(|s| s.opacity(0.8))
+        .hover(|s| s.bg(p.over()))
+        .active(|s| crate::stone::held(p, s))
         .child(label.into())
         .on_click(move |_, window, cx| run(window, cx))
         .into_any_element()
@@ -849,10 +850,8 @@ fn icon_button(id: impl Into<ElementId>, p: &Palette, icon: L, tip: impl Into<Sh
             .hover(move |s| s.bg(crate::liquid::dropdown_fill(dark, true)))
     } else {
         base.rounded(theme::RADIUS_SM)
-            .bg(p.hover)
-            .border_1()
-            .border_color(p.border)
-            .hover(|s| s.bg(p.pressed))
+            .raised(p, 1, p.hover)
+            .hover(|s| s.bg(p.over()))
     };
     styled
         .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(w, cx))
@@ -921,7 +920,7 @@ pub(crate) fn card_body_marked(p: &Palette, icon: L, title: SharedString, experi
 }
 
 pub(crate) fn shell(p: &Palette) -> Div {
-    v_flex().w_full().rounded(theme::RADIUS).bg(p.hover).border_1().border_color(p.border)
+    v_flex().w_full().rounded(theme::RADIUS).raised(p, 2, p.hover)
 }
 
 /// One setting row.
@@ -1234,9 +1233,7 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
                 .gap_1()
                 .items_center()
                 .rounded(theme::RADIUS_SM)
-                .bg(p.hover)
-                .border_1()
-                .border_color(p.border)
+                .raised(p, 1, p.hover)
                 .child(Icon::new(L::Search).size(px(14.)).flex_shrink_0().text_color(p.text_secondary))
                 .child(crate::text_menu::input(&search).appearance(false).cleanable(true)),
         );
@@ -3021,9 +3018,7 @@ pub(crate) fn slider_for(spec: SliderSpec, p: &Palette, value: u8, focus: FocusH
                     .left(relative(frac))
                     .size(px(THUMB))
                     .rounded_full()
-                    .bg(p.card_bg)
-                    .border_1()
-                    .border_color(p.border)
+                    .raised(p, 1, p.card_bg)
                     .child(div().m(px(4.)).size(px(8.)).rounded_full().bg(p.accent)),
             ),
         )
@@ -3118,9 +3113,7 @@ pub(crate) fn slider_frozen(p: &Palette, value: u8, max: u8) -> AnyElement {
                     .left(relative(frac))
                     .size(px(THUMB))
                     .rounded_full()
-                    .bg(p.card_bg)
-                    .border_1()
-                    .border_color(p.border)
+                    .raised(p, 1, p.card_bg)
                     .child(div().m(px(4.)).size(px(8.)).rounded_full().bg(p.text_secondary)),
             ),
         )
@@ -5641,15 +5634,13 @@ fn menu_button(id: &'static str, p: &Palette, label: impl Into<SharedString>, it
         .items_center()
         .gap_2()
         .rounded(theme::RADIUS_SM)
-        .bg(p.hover)
-        .border_1()
-        .border_color(p.border)
+        .raised(p, 1, p.hover)
         .text_sm()
         .cursor_pointer()
         // Tab reaches the button, Enter / Space opens the menu
         .tab_index(0)
-        .hover(|s| s.bg(p.pressed))
-        .active(|s| s.opacity(0.8))
+        .hover(|s| s.bg(p.over()))
+        .active(|s| crate::stone::held(p, s))
         .child(label.into())
         .child(Icon::new(L::ChevronDown).size(px(14.)).text_color(p.text_secondary))
         .child(canvas(move |b, _, _| seen.set(b), |_, _, _, _| {}).absolute().top_0().left_0().size_full())

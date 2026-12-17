@@ -8,6 +8,7 @@ use rf_core::organize::Rule;
 use rf_core::organize::summary::summary;
 
 use super::{Organizer, Problem};
+use crate::stone::Stone as _;
 use crate::settings_view::{button, card, card_body, section, shell, switch};
 use crate::t;
 use crate::theme::{self, Palette};
@@ -21,12 +22,10 @@ fn small_button(id: (&'static str, usize), icon: L, tip: &'static str, p: &Palet
         .items_center()
         .justify_center()
         .rounded(theme::RADIUS_SM)
-        .border_1()
-        .border_color(p.border)
-        .bg(p.hover)
+        .raised(p, 1, p.hover)
         .cursor_pointer()
         .tab_index(0)
-        .hover(|s| s.bg(p.pressed))
+        .hover(|s| s.bg(p.over()))
         .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(tip).build(w, cx))
         .child(Icon::new(icon).size(px(14.)))
         .on_click(move |_, window, cx| run(window, cx))

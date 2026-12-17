@@ -1,0 +1,22 @@
+[package]
+name = "rf-door"
+description = "moonfiles.exe and peek.exe: what Windows starts, names and pins; the work is in moonfiles_core.dll (crates/rf-body)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "moonfiles"
+path = "src/bin/moonfiles.rs"
+
+[[bin]]
+name = "peek"
+path = "src/bin/peek.rs"
+
+[build-dependencies]
+embed-resource = "3"
+
+# Tiny on purpose: std and three calls.
+[dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }

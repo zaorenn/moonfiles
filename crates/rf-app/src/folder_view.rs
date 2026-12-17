@@ -3,6 +3,7 @@
 //! Listing runs on a dedicated thread and streams batches back; the UI thread only
 //! merges batches and paints. Navigating away cancels the in-flight listing.
 
+use crate::stone::Stone as _;
 use crate::t;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -9855,9 +9856,7 @@ impl FolderView {
                         .px_3()
                         .py_1()
                         .rounded_full()
-                        .bg(p.card_bg)
-                        .border_1()
-                        .border_color(p.border)
+                        .raised(p, 1, p.card_bg)
                         .text_xs()
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(p.text)
@@ -10417,9 +10416,7 @@ impl FolderView {
                 .gap_2()
                 .min_w_0()
                 .rounded(theme::RADIUS)
-                .bg(p.tile_bg)
-                .border_1()
-                .border_color(p.border)
+                .raised(p, 2, p.tile_bg)
                 .cursor_pointer()
                 .hover(|s| s.bg(p.tile_hover))
         };
@@ -12651,9 +12648,7 @@ fn autoscroll_layer(anchor: Point<Pixels>, p: &Palette, cx: &mut Context<FolderV
                 .items_center()
                 .justify_center()
                 .rounded_full()
-                .bg(p.card_bg)
-                .border_1()
-                .border_color(p.border)
+                .raised(p, 1, p.card_bg)
                 .shadow_md()
                 .child(Icon::new(L::ChevronsUpDown).size(px(16.)).text_color(p.text_secondary)),
         ),

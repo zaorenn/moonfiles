@@ -1,9 +1,9 @@
 [workspace]
 resolver = "3"
-members = ["crates/rf-core", "crates/rf-win", "crates/rf-glass", "crates/rf-linux", "crates/rf-app", "crates/rf-nearby", "crates/rf-archive", "crates/rf-dialog", "crates/rf-shellguard", "crates/rf-elevate", "crates/rf-player", "crates/rustdecoder", "crates/rf-jxl", "crates/rf-convert", "crates/foolmoon-core", "tools/gpustress"]
+members = ["crates/rf-core", "crates/rf-win", "crates/rf-glass", "crates/rf-linux", "crates/rf-app", "crates/rf-body", "crates/rf-door", "crates/rf-nearby", "crates/rf-archive", "crates/rf-dialog", "crates/rf-shellguard", "crates/rf-elevate", "crates/rf-player", "crates/rustdecoder", "crates/rf-jxl", "crates/rf-convert", "crates/foolmoon-core", "tools/gpustress"]
 
 [workspace.package]
-version = "1.3.0-beta.2"
+version = "1.4.0-beta.1"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -209,7 +209,7 @@ debug = false
 # Iterating on optimized builds: release without LTO, incremental. A one-line change in rf-app
 # took 144 s with --release (thin LTO links the two exes) against ~10 s in dev (measured by the
 # rustbuilder session). Speed numbers and published builds still come from --release.
-#   cargo build --profile fast -p rf-app   →   target/fast/moonfiles.exe
+#   cargo build --profile fast -p rf-door -p rf-body   →   target/fast/moonfiles.exe
 [profile.fast]
 inherits = "release"
 lto = false

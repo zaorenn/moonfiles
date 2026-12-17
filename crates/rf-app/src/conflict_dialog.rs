@@ -14,6 +14,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use rf_win::fastcopy::{Conflict, Resolve};
 
+use crate::stone::Stone as _;
 use crate::select_box::{Choice, select_box};
 use crate::t;
 use crate::theme::{self, Palette};
@@ -359,9 +360,9 @@ fn button(p: &Palette, id: &'static str, text: &'static str, primary: bool) -> S
         .bg(if primary { p.accent } else { p.hover })
         .text_color(if primary { p.accent_text } else { p.text })
         .when(primary, |d| d.border_2().border_color(transparent_black()))
-        .when(!primary, |d| d.border_1().border_color(p.border))
+        .when(!primary, |d| d.raised(p, 1, p.hover))
         .when(primary, |d| d.hover(|s| p.dialog_primary_hover(s)).active(|s| s.bg(p.dialog_colored_button(p.accent, true))))
-        .when(!primary, |d| d.hover(|s| s.bg(p.dialog_button_hover())).active(|s| s.bg(p.dialog_button_pressed())))
+        .when(!primary, |d| if p.grooved() { d.hover(|s| s.bg(p.over())).active(|s| crate::stone::held(&p, s)) } else { d.hover(|s| s.bg(p.dialog_button_hover())).active(|s| s.bg(p.dialog_button_pressed())) })
         .child(text)
 }
 
@@ -453,10 +454,7 @@ impl Render for ConflictView {
                     .w(px(if self.each { 640. } else { 480. }))
                     .max_h(relative(0.85))
                     .rounded(theme::RADIUS)
-                    .bg(p.card_bg)
-                    .border_1()
-                    .border_color(p.border)
-                    .shadow_lg()
+                    .floats(p)
                     .overflow_hidden()
                     .text_color(p.text)
                     .child(

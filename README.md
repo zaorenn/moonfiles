@@ -1,14 +1,68 @@
-# MoonFiles
+<p align="center"><img src="crates/rf-app/assets/moonfiles-wordmark.svg" width="420" alt="MoonFiles"></p>
 
-Ultra-fast Windows file manager built in Rust & GPUI for the **FoolMoon Ecosystem**.
+<p align="center">A file manager for Windows, written in Rust, drawn on the graphics card. Part of FoolMoon.<br>
+<a href="#türkçe">Türkçe</a></p>
 
-Based on [gelenmedya/rustyfiles](https://github.com/gelenmedya/rustyfiles) (MIT License), streamlined and integrated with **FoolMoon Launcher**, **FoolMoon Notch**, and **FoolMoon Hub**:
+## What it does
 
-- **Zero shell overlap:** Built-in `rf-launcher` / dock binary is excluded and `Alt+Space` hotkey is disabled by default so it never conflicts with FoolMoon Launcher.
-- **Live Shared Theme Sync:** Automatically watches `%APPDATA%\FoolMoon\shared\theme.json` and syncs your active FoolMoon Studio accent & palette live.
-- **Instant Launcher Search Bridge:** Serves `\\.\pipe\FoolMoon.Files.Search` so FoolMoon Launcher (`Alt+Space`) queries MoonFiles' multi-drive Rust index directly with zero duplicate indexing.
-- **Full Power Preserved:** 0.1s 100k-file folders (`rf-core`), 10× faster RAR/7z/ZIP/ISO as folders (`rf-archive`), `Space` Quick Look (`rf-player` / `rustdecoder`), format conversion (`rf-convert`), and LAN sharing (`rf-nearby`).
+- **Folders open at once.** A folder of 100 000 files is read and sorted off the interface thread; scrolling never waits for a disk.
+- **Archives are folders.** zip, 7z, rar, tar, iso: open them, look inside, copy out of them.
+- **Peek.** Space on a file shows it: pictures, video, sound, PDF, text and code, Markdown, fonts, e-mail, 3D models.
+- **Search** over all drives from its own index. FoolMoon's launcher asks the same index, so nothing is indexed twice.
+- **Where the space goes.** A map of a drive, and the duplicates on it.
+- **Send to the next PC** over the local network, encrypted, without a cloud.
+- **A Dock**, if you want one in place of the taskbar. Off until you turn it on.
 
-## License
+## With the other FoolMoon apps
 
-MIT License — original work Copyright (c) 2026 Özer Güzel (gelenmedya), MoonFiles modifications Copyright (c) 2026 zaorenn. See [LICENSE](LICENSE).
+It wears the look chosen in FoolMoon (material, stone, accent) the moment it changes, opens what the launcher finds, and is updated from
+FoolMoon's Apps page. Without FoolMoon it has its own themes and works the same; it never asks the internet for anything by itself.
+
+## Install
+
+From FoolMoon → Apps, or with the installer from [Releases](https://github.com/zaorenn/moonfiles/releases). It installs for you alone, asks
+for no administrator, and gives everything in Windows back when you remove it.
+
+## Build
+
+Windows 10 or later, Rust (MSVC), Node for the packaging scripts.
+
+```powershell
+cargo build --release -p rf-door -p rf-body -p rf-dialog -p rf-shellguard -p rf-elevate
+node scripts/payload.mjs target/release dist/moonfiles
+node crates/foolmoon-core/kit/pack.mjs dist/moonfiles dist/out
+```
+
+`moonfiles.exe` and `peek.exe` are small doors (`crates/rf-door`) into one library (`crates/rf-body`), so the code is on the disk and in memory
+once. The windows can be drawn into files without showing them: `MOONFILES_PICTURES=<folder> cargo test -p rf-app --lib pictures -- --ignored`.
+
+New versions of rustyfiles come in through `scripts/rebrand.mjs`, which says how at its top.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). MoonFiles grows out of [rustyfiles](https://github.com/gelenmedya/rustyfiles) by Özer Güzel (gelenmedya), MIT; the
+copyright of that work stays with its author. The libraries it is built from, with their licences, are in `THIRD-PARTY-NOTICES.txt` beside the
+installed program.
+
+---
+
+## Türkçe
+
+Windows için, Rust ile yazılmış, ekran kartıyla çizilen bir dosya yöneticisi. FoolMoon'un parçası.
+
+- **Klasörler anında açılır.** 100 000 dosyalı bir klasör arayüzü bekletmeden okunur ve sıralanır.
+- **Arşivler klasördür.** zip, 7z, rar, tar, iso: aç, içine bak, içinden kopyala.
+- **Peek.** Dosyanın üstünde boşluk tuşu onu gösterir: resim, video, ses, PDF, metin ve kod, Markdown, yazı tipi, e-posta, 3B model.
+- **Arama** bütün sürücülerde, kendi dizininden. FoolMoon'un arama çubuğu da aynı dizine sorar; hiçbir şey iki kez dizinlenmez.
+- **Yer nereye gitti?** Sürücünün haritası ve içindeki kopyalar.
+- **Yandaki bilgisayara gönder**: yerel ağdan, şifreli, bulutsuz.
+- İstersen görev çubuğunun yerine **Dock**. Sen açana kadar kapalıdır.
+
+FoolMoon'da seçtiğin görünümü (malzeme, taş, vurgu) değiştiği anda giyer, arama çubuğunun bulduğunu açar, FoolMoon'un Uygulamalar sayfasından
+güncellenir. FoolMoon olmadan da kendi temalarıyla aynı şekilde çalışır; kendiliğinden internete hiçbir şey sormaz.
+
+**Kurulum:** FoolMoon → Uygulamalar ya da [Releases](https://github.com/zaorenn/moonfiles/releases) sayfasındaki kurucu. Yalnızca senin için
+kurulur, yönetici istemez; kaldırınca Windows'ta değiştirdiği her şeyi geri verir.
+
+**Lisans:** MIT. MoonFiles, Özer Güzel'in [rustyfiles](https://github.com/gelenmedya/rustyfiles) projesi (MIT) üzerine kuruludur; o işin telif hakkı
+kendisinindir. Kullanılan kitaplıklar ve lisansları kurulu programın yanındaki `THIRD-PARTY-NOTICES.txt` dosyasındadır.

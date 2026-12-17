@@ -1,6 +1,7 @@
 //! Status Center: in-app progress for copy/move/delete with cancel (Files' "StatusCenter").
 //! Work runs on its own thread; progress is throttled before it reaches the UI.
 
+use crate::stone::Stone as _;
 use crate::t;
 use std::path::Path;
 use std::sync::Arc;
@@ -2231,10 +2232,7 @@ pub fn render_flyout(ops: &Entity<Ops>, p: &Palette, top: Pixels, cx: &App) -> O
                     .w(px(400.))
                     .p_1()
                     .rounded(theme::RADIUS)
-                    .bg(p.card_bg)
-                    .border_1()
-                    .border_color(p.border)
-                    .shadow_lg()
+                    .floats(p)
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(
                         h_flex()
@@ -2924,7 +2922,7 @@ impl Render for ScView {
         v_flex()
             .size_full()
             // (the Acrylic window is the surface; a Windows without it gets the plain fill)
-            .when(self.explorer_style, |d| d.rounded(theme::RADIUS).bg(p.card_bg).border_1().border_color(p.border).shadow_lg())
+            .when(self.explorer_style, |d| d.rounded(theme::RADIUS).floats(p))
             .when(!self.explorer_style, |d| {
                 let fill = match &self.glass {
                     Some(g) => Some(crate::glass_watch::panel_fill(p.dark, g.fallback())),
@@ -3081,10 +3079,7 @@ pub fn update_toast(p: &Palette, picker: bool, dismissed: Option<&str>) -> Optio
                     .py_2()
                     .items_center()
                     .rounded(theme::RADIUS)
-                    .bg(p.card_bg)
-                    .border_1()
-                    .border_color(p.border)
-                    .shadow_lg()
+                    .floats(p)
                     // the pointer on the card is not on the row under it: no hover, no hover details from the list behind (user, 2026-12-04)
                     .occlude()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())

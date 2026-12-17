@@ -1,10 +1,10 @@
 //! MoonFiles is this session's shell, yet no guard runs: the guard is started again.
 //!
-//! WHY (the user's PC, 2026-12-11, MoonFiles as the shell): applying an update ends every process that runs from the install
-//! folder. That is Velopack's rule, and it ends rf-shellguard too, which is the session's shell. Velopack then starts only
-//! moonfiles.exe again, with no argument. The session was left with no shell. The main app saw no dock and started its own
+//! WHY (rustyfiles, 2026-12-11, as the shell): an update ended every process that ran from the install folder, rf-shellguard too,
+//! which is the session's shell, and then started only the main program again, with no argument. (FoolMoon's installer leaves the
+//! guard alone; it can still be ended by hand or crash.) The session was left with no shell. The main app saw no dock and started its own
 //! beside-Explorer dock. A guard started by hand afterwards had its shell host meet that dock, leave to it twice, and fall back to
-//! Explorer with the Shell value deleted. So the process Velopack starts last (this one, the main app) starts the guard again,
+//! Explorer with the Shell value deleted. So the main app starts the guard again,
 //! before it does anything else, and the dock is left to the guard's host (`dock::control::sync_process`).
 //! The same holds for any start of the main app while the session has lost its guard.
 

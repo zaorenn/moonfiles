@@ -30,6 +30,7 @@ use rf_core::{Entry, EntryKind, format};
 use rf_win::compat::Compat;
 use rf_win::fileinfo::{ARCHIVE, COMPRESSED, ENCRYPTED, Info, NOT_INDEXED};
 
+use crate::stone::Stone as _;
 use crate::image_cache::ImageCache;
 use crate::select_box::{Choice, select_box};
 use crate::t;
@@ -1420,9 +1421,7 @@ impl PropsView {
                             .h(px(14.))
                             .w_full()
                             .rounded(px(7.))
-                            .bg(p.hover)
-                            .border_1()
-                            .border_color(p.border)
+                            .raised(p, 1, p.hover)
                             .child(div().h_full().rounded(px(7.)).bg(used_color).w(relative(frac))),
                     )
                     .child(div().pb_1().text_xs().text_color(p.text_secondary).child(format!("{} {}", t!("Dolu:"), crate::i18n::pct(frac * 100.0))))
@@ -1877,9 +1876,7 @@ impl PropsView {
                 .px_4()
                 .py_3()
                 .rounded(theme::RADIUS)
-                .bg(p.card_bg)
-                .border_1()
-                .border_color(p.border)
+                .raised(p, 1, p.card_bg)
                 .items_center()
                 .text_sm()
                 .child(Icon::new(ok_icon).size(px(20.)).text_color(color))
@@ -2244,9 +2241,7 @@ fn card(p: &Palette, rows: Vec<AnyElement>) -> AnyElement {
         .px_4()
         .py_1()
         .rounded(theme::RADIUS)
-        .bg(p.card_bg)
-        .border_1()
-        .border_color(p.border)
+        .raised(p, 1, p.card_bg)
         .children(children)
         .into_any_element()
 }
@@ -2415,9 +2410,9 @@ impl Render for PropsView {
                 .text_sm()
                 .cursor_pointer()
                 .when(primary, |d| d.bg(p.accent).text_color(p.accent_text).border_2().border_color(transparent_black()))
-                .when(!primary, |d| d.bg(p.hover).border_1().border_color(p.border))
+                .when(!primary, |d| d.raised(p, 1, p.hover))
                 .when(primary, |d| d.hover(|s| p.dialog_primary_hover(s)).active(|s| s.bg(p.dialog_colored_button(p.accent, true))))
-                .when(!primary, |d| d.hover(|s| s.bg(p.dialog_button_hover())).active(|s| s.bg(p.dialog_button_pressed())))
+                .when(!primary, |d| if p.grooved() { d.hover(|s| s.bg(p.over())).active(|s| crate::stone::held(&p, s)) } else { d.hover(|s| s.bg(p.dialog_button_hover())).active(|s| s.bg(p.dialog_button_pressed())) })
                 .child(label)
         };
         let dirty = self.dirty(cx);

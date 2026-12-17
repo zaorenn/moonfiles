@@ -7,6 +7,7 @@
 //! The view renders only the 720x520 card; the caller positions it as an overlay.
 #![allow(dead_code)]
 
+use crate::stone::Stone as _;
 use crate::t;
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -602,10 +603,7 @@ impl Render for BulkRename {
             .h(px(520.))
             .rounded(px(12.))
             .overflow_hidden()
-            .bg(p.card_bg)
-            .border_1()
-            .border_color(p.border)
-            .shadow_lg()
+            .floats(p)
             .text_color(p.text)
             // Escape leaves, as in every other dialog (the inputs keep their other keys; a text
             // menu open over an input takes the first Escape for itself)

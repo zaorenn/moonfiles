@@ -159,7 +159,7 @@ pub fn islands(work: Rect, scale: f32, widths: Widths) -> Islands {
     islands_with(work, scale, widths, SIDE_HEIGHT)
 }
 
-/// The side islands' height for the setting "Yan adalar Dock kadar y�ksek olsun" (`side_tall`): the middle island's, or their own.
+/// The side islands' height for the setting "Yan adalar Dock kadar yüksek olsun" (`side_tall`): the middle island's, or their own.
 /// It is the height of their glass AT REST with the dock at its full height; while the dock is thin a tall side island is as low as
 /// the middle one (`thin::glass_height_px`, the app lowers the glass inside the window that this height made).
 pub fn side_height(tall: bool) -> f32 {

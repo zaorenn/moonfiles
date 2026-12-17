@@ -19,6 +19,9 @@ mod background;
 mod cut_marks;
 pub mod bench;
 mod foolmoon_bridge;
+mod stone;
+#[cfg(test)]
+mod pictures;
 mod bench_view;
 mod fast_start;
 mod brand;
@@ -1082,8 +1085,8 @@ pub fn main() {
         );
     }
 
-    // MoonFiles is this session's shell but its guard is gone (an update ends it): started again first (see `shell::lost_guard`).
-    // Only a start the user means (Velopack starts the app with no argument): never the background start, which a guard (or
+    // MoonFiles is this session's shell but its guard is gone (it was ended): started again first (see `shell::lost_guard`).
+    // Only a start the user means (no argument): never the background start, which a guard (or
     // Explorer) makes, and never a test copy.
     if std::env::var_os("MOONFILES_CONFIG_DIR").is_none() && std::env::var_os("MOONFILES_MULTI_INSTANCE").is_none() && !std::env::args().nth(1).is_some_and(|a| a.starts_with("--")) {
         std::thread::spawn(shell::lost_guard::restart_if_lost);

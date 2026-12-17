@@ -1,0 +1,9 @@
+MoonFiles grows out of rustyfiles
+    https://github.com/gelenmedya/rustyfiles
+    Copyright (c) 2026 Özer Güzel (gelenmedya), MIT License (LICENSE.txt)
+
+Libraries below that say MPL-2.0 (the Symphonia sound decoders, option-ext) are used as they are
+published, unchanged. Their source is at the addresses in the list and at https://crates.io under
+the name and version given; the licence itself is at https://mozilla.org/MPL/2.0/.
+
+The optical model of MoonGlass follows the numbers and formulas of amazing-glass (tomacco, MIT).

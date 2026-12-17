@@ -16,6 +16,7 @@ use gpui_kit::*;
 use rf_core::Location;
 use moonfiles_dialog::proto::{Mode, Request, Response, first_ext, read_msg, write_msg};
 
+use crate::stone::Stone as _;
 use crate::folder_view::FolderView;
 use crate::settings::DialogPlacement;
 use crate::t;
@@ -204,10 +205,8 @@ fn windows_dialog_button(s: &PickSession, p: &Palette, cx: &mut Context<Workspac
             .justify_center()
             .rounded(theme::RADIUS_SM)
             .cursor_pointer()
-            .border_1()
-            .border_color(p.border)
-            .bg(p.card_bg)
-            .hover(|d| d.bg(p.hover))
+            .raised(p, 1, p.card_bg)
+            .hover(|d| d.bg(p.over()))
             .child(Icon::new(L::AppWindow).size(px(16.)).text_color(p.text_secondary))
             .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(w, cx))
             .on_click(cx.listener(|ws, _, window, cx| use_windows_dialog(ws, window, cx)))
@@ -248,10 +247,8 @@ fn start_pin(ws: &Workspace, s: &PickSession, p: &Palette, cx: &mut Context<Work
             .justify_center()
             .rounded(theme::RADIUS_SM)
             .cursor_pointer()
-            .border_1()
-            .border_color(p.border)
-            .bg(p.card_bg)
-            .hover(|d| d.bg(p.hover))
+            .raised(p, 1, p.card_bg)
+            .hover(|d| d.bg(p.over()))
             .child(Icon::new(L::Pin).size(px(16.)).text_color(if here { accent } else { icon_color }))
             .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(w, cx))
             .on_click(move |_, _, cx| {
@@ -910,10 +907,7 @@ fn suggestions(s: &Rc<PickSession>, p: &Palette) -> Option<AnyElement> {
         .right_0()
         .py_1()
         .rounded(theme::RADIUS)
-        .bg(p.card_bg)
-        .border_1()
-        .border_color(p.border)
-        .shadow_lg()
+        .floats(p)
         .children(rows);
     Some(deferred(list).with_priority(2).into_any_element())
 }
@@ -1271,7 +1265,7 @@ pub(crate) fn footer(ws: &mut Workspace, s: &Rc<PickSession>, p: &Palette, windo
             .text_sm()
             .cursor_pointer()
             .when(primary, |d| d.bg(p.accent).text_color(p.accent_text).font_weight(FontWeight::SEMIBOLD).hover(|d| d.opacity(0.9)))
-            .when(!primary, |d| d.border_1().border_color(p.border).bg(p.card_bg).hover(|d| d.bg(p.hover)))
+            .when(!primary, |d| d.raised(p, 1, p.card_bg).hover(|d| d.bg(p.over())))
             .child(label)
     };
     // Two rows, as Windows' own dialog has them: the name over the whole width (it had what the type box and the buttons left over,
@@ -1287,9 +1281,7 @@ pub(crate) fn footer(ws: &mut Workspace, s: &Rc<PickSession>, p: &Palette, windo
         .px_2()
         .items_center()
         .rounded(theme::RADIUS_SM)
-        .bg(p.hover)
-        .border_1()
-        .border_color(p.border)
+        .raised(p, 1, p.hover)
         .child(div().flex_1().min_w_0().child(
             // (right-to-left names: the selection lit where the letters are, as in the other boxes, #2015)
             crate::rtl::selection(&s.name, rems(0.875), crate::text_menu::input(&s.name).appearance(false).prefix(prefix)),
@@ -1307,10 +1299,8 @@ pub(crate) fn footer(ws: &mut Workspace, s: &Rc<PickSession>, p: &Palette, windo
         .justify_center()
         .rounded(theme::RADIUS_SM)
         .cursor_pointer()
-        .border_1()
-        .border_color(p.border)
-        .bg(p.card_bg)
-        .hover(|d| d.bg(p.hover))
+        .raised(p, 1, p.card_bg)
+        .hover(|d| d.bg(p.over()))
         .child(Icon::new(L::FolderOpen).size(px(16.)).text_color(p.text_secondary))
         .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Quick jump (Ctrl+G)")).build(w, cx))
         .on_click(cx.listener(|ws, _, window, cx| ws.toggle_quick_jump(window, cx)));
