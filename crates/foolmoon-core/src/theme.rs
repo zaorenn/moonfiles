@@ -184,11 +184,13 @@ pub enum Material {
     Ceramic,
     Titanium,
     Paper,
+    /// Liquid glass in daylight: a pale, clear pane with a bright edge.
+    Crystal,
 }
 impl Material {
-    pub const ALL: [Material; 7] = [Material::Moonstone, Material::Glass, Material::Frost, Material::Obsidian, Material::Ceramic, Material::Titanium, Material::Paper];
+    pub const ALL: [Material; 8] = [Material::Moonstone, Material::Glass, Material::Frost, Material::Obsidian, Material::Ceramic, Material::Titanium, Material::Paper, Material::Crystal];
     pub fn id(self) -> &'static str {
-        ["moonstone", "glass", "frost", "obsidian", "ceramic", "titanium", "paper"][self as usize]
+        ["moonstone", "glass", "frost", "obsidian", "ceramic", "titanium", "paper", "crystal"][self as usize]
     }
     pub fn of(id: &str) -> Option<Material> {
         Material::ALL.into_iter().find(|m| m.id() == id)
@@ -243,6 +245,7 @@ fn recipe(m: Material) -> Recipe {
         Material::Obsidian => r(false, [0.148, 0.006], [-0.03, 0.03, -0.018], [0.4, 0.35, 0.9, 0., 0., 24., 12., 315.], Texture::Grain),
         Material::Ceramic => r(true, [0.918, 0.008], [-0.03, 0.022, -0.014], [0.6, 0.65, 0.6, 0.08, 0., 24., 14., 315.], Texture::Grain),
         Material::Titanium => r(false, [0.312, 0.005], [-0.05, 0.034, -0.022], [0.3, 0.25, 0.5, 0.5, 0., 24., 8., 300.], Texture::Brushed),
+        Material::Crystal => r(true, [0.952, 0.012], [-0.03, 0.02, -0.016], [0.3, 0.75, 0.85, 0.04, 0.38, 34., 16., 315.], Texture::Grain),
         Material::Paper => Recipe { hue: Some(1.45), ..r(true, [0.93, 0.02], [-0.028, 0.02, -0.012], [0.18, 0.4, 0.1, 0.6, 0., 20., 10., 315.], Texture::Paper) },
     }
 }
