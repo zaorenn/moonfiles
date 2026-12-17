@@ -358,7 +358,7 @@ impl<'a> Canvas<'a> {
                 continue;
             }
             for (t, f) in to.iter_mut().zip(from) {
-                *t = 0xFF00_0000 | ((f & 0xFF_00FF) * light >> 8 & 0xFF_00FF) | ((f & 0xFF00) * light >> 8 & 0xFF00);
+                *t = 0xFF00_0000 | ((((f & 0xFF_00FF) * light) >> 8) & 0xFF_00FF) | ((((f & 0xFF00) * light) >> 8) & 0xFF00);
             }
         }
     }
@@ -435,6 +435,7 @@ impl<'a> Canvas<'a> {
     /// A pane of liquid glass: what is behind it blurred and tinted, bent at the rim the way a thick
     /// edge bends it, and lit from one side. `behind` is the picture it lies on, `at` where this
     /// canvas' corner is on it.
+    #[allow(clippy::too_many_arguments)]
     pub fn glass(&mut self, r: &Rect, rad: f32, g: &Pane, behind: &Pic, at: (f32, f32), k: f32, alpha: f32) {
         const S: i32 = 4;
         // blurred once, small: a quarter of the size is all a blur keeps
@@ -534,6 +535,7 @@ pub enum Mark {
 
 impl Canvas<'_> {
     /// A sign in a square of `size` with its corner at `x`, `y`.
+    #[allow(clippy::too_many_arguments)]
     pub fn sign(&mut self, marks: &[Mark], x: f32, y: f32, size: f32, w: f32, ink: Color, red: Color) {
         let k = size / 24.;
         let (mut plain, mut hot) = (Vec::new(), Vec::new());
