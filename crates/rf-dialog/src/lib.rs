@@ -584,6 +584,7 @@ mod com {
             trace("SetSite");
             unsafe { self.real.cast::<windows::Win32::System::Ole::IObjectWithSite>()?.SetSite(site.as_ref()) }
         }
+        #[allow(clippy::not_unsafe_ptr_arg_deref)] // windows-rs COM trait signature is not unsafe fn
         fn GetSite(&self, iid: *const GUID, out: *mut *mut c_void) -> Result<()> {
             trace("GetSite");
             unsafe { (Interface::vtable(&self.real.cast::<windows::Win32::System::Ole::IObjectWithSite>()?).GetSite)(Interface::as_raw(&self.real.cast::<windows::Win32::System::Ole::IObjectWithSite>()?), iid, out).ok() }
@@ -591,6 +592,7 @@ mod com {
     }
 
     impl IFileDialog_Impl for Dialog_Impl {
+        #[allow(clippy::not_unsafe_ptr_arg_deref)] // windows-rs COM trait signature is not unsafe fn
         fn SetFileTypes(&self, n: u32, specs: *const COMDLG_FILTERSPEC) -> Result<()> {
             trace("SetFileTypes");
             if specs.is_null() {
@@ -725,6 +727,7 @@ mod com {
             trace("Close");
             unsafe { self.real.Close(hr) }
         }
+        #[allow(clippy::not_unsafe_ptr_arg_deref)] // windows-rs COM trait signature is not unsafe fn
         fn SetClientGuid(&self, guid: *const GUID) -> Result<()> {
             trace("SetClientGuid");
             if guid.is_null() {
