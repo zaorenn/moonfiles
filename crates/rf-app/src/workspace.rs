@@ -112,7 +112,7 @@ impl Render for TabDragPopupView {
         let leading: AnyElement = if self.windows_home {
             crate::icons::windows_home_icon(px(14.))
         } else {
-            Icon::new(self.icon).size(px(14.)).flex_shrink_0().text_color(p.accent).into_any_element()
+            Icon::new(self.icon).size(px(14.)).flex_shrink_0().text_color(p.accent_ink).into_any_element()
         };
         h_flex()
             .size_full()
@@ -4341,7 +4341,7 @@ impl Workspace {
                     .when(sel, |d| d.bg(p.selection))
                     .hover(|s| s.bg(p.hover))
                     .cursor_pointer()
-                    .child(Icon::new(L::Folder).size(px(14.)).text_color(p.accent))
+                    .child(Icon::new(L::Folder).size(px(14.)).text_color(p.accent_ink))
                     .children(alias_mode.then(|| crate::aliases::name_of(path)).flatten().map(|n| {
                         div().flex_shrink_0().font_weight(FontWeight::SEMIBOLD).child(format!("@{n}"))
                     }))
@@ -4868,7 +4868,7 @@ impl Workspace {
                 .text_xs()
                 .text_color(p.text_secondary)
                 .when(!popups_open, |d| d.tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Kayıtlı oturum")).build(w, cx)))
-                .child(Icon::new(L::Layers).size(px(13.)).text_color(p.accent))
+                .child(Icon::new(L::Layers).size(px(13.)).text_color(p.accent_ink))
                 .child(div().min_w_0().truncate().child(name))
         });
 
@@ -6125,7 +6125,7 @@ impl Workspace {
                 .bg(p.selection)
                 .text_xs()
                 .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Aramayı düzenle")).build(w, cx))
-                .child(Icon::new(L::Search).size(px(12.)).text_color(p.accent))
+                .child(Icon::new(L::Search).size(px(12.)).text_color(p.accent_ink))
                 .child(div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(q))
                 .child(
                     div()
@@ -6402,7 +6402,7 @@ impl Workspace {
                         .active(|s| s.bg(p.pressed))
                         .on_click(cx.listener(move |this, _, window, cx| run(this, window, cx)))
                 })
-                .when(look.icon(), |d| d.child(div().flex().when(accent_icons && enabled, |d| d.text_color(p.accent)).child(toolbar_icon(icon))))
+                .when(look.icon(), |d| d.child(div().flex().when(accent_icons && enabled, |d| d.text_color(p.accent_ink)).child(toolbar_icon(icon))))
                 .children(word.map(|w| div().whitespace_nowrap().child(w)))
         };
         let hidden_shown = self.active_tab().read(cx).filter.show_hidden;
@@ -6432,7 +6432,7 @@ impl Workspace {
                 .text_sm()
                 .text_color(if enabled { p.text } else { p.text_tertiary })
                 .when(!popups_open, |d| d.tooltip(move |w, cx| crate::preview::clear_of_preview(gpui_kit::component::tooltip::Tooltip::new(crate::i18n::t(tip)).build(w, cx), cx)))
-                .when(look.icon(), |d| d.child(div().flex().when(accent_icons && enabled, |d| d.text_color(p.accent)).child(toolbar_icon(icon))))
+                .when(look.icon(), |d| d.child(div().flex().when(accent_icons && enabled, |d| d.text_color(p.accent_ink)).child(toolbar_icon(icon))))
                 .children(label.map(|l| div().whitespace_nowrap().child(l)))
                 // (Explorer's "See more" has no arrow, issue 229; nor with Windows' pictures in the other look, issue 403)
                 .when(!(windows_icons && id == "cb-more"), |d| d.child(div().text_color(p.text_secondary).child(toolbar_icon(L::ChevronDown))))
@@ -6746,11 +6746,11 @@ impl Workspace {
                     .justify_center()
                     .rounded(theme::RADIUS_SM)
                     .tooltip(|w, cx| crate::preview::clear_of_preview(gpui_kit::component::tooltip::Tooltip::new(t!("Filtrele")).build(w, cx), cx))
-                    .when(filter_on, |d| d.bg(p.selection).text_color(p.accent))
+                    .when(filter_on, |d| d.bg(p.selection).text_color(p.accent_ink))
                     .when(!filter_on, |d| d.hover(|s| s.bg(p.hover)))
                     .when(can_filter, |d| d.on_click(cx.listener(|this, _, window, cx| this.toggle_filter_bar(window, cx))))
                     .when(!can_filter, |d| d.text_color(p.text_tertiary))
-                    .child(div().flex().when(accent_icons, |d| d.text_color(p.accent)).child(toolbar_icon(L::ListFilter)))
+                    .child(div().flex().when(accent_icons, |d| d.text_color(p.accent_ink)).child(toolbar_icon(L::ListFilter)))
                         .into_any_element()}),
                         "sort" => (!windows_theme && on("sort")).then(|| drop("cb-sort", L::ArrowUpDown, None, "Sırala ve gruplandır", can_organize, look("sort"), cx, |_, _| crate::ctx_menu::BarMenu::Sort).into_any_element()),
                         "view" => (!windows_theme && on("view")).then(|| {
@@ -6770,9 +6770,9 @@ impl Workspace {
                     .justify_center()
                     .rounded(theme::RADIUS_SM)
                     .tooltip(|w, cx| crate::preview::clear_of_preview(gpui_kit::component::tooltip::Tooltip::new(t!("Önizleme bölmesi  (Alt+P)")).build(w, cx), cx))
-                    .when(preview_open, |d| d.bg(p.selection).text_color(p.accent))
+                    .when(preview_open, |d| d.bg(p.selection).text_color(p.accent_ink))
                     .when(!preview_open, |d| d.hover(|s| s.bg(p.hover)))
-                    .child(div().flex().when(accent_icons, |d| d.text_color(p.accent)).child(toolbar_icon(L::PanelRight)))
+                    .child(div().flex().when(accent_icons, |d| d.text_color(p.accent_ink)).child(toolbar_icon(L::PanelRight)))
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.toggle_preview(cx);
                     }))
@@ -6826,7 +6826,7 @@ impl Workspace {
                 .text_color(if enabled { p.text } else { p.text_tertiary })
                 .tooltip(move |w, cx| crate::preview::clear_of_preview(gpui_kit::component::tooltip::Tooltip::new(crate::i18n::t_tip(tip)).build(w, cx), cx))
                 .when(enabled, |d| d.hover(|s| s.bg(p.hover)).active(|s| s.bg(p.pressed)))
-                .child(div().flex().when(accent_icons && enabled, |d| d.text_color(p.accent)).child(toolbar_icon(icon)))
+                .child(div().flex().when(accent_icons && enabled, |d| d.text_color(p.accent_ink)).child(toolbar_icon(icon)))
                 .child(div().whitespace_nowrap().child(word))
         };
 
@@ -8599,7 +8599,7 @@ impl Workspace {
                 busy,
                 git: git.is_some(),
                 ide: ide_button.is_some(),
-                update: matches!(crate::installer::state(), crate::installer::State::Ready(_)) || crate::addons_page::update_waiting().is_some(),
+                update: matches!(crate::installer::state(), crate::installer::State::Ready(_)),
             };
             crate::transfer_view::strip(&self.ops, p, rf_core::transfer::strip_room(bar_w, held), cx)
         });
@@ -8664,7 +8664,7 @@ impl Workspace {
                             )
                     }))
                     .children(ide_button)
-                    // a downloaded update: one click restarts into it
+                    // a newer version is out: one click opens the page that installs it
                     .children(matches!(crate::installer::state(), crate::installer::State::Ready(_)).then(|| {
                         h_flex()
                             .id("update-ready")
@@ -8673,30 +8673,12 @@ impl Workspace {
                             .gap_1()
                             .items_center()
                             .rounded(theme::RADIUS_SM)
-                            .text_color(p.accent)
-                            .hover(|s| s.bg(p.hover))
-                            .child(Icon::new(L::RefreshCw).size(px(12.)))
-                            .child(t!("Güncelleme hazır"))
-                            .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Yeniden başlat ve güncelle")).build(w, cx))
-                            .on_click(|_, _, _| {
-                                std::thread::spawn(crate::installer::restart_to_update);
-                            })
-                    }))
-                    // an add-on's new version: one click installs it (Settings › Add-ons can do it by itself)
-                    .children(crate::addons_page::update_waiting().map(|what| {
-                        h_flex()
-                            .id("addon-update")
-                            .h(px(22.))
-                            .px_2()
-                            .gap_1()
-                            .items_center()
-                            .rounded(theme::RADIUS_SM)
-                            .text_color(p.accent)
+                            .text_color(p.accent_ink)
                             .hover(|s| s.bg(p.hover))
                             .child(Icon::new(L::ArrowDownToLine).size(px(12.)))
-                            .child(what)
-                            .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Eklentinin yeni sürümünü kur")).build(w, cx))
-                            .on_click(|_, _, cx| crate::addons_page::update_waiting_now(cx))
+                            .child(t!("Güncelleme var"))
+                            .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("FoolMoon'un Uygulamalar sayfasını aç")).build(w, cx))
+                            .on_click(|_, _, _| crate::family_page::open_page())
                     }))
                     .children(ms.filter(|_| in_folder && perf).map(|ms| format!("{ms} ms")))
                     .children(perf.then(|| render_backend_badge(p))),
@@ -10282,41 +10264,6 @@ impl Render for Workspace {
             .flatten();
         let status = self.render_statusbar(&p, strip_bar_w, cx);
         let picker_footer = self.picker.clone().map(|pk| crate::picker::footer(self, &pk, &p, window, cx));
-        let star_strip = (self.picker.is_none() && crate::installer::star_due(cx.global::<crate::settings::Settings>())).then(|| {
-            let action = |id: &'static str, label: &'static str, star: bool| {
-                div()
-                    .id(id)
-                    .px_2()
-                    .py_0p5()
-                    .rounded(theme::RADIUS_SM)
-                    .cursor_pointer()
-                    .when(star, |d| d.text_color(p.accent))
-                    .hover(|s| s.bg(p.hover))
-                    .child(label)
-                    .on_click(move |_, _, cx| {
-                        if star {
-                            std::thread::spawn(|| {
-                                let _ = rf_win::shell::open(std::path::Path::new(crate::installer::REPO));
-                            });
-                        }
-                        crate::settings::update(cx, |s| s.star_asked = true);
-                    })
-            };
-            h_flex()
-                .flex_shrink_0()
-                .px_3()
-                .py_1()
-                .gap_2()
-                .items_center()
-                .border_t_1()
-                .border_color(p.divider)
-                .text_xs()
-                .text_color(p.text_secondary)
-                .child(Icon::new(L::Star).size(px(12.)).text_color(p.accent))
-                .child(div().flex_1().child(t!("MoonFiles işinize yarıyor mu? GitHub'da bir yıldız, başkalarının da bulmasına yardım eder.")))
-                .child(action("star-yes", t!("Yıldız ver"), true))
-                .child(action("star-no", t!("Bir daha gösterme"), false))
-        });
         // one suggestion at a time, when something on screen showed it would help (suggest.rs); never while a copy runs
         // (something MoonFiles turned on by itself is said first, once, in place of a tip: notices.rs)
         let tip_strip = if self.picker.is_none() {
@@ -10327,51 +10274,6 @@ impl Render for Workspace {
         } else {
             None
         };
-        // now and then, a note from the author; its message changes each time it is answered
-        let donate_strip = (self.picker.is_none() && crate::installer::donate_due(cx.global::<crate::settings::Settings>())).then(|| {
-            let s = cx.global::<crate::settings::Settings>();
-            let all = crate::donate::messages(s.starts);
-            let message = all[s.donate_seen as usize % all.len()].clone();
-            let action = |id: &'static str, label: &'static str, kind: u8| {
-                div()
-                    .id(id)
-                    .px_2()
-                    .py_0p5()
-                    .flex_shrink_0()
-                    .rounded(theme::RADIUS_SM)
-                    .cursor_pointer()
-                    .when(kind == 0, |d| d.text_color(p.accent))
-                    .hover(|s| s.bg(p.hover))
-                    .child(label)
-                    .on_click(move |_, _, cx| {
-                        if kind == 0 {
-                            std::thread::spawn(|| {
-                                let _ = rf_win::shell::open(std::path::Path::new(crate::installer::DONATE));
-                            });
-                        }
-                        crate::settings::update(cx, |s| match kind {
-                            0 => crate::installer::donate_answered(s, true),
-                            1 => crate::installer::donate_answered(s, false),
-                            _ => s.donate_never = true,
-                        });
-                    })
-            };
-            h_flex()
-                .flex_shrink_0()
-                .px_3()
-                .py_1()
-                .gap_2()
-                .items_center()
-                .border_t_1()
-                .border_color(p.divider)
-                .text_xs()
-                .text_color(p.text_secondary)
-                .child(Icon::new(L::Coffee).size(px(12.)).text_color(p.accent))
-                .child(div().flex_1().min_w_0().child(message))
-                .child(action("coffee-yes", t!("Kahve ısmarla"), 0))
-                .child(action("coffee-later", t!("Sonra"), 1))
-                .child(action("coffee-no", t!("Bir daha gösterme"), 2))
-        });
         // Taskbar title follows the active folder. With a plain hyphen, as Windows' own titles have ("Downloads - File Explorer");
         // the em dash was the odd one out on the taskbar and in Alt+Tab (discussion 861).
         let title = format!("{} - MoonFiles", self.active_tab().read(cx).title(cx));
@@ -11018,8 +10920,6 @@ impl Render for Workspace {
                             // the floating card of a running operation (Settings → Aktarım ilerlemesi → Yüzen kart)
                             .children(cards)
                             .children(tip_strip)
-                            .children(star_strip)
-                            .children(donate_strip)
                             .when(show_statusbar, |d| d.child(status))
                             .children(picker_footer)
                             // Windows' own Open / Save keys in MoonFiles' dialog (issue 389): Alt+S saves, Alt+O opens (a folder dialog

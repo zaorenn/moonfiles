@@ -1117,9 +1117,9 @@ impl DesktopView {
             return bar.child(piece(t!("Yükleniyor…").to_string(), p.text_secondary));
         }
         if self.read_only() {
-            bar = bar.child(div().flex_shrink_0().font_weight(FontWeight::SEMIBOLD).text_color(p.accent).child(t!("Salt okunur önizleme")));
+            bar = bar.child(div().flex_shrink_0().font_weight(FontWeight::SEMIBOLD).text_color(p.accent_ink).child(t!("Salt okunur önizleme")));
         } else if self.backend.as_ref().is_some_and(|b| b.is_scratch()) {
-            bar = bar.child(div().flex_shrink_0().text_color(p.accent).child(t!("Deneme klasörü masaüstü yerine geçiyor")));
+            bar = bar.child(div().flex_shrink_0().text_color(p.accent_ink).child(t!("Deneme klasörü masaüstü yerine geçiyor")));
         }
         if let Some(n) = &self.notice {
             bar = bar.child(piece(n.clone(), p.danger));

@@ -223,7 +223,7 @@ fn side(p: &Palette, title: &str, size: u64, is_dir: bool, time: Option<SystemTi
         .text_color(p.text_secondary)
         .child(div().w(px(56.)).flex_shrink_0().child(title.to_string()))
         .child(div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(facts(size, is_dir, time)))
-        .when(newer, |d| d.child(div().flex_shrink_0().px_1().rounded(px(3.)).bg(p.hover).text_color(p.accent).child(t!("daha yeni"))))
+        .when(newer, |d| d.child(div().flex_shrink_0().px_1().rounded(px(3.)).bg(p.hover).text_color(p.accent_ink).child(t!("daha yeni"))))
 }
 
 fn newer_flags(c: &Conflict) -> (bool, bool) {
@@ -426,7 +426,7 @@ impl Render for ConflictView {
                     div()
                         .id("cf-newer")
                         .text_sm()
-                        .text_color(p.accent)
+                        .text_color(p.accent_ink)
                         .cursor_pointer()
                         .hover(|s| s.underline())
                         .child(t!("Yalnızca daha yenileri değiştir"))

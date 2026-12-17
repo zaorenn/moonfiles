@@ -427,7 +427,7 @@ pub(crate) fn strip(ops: &Entity<Ops>, p: &Palette, avail: f32, cx: &App) -> Opt
                 .rounded(theme::RADIUS_SM)
                 .child(
                     main()
-                        .child(Icon::new(L::CircleAlert).size(px(14.)).text_color(p.accent))
+                        .child(Icon::new(L::CircleAlert).size(px(14.)).text_color(p.accent_ink))
                         .child(words(question_text(v), p.text)),
                 )
                 .children(answer_buttons(ops, p, v))

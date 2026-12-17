@@ -2373,7 +2373,7 @@ fn render_op(ops: &Entity<Ops>, op: &OpState, p: &Palette, cx: &App) -> AnyEleme
                                 .items_center()
                                 .px_2()
                                 .rounded(theme::RADIUS_SM)
-                                .text_color(p.accent)
+                                .text_color(p.accent_ink)
                                 .cursor_pointer()
                                 .hover(|s| s.bg(p.pressed))
                                 .tab_index(0)
@@ -3011,68 +3011,42 @@ fn panel(ops: &Entity<Ops>, p: &Palette, cx: &App) -> Div {
         .child(body)
 }
 
-/// The app's own update, pinned at the top of the Status Center while it downloads and once it
-/// is ready (`None` otherwise).
+/// A newer MoonFiles, pinned at the top of the Status Center (`None`: nothing newer that FoolMoon knows of).
 fn update_row(p: &Palette) -> Option<AnyElement> {
-    use crate::installer::State;
-    let store = matches!(crate::installer::state(), State::StoreUpdate);
-    let (title, detail, pct, ready) = match crate::installer::state() {
-        State::Downloading(v, pct) => (t!("MoonFiles {v} indiriliyor").replace("{v}", &v), crate::i18n::pct(pct as f32), Some(pct), false),
-        State::Ready(v) => (t!("MoonFiles {v} hazır").replace("{v}", &v), t!("Yeniden başlatınca kurulur").to_string(), None, true),
-        // (the Store edition: told here too; its button opens the Store page instead of restarting)
-        State::StoreUpdate => (t!("Microsoft Store'da yeni sürüm var.").to_string(), String::new(), None, true),
-        _ => return None,
-    };
+    let crate::installer::State::Ready(v) = crate::installer::state() else { return None };
     Some(
-        v_flex()
+        h_flex()
             .mx_1()
             .mb_1()
             .px_3()
             .py_2p5()
-            .gap_2()
+            .gap_3()
+            .items_center()
             .rounded(theme::RADIUS_SM)
             .bg(p.selection)
-            .border_1()
-            .border_color(p.accent)
+            .child(Icon::new(L::ArrowDownToLine).size(px(16.)).text_color(p.accent_ink))
             .child(
-                h_flex()
-                    .gap_3()
-                    .items_center()
-                    .child(Icon::new(if ready { L::RefreshCw } else { L::Download }).size(px(16.)).text_color(p.accent))
-                    .child(
-                        v_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(title))
-                            .child(div().text_xs().text_color(p.text_secondary).child(detail)),
-                    )
-                    .when(ready, |d| {
-                        d.child(
-                            div()
-                                .id("sc-update-restart")
-                                .px_3()
-                                .py_1()
-                                .rounded(theme::RADIUS_SM)
-                                .bg(p.accent)
-                                .text_color(p.accent_text)
-                                .text_xs()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .cursor_pointer()
-                                .hover(|s| s.opacity(0.9))
-                                .child(if store { t!("Microsoft Store'da aç") } else { t!("Yeniden başlat") })
-                                .on_click(move |_, _, cx| {
-                                    if store {
-                                        cx.open_url(crate::settings_view::STORE_PAGE);
-                                    } else {
-                                        std::thread::spawn(crate::installer::restart_to_update);
-                                    }
-                                }),
-                        )
-                    }),
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(t!("MoonFiles {v} çıktı").replace("{v}", &v)))
+                    .child(div().text_xs().text_color(p.text_secondary).child(t!("FoolMoon indirir, denetler ve kurar"))),
             )
-            .children(pct.map(|pct| {
-                div().h(px(3.)).w_full().rounded_full().bg(p.pressed).child(div().h_full().rounded_full().bg(p.accent).w(relative((pct as f32 / 100.).clamp(0.02, 1.0))))
-            }))
+            .child(
+                div()
+                    .id("sc-update-open")
+                    .px_3()
+                    .py_1()
+                    .rounded(theme::RADIUS_SM)
+                    .bg(p.accent)
+                    .text_color(p.accent_text)
+                    .text_xs()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .cursor_pointer()
+                    .hover(|s| s.opacity(0.9))
+                    .child(t!("Güncelle"))
+                    .on_click(|_, _, _| crate::family_page::open_page()),
+            )
             .into_any_element(),
     )
 }
@@ -3080,8 +3054,8 @@ fn update_row(p: &Palette) -> Option<AnyElement> {
 /// The version whose "update ready" toast was closed (it doesn't come back for that version).
 static TOAST_CLOSED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
-/// A small card at the bottom of the window once an update is downloaded: the version, Restart
-/// and Later. Slides in once; "Later" (or restarting) hides it for that version.
+/// A small card at the bottom of the window once a newer version is out: the version, a button to the page that installs it, and
+/// Later. Slides in once; "Later" hides it for that version.
 pub fn update_toast(p: &Palette, picker: bool, dismissed: Option<&str>) -> Option<AnyElement> {
     let crate::installer::State::Ready(v) = crate::installer::state() else { return None };
     // file dialogs of other apps don't get it; a version put off with Later stays put off across starts (issue 2076)
@@ -3089,14 +3063,7 @@ pub fn update_toast(p: &Palette, picker: bool, dismissed: Option<&str>) -> Optio
         return None;
     }
     let ver = v.clone();
-    // an important fix (see `installer::IMPORTANT_MARK`): said so, in the danger colour, with a warning sign
-    let important = crate::installer::is_important(&v);
-    let (edge, sign) = if important { (p.danger, L::TriangleAlert) } else { (p.accent, L::RefreshCw) };
-    let (title, line) = if important {
-        (t!("Önemli güncelleme: MoonFiles {v}").replace("{v}", &v), t!("Önemli düzeltmeler içeriyor. Şimdi yeniden başlatın.").to_string())
-    } else {
-        (t!("MoonFiles {v} hazır").replace("{v}", &v), t!("Yeniden başlatınca kurulur").to_string())
-    };
+    let (title, line) = (t!("MoonFiles {v} çıktı").replace("{v}", &v), t!("FoolMoon indirir, denetler ve kurar"));
     Some(
         div()
             .absolute()
@@ -3116,13 +3083,12 @@ pub fn update_toast(p: &Palette, picker: bool, dismissed: Option<&str>) -> Optio
                     .rounded(theme::RADIUS)
                     .bg(p.card_bg)
                     .border_1()
-                    .border_color(edge)
-                    .when(important, |d| d.border_2())
+                    .border_color(p.border)
                     .shadow_lg()
                     // the pointer on the card is not on the row under it: no hover, no hover details from the list behind (user, 2026-12-04)
                     .occlude()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(Icon::new(sign).size(px(16.)).text_color(edge))
+                    .child(Icon::new(L::ArrowDownToLine).size(px(16.)).text_color(p.accent_ink))
                     .child(
                         v_flex()
                             .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(title))
@@ -3141,10 +3107,8 @@ pub fn update_toast(p: &Palette, picker: bool, dismissed: Option<&str>) -> Optio
                             .font_weight(FontWeight::SEMIBOLD)
                             .cursor_pointer()
                             .hover(|s| s.opacity(0.9))
-                            .child(t!("Yeniden başlat"))
-                            .on_click(|_, _, _| {
-                                std::thread::spawn(crate::installer::restart_to_update);
-                            }),
+                            .child(t!("Güncelle"))
+                            .on_click(|_, _, _| crate::family_page::open_page()),
                     )
                     .child(
                         div()
@@ -3159,7 +3123,7 @@ pub fn update_toast(p: &Palette, picker: bool, dismissed: Option<&str>) -> Optio
                             .child(t!("Sonra"))
                             .on_click(move |_, window, cx| {
                                 *TOAST_CLOSED.lock().unwrap() = Some(ver.clone());
-                                // remembered, so the next start does not apply this version by itself (issue 2076)
+                                // remembered, so the next start does not bring it up again (issue 2076)
                                 crate::settings::update(cx, |s| s.dismissed_update = Some(ver.clone()));
                                 window.refresh();
                             }),

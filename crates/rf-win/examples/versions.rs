@@ -15,7 +15,7 @@ fn main() {
     let runs: usize = a.next().expect("runs").parse().unwrap();
     let cfg = std::env::temp_dir().join("rf-versions-cfg");
     let _ = std::fs::create_dir_all(&cfg);
-    let _ = std::fs::write(cfg.join("settings.toml"), "restore_session = false\nrun_in_background = false\nauto_update = false\nstar_asked = true\nstarts = 1\n");
+    let _ = std::fs::write(cfg.join("settings.toml"), "restore_session = false\nrun_in_background = false\nstarts = 1\n");
     let mut apps: Vec<(String, App)> = a
         .map(|s| {
             let (label, exe) = s.split_once('=').expect("label=exe");

@@ -294,7 +294,7 @@ impl Workspace {
         };
         let (icon, name): (AnyElement, SharedString) = match (&shown, pv.count) {
             (Some(b), 1) => (self.bookmark_icon(b, p, cx).0, b.name().to_string().into()),
-            (_, count) => (Icon::new(L::Bookmark).size(px(16.)).text_color(p.accent).into_any_element(), crate::i18n::items(count).into()),
+            (_, count) => (Icon::new(L::Bookmark).size(px(16.)).text_color(p.accent_ink).into_any_element(), crate::i18n::items(count).into()),
         };
         h_flex()
             .id("bookmark-hole")

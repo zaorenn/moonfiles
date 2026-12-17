@@ -23,10 +23,9 @@ mod bench_view;
 mod fast_start;
 mod brand;
 mod settings_transfer;
-mod donate;
 mod ferry;
 mod addons;
-mod addons_page;
+mod family_page;
 mod moonget;
 mod hd_history;
 mod downloads_view;
@@ -99,7 +98,6 @@ mod notices;
 mod settings_view;
 mod share;
 mod taskbar_preview;
-mod update_splash;
 mod shelf_view;
 mod status_center;
 mod stopped_drives;
@@ -129,7 +127,6 @@ mod rtl;
 pub(crate) mod toolbar_layout;
 mod theme;
 mod themes;
-mod themes_market;
 mod thumb_cache;
 mod workspace;
 
@@ -1040,13 +1037,13 @@ pub fn main() {
     if std::env::args().nth(1).as_deref() == Some(shell::probe::ARG) {
         std::process::exit(shell::probe::run());
     }
-    // Velopack (installer / updater): first, it may run an install hook and exit
+    // the uninstaller's `--leave`: everything goes back, and the process ends
     installer::startup();
     // A folder opened while MoonFiles already runs: handed over before anything else of the start is done (see `early_handover`)
     if early_handover() {
         return;
     }
-    // the id Velopack gives the Start menu / taskbar shortcuts: a pin survives updates
+    // the id the installer gives the Start menu shortcut: a pin survives updates
     rf_win::window::set_app_id(installer::window_app_id());
     install_panic_log();
     rf_win::shell::suppress_critical_error_dialogs();
@@ -1068,11 +1065,6 @@ pub fn main() {
     // count it as a crash; with `--log` the new one logs with that filter (kept in log-filter.txt until `--log=off`)
     if std::env::args().nth(1).as_deref() == Some("--shell-restart") {
         std::process::exit(shell_restart_cli(std::env::args().skip(2).collect()));
-    }
-    // a copy of this exe showing the update window while the installed one is replaced
-    if std::env::args().nth(1).as_deref() == Some(update_splash::ARG) {
-        update_splash::run();
-        return;
     }
     // The start at sign-in: the dock first, before anything of the app's own is prepared (see `dock::control::start_early`). One
     // line in the log says how long after Explorer this process came, so that a slow sign-in can be read from the log afterwards.
@@ -1496,6 +1488,7 @@ pub fn main() {
         ui_stall::start(cx);
         // (always on and cheap: a line in the log when the window stops answering for a second or more, issue 748)
         rf_win::ui_watch::start(if dock { "dock" } else { "file manager" });
+        foolmoon_bridge::start();
         cx.set_global({
             let mut s = settings::Settings::load();
             // (the shell's own dock runs with the Dock's switch on: issue 1085)
@@ -1538,7 +1531,7 @@ pub fn main() {
         cx.on_keyboard_layout_change(actions::rebind).detach();
         keymap_editor::init(cx);
         theme::follow_system_accent(cx);
-        foolmoon_bridge::init(cx);
+        foolmoon_bridge::init(!dock && !snip_only && !bar_preview && !desktop_preview && !switcher_preview && pick.is_none(), cx);
         if let Some(page) = &settings_arg {
             settings_view::open_place(settings_nav::place_from_arg(page), cx);
         }
@@ -1580,7 +1573,6 @@ pub fn main() {
             }
             None => {
                 installer::count_start(cx);
-                donate::refresh();
                 start_mark("opening the window");
                 let start = if explicit_this_pc {
                     start

@@ -58,7 +58,7 @@ const PAGES: [(Page, L, &str); 17] = [
     (Page::Look, L::Eye, "Peek"),
     (Page::Search, L::Search, "HyperSearch"),
     (Page::Ferry, L::Send, "Ferry"),
-    (Page::Addons, L::Package, "Eklenti mağazası"),
+    (Page::Addons, L::Moon, "FoolMoon"),
     (Page::Advanced, L::Wrench, "Gelişmiş"),
     (Page::Speed, L::Gauge, "Hız testi"),
     (Page::Organizer, L::WandSparkles, "Dosya düzenleyici"),
@@ -527,7 +527,7 @@ fn build_page(page: Page, p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyEle
         Page::Look => look(p, s, cx),
         Page::Ferry => crate::ferry::page(p, s, cx),
         Page::Search => quick_search_cards(p, s, cx),
-        Page::Addons => crate::addons_page::page(p, cx),
+        Page::Addons => crate::family_page::page(p, cx),
         // the developer tools are a part of Gelişmiş (they had a page of their own)
         Page::Advanced => {
             let mut v = advanced(p, s, cx);
@@ -555,7 +555,7 @@ pub fn page_from_arg(name: &str) -> Page {
         "filetypes" => Page::FileTypes,
         "hypersearch" => Page::Search,
         "advanced" => Page::Advanced,
-        "addons" => Page::Addons,
+        "addons" | "foolmoon" => Page::Addons,
         "about" => Page::About,
         _ => Page::Look,
     }
@@ -881,7 +881,7 @@ pub(crate) fn card_body(p: &Palette, icon: L, title: SharedString, desc: Option<
     card_body_marked(p, icon, title, false, desc, control)
 }
 
-/// [`card_body`], with the "Experimental" pill after the title when `experimental` (an add-on that says so in `addons.json`).
+/// [`card_body`], with the "Experimental" pill after the title when `experimental` (one that is still being tried).
 pub(crate) fn card_body_marked(p: &Palette, icon: L, title: SharedString, experimental: bool, desc: Option<SharedString>, control: Option<AnyElement>) -> Div {
     note_setting(&title, desc.as_deref());
     let marked = title.clone();
@@ -1199,10 +1199,6 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
     PAGE_SCROLL.with(|h| *h.borrow_mut() = Some(scroll.clone()));
     // (the page is built while its tab's view is drawn: that view)
     DESC_OWNER.with(|o| o.set(Some(window.current_view())));
-    if page == Some(Page::Addons) {
-        // (the store's theme search is an input, which needs the window)
-        crate::addons_page::ensure_search(window, cx);
-    }
     let s = cx.global::<Settings>().clone();
     let search = match ui(cx).search.clone() {
         Some(e) => e,
@@ -6487,163 +6483,22 @@ fn open_url(url: &'static str) {
     });
 }
 
-/// Update status and the button that fits it (Settings → About).
-fn update_card(p: &Palette, s: &Settings) -> AnyElement {
+/// Which version this is and, when a newer one is out, the button that leads to it (Settings → About).
+fn update_card(p: &Palette) -> AnyElement {
     use crate::installer::State;
-    let state = crate::installer::state();
-    let text = match &state {
-        State::NotInstalled => t!("Bu kopya kurulum programıyla kurulmadı: güncellemeleri GitHub'dan indirin.").to_string(),
-        State::Store => t!("Güncellemeleri Microsoft Store getirir.").to_string(),
-        State::StoreUpdate => t!("Microsoft Store'da yeni sürüm var.").to_string(),
-        State::Idle => t!("Güncellemeler GitHub'dan gelir.").to_string(),
-        State::Checking => t!("Denetleniyor…").to_string(),
-        State::UpToDate => t!("MoonFiles güncel.").to_string(),
-        State::Available(v) => format!("{} {v}", t!("Yeni sürüm var:")),
-        // (the percent sign where the language puts it: issue 1114, "%85" in a language that writes "85%")
-        State::Downloading(v, pct) => format!("{} {v} · {}", t!("İndiriliyor:"), crate::i18n::pct(*pct as f32)),
-        State::Ready(v) => format!("{} {v}. {}", t!("İndirildi:"), t!("Yeniden başlatınca uygulanır.")),
-        State::Failed(e) => format!("{} {e}", t!("Denetlenemedi:")),
+    let (icon, text, label) = match crate::installer::state() {
+        State::Ready(v) => (L::ArrowDownToLine, t!("MoonFiles {v} çıktı").replace("{v}", &v), t!("Güncelle")),
+        State::Idle => (L::RefreshCw, t!("FoolMoon yeni sürümü görünce burada haber verir. MoonFiles kendi başına internete çıkmaz.").to_string(), t!("Uygulamalar")),
     };
-    let control = match state {
-        State::NotInstalled => button("upd-web", p, t!("Sürümler sayfası"), |_, _| open_url(RELEASES_URL)),
-        // (the app's own page in the Store, Store ID 9N240DPGLG00: its updates are offered there)
-        State::Store => h_flex()
-            .gap_2()
-            .child(button("upd-check", p, t!("Güncellemeleri denetle"), |window, cx| {
-                check_updates_now(cx);
-                window.refresh();
-            }))
-            .child(button("upd-store", p, t!("Microsoft Store'da aç"), |_, _| open_url(STORE_PAGE)))
-            .into_any_element(),
-        State::StoreUpdate => button("upd-store", p, t!("Microsoft Store'da aç"), |_, _| open_url(STORE_PAGE)),
-        // Looking again stays possible here too: a release that came out after the download is taken instead, so the one restart
-        // lands on the newest version (the user, 2026-12-08: "there is no button to check again once a new version was found")
-        State::Ready(_) => h_flex()
-            .gap_2()
-            .child(button("upd-again", p, t!("Yeniden denetle"), |window, cx| {
-                check_updates_now(cx);
-                window.refresh();
-            }))
-            .child(button("upd-restart", p, t!("Yeniden başlat ve güncelle"), |_, _| {
-                std::thread::spawn(crate::installer::restart_to_update);
-            }))
-            .into_any_element(),
-        // (found while "Download updates automatically" is off: downloaded only when asked). Looking again stays possible: a newer
-        // release may have come out since (discussion 675: the card kept offering 1.0.5 while 1.0.6 was out)
-        State::Available(_) => h_flex()
-            .gap_2()
-            .child(button("upd-again", p, t!("Yeniden denetle"), |window, cx| {
-                check_updates_now(cx);
-                window.refresh();
-            }))
-            .child(button("upd-download", p, t!("İndir"), |window, cx| {
-                download_update_now(cx);
-                window.refresh();
-            }))
-            .into_any_element(),
-        State::Checking | State::Downloading(..) => div().into_any_element(),
-        _ => button("upd-check", p, t!("Güncellemeleri denetle"), |window, cx| {
-            check_updates_now(cx);
-            window.refresh();
-        }),
-    };
-    let _ = s;
-    let icon = match state {
-        State::Available(_) | State::Downloading(..) => L::Download,
-        State::Ready(_) => L::CircleCheck,
-        _ => L::RefreshCw,
-    };
-    // behind the row: a light sweeping while checking, a bar filling while downloading, full when done
-    let tint = p.accent;
-    let layer = match state {
-        // The sweep runs at the display's rate: drawn at the slow redraw's pace it stuttered at about 5 frames a second (user,
-        // 2026-12-04). It asks for frames only while the card is on screen.
-        State::Checking => Some(
-            glow(tint, 0.22)
-                .w(relative(0.3))
-                .with_animation(
-                    "upd-sweep",
-                    Animation::new(std::time::Duration::from_millis(1200)).repeat().with_easing(ease_in_out),
-                    |el, t| el.left(relative(-0.3 + 1.3 * t)),
-                )
-                .into_any_element(),
-        ),
-        State::Downloading(_, pct) => Some(
-            div()
-                .absolute()
-                .top_0()
-                .bottom_0()
-                .left_0()
-                .w(relative(pct as f32 / 100.0))
-                .overflow_hidden()
-                .bg(tint.opacity(0.18))
-                .child(
-                    // a soft highlight running along the filled part, at the display's rate: it asks for frames only while the card
-                    // is on screen (a hidden or closed Settings window draws nothing)
-                    glow(tint, 0.2).w(px(120.)).with_animation(
-                        "upd-run",
-                        Animation::new(std::time::Duration::from_millis(1000)).repeat(),
-                        |el, t| el.left(relative(-0.2 + 1.2 * t)),
-                    ),
-                )
-                .into_any_element(),
-        ),
-        State::Ready(_) => Some(div().absolute().inset_0().bg(tint.opacity(0.14)).into_any_element()),
-        _ => None,
-    };
-    shell(p)
-        .relative()
-        .overflow_hidden()
-        .when(matches!(state, State::Ready(_)), |d| d.border_color(tint.opacity(0.6)))
-        .children(layer)
-        .child(card_body(p, icon, t!("Güncellemeler").into(), Some(text.into()), Some(control)))
-        .into_any_element()
+    card(p, icon, t!("Güncellemeler"), Some(&text), button("upd-open", p, label, |_, _| crate::family_page::open_page()))
 }
 
-/// A soft band of light: transparent at both edges, `alpha` in the middle.
-fn glow(c: Hsla, alpha: f32) -> Div {
-    let half = |from: f32, to: f32| {
-        div().flex_1().h_full().bg(linear_gradient(90., linear_color_stop(c.opacity(from), 0.), linear_color_stop(c.opacity(to), 1.)))
-    };
-    div().absolute().top_0().bottom_0().flex().child(half(0., alpha)).child(half(alpha, 0.))
-}
+const REPO_URL: &str = "https://github.com/zaorenn/moonfiles";
+const ISSUES_URL: &str = "https://github.com/zaorenn/moonfiles/issues/new";
+const RELEASES_URL: &str = "https://github.com/zaorenn/moonfiles/releases";
+const ORIGIN_URL: &str = "https://github.com/gelenmedya/rustyfiles";
 
-/// "Check for updates": runs off the UI thread and redraws while it checks, and downloads what it finds only while "Download
-/// updates automatically" is on (off: the card offers a Download button, `installer::check`).
-/// The Store edition's page in the Microsoft Store (Store ID from Partner Center): updates are installed there.
-pub(crate) const STORE_PAGE: &str = "ms-windows-store://pdp/?ProductId=9N240DPGLG00";
-
-pub(crate) fn check_updates_now(cx: &mut App) {
-    // (the beta switch as it is now: the check itself runs off this thread)
-    crate::installer::set_beta_updates(cx.global::<Settings>().beta_updates);
-    let download = cx.global::<Settings>().auto_update;
-    cx.spawn(async move |cx| {
-        let run = cx.background_executor().spawn(async move { crate::installer::check(download) });
-        crate::installer::redraw_while_busy(cx).await;
-        run.await;
-        cx.update(|cx| cx.refresh_windows());
-    })
-    .detach();
-}
-
-/// The card's Download button: the update the check found is downloaded now, off the UI thread.
-fn download_update_now(cx: &mut App) {
-    cx.spawn(async move |cx| {
-        let run = cx.background_executor().spawn(async { crate::installer::download_available() });
-        crate::installer::redraw_while_busy(cx).await;
-        run.await;
-        cx.update(|cx| cx.refresh_windows());
-    })
-    .detach();
-}
-
-const REPO_URL: &str = "https://github.com/gelenmedya/rustyfiles";
-const SITE_URL: &str = "https://rustyfiles.com";
-const DISCORD_URL: &str = "https://discord.gg/rustyfiles";
-const ISSUES_URL: &str = "https://github.com/gelenmedya/rustyfiles/issues/new";
-const RELEASES_URL: &str = "https://github.com/gelenmedya/rustyfiles/releases";
-
-/// The About page's top: the logo beside the name (the brand wordmark, as on rustyfiles.com and the speed test card), drawn once per
+/// The About page's top: the logo beside the name (as on the speed test card), drawn once per
 /// theme at twice its size so it stays sharp up to 200 % scaling.
 fn about_wordmark(p: &Palette) -> AnyElement {
     use std::sync::{Arc, Mutex};
@@ -6671,33 +6526,7 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
     let ver = crate::installer::version_full();
     let version = format!("{} {ver}", t!("Sürüm:"));
     let pp = *p;
-    let s = cx.global::<Settings>().clone();
-    // the Store edition is updated by the Store: the switches for our own updates have nothing to switch there
-    let own_updates: Vec<AnyElement> = if rf_win::package::is_packaged() {
-        Vec::new()
-    } else {
-        vec![
-        card(
-            p,
-            L::Download,
-            t!("Güncellemeleri kendiliğinden indir"),
-            Some(t!("Arka planda denetlenir ve indirilir; bir sonraki açılışta uygulanır.")),
-            sw("auto-upd", p, s.auto_update, |s, v| s.auto_update = v),
-        ),
-        card(
-            p,
-            L::Sparkles,
-            t!("Beta sürümlerini de al"),
-            Some(if crate::installer::is_beta(env!("CARGO_PKG_VERSION")) && !s.beta_updates {
-                t!("Bu kopya bir beta sürümüdür: anahtar kapalıyken de sonraki betaları alır, kararlı sürüm çıkınca ona geçer.")
-            } else {
-                t!("Yayınlanmadan önce denenen sürümler: yenilikler erken gelir, hatalar da olabilir. Kapalıyken yalnızca kararlı sürümler indirilir.")
-            }),
-            sw("beta-upd", p, s.beta_updates, |s, v| s.beta_updates = v),
-        ),
-        ]
-    };
-    let mut v = vec![
+    vec![
         about_wordmark(p),
         card(
             p,
@@ -6706,15 +6535,10 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
             Some(&version),
             button("copy-ver", p, t!("Kopyala"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(format!("MoonFiles {ver}")))),
         ),
-        update_card(p, &s),
-        section(p, "GitHub"),
-        link_row(p, "gh-star", L::Star, t!("GitHub'da yıldız ver"), Some(t!("MoonFiles işinize yarıyorsa başkalarının da bulmasına yardım eder.")), |_, _| open_url(REPO_URL)),
-        link_row(p, "coffee", L::Coffee, t!("Geliştiriciye bir kahve ısmarla"), Some(t!("MoonFiles'ı tek başıma geliştiriyorum; her destek, devam etmeme yardım eder.")), |_, _| open_url(crate::installer::DONATE)),
-        link_row(p, "gh-issue", L::MessageSquare, t!("Hata bildir ya da öneride bulun"), None, |_, _| open_url(ISSUES_URL)),
+        update_card(p),
         link_row(p, "gh-notes", L::ScrollText, t!("Sürüm notları"), None, |_, _| open_url(RELEASES_URL)),
-        section(p, t!("Topluluk")),
-        link_row(p, "site", L::Globe, t!("Web sitesi"), Some("rustyfiles.com"), |_, _| open_url(SITE_URL)),
-        link_row(p, "discord", L::Users, t!("Discord sunucusu"), Some(t!("Soru sor, fikir paylaş, yeni sürümlerden haberdar ol.")), |_, _| open_url(DISCORD_URL)),
+        link_row(p, "gh-issue", L::MessageSquare, t!("Hata bildir ya da öneride bulun"), None, |_, _| open_url(ISSUES_URL)),
+        link_row(p, "gh-code", L::CodeXml, t!("Kaynak kodu"), Some("github.com/zaorenn/moonfiles · MIT"), |_, _| open_url(REPO_URL)),
         div()
             .px_1()
             .text_xs()
@@ -6732,11 +6556,11 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
         section(p, t!("Açık kaynak")),
         link_row(
             p,
-            "icons8-credit",
-            L::Image,
-            "Icons8",
-            Some("icons8.com"),
-            |_, _| open_url("https://icons8.com/icon/Ey9jEx96rxU0/undo"),
+            "origin",
+            L::Heart,
+            "rustyfiles",
+            Some(t!("MoonFiles, Özer Güzel'in rustyfiles projesi üzerine kuruldu (MIT).")),
+            |_, _| open_url(ORIGIN_URL),
         ),
         expander(
             "libs",
@@ -6749,7 +6573,6 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
                 [
                     ("GPUI", "Apache-2.0"),
                     ("gpui-kit", "Apache-2.0"),
-                    ("Velopack", "MIT"),
                     ("windows-rs", "MIT / Apache-2.0"),
                     ("Lucide icons", "ISC"),
                     ("zip, sevenz-rust2, tar, flate2, zstd", "MIT / Apache-2.0"),
@@ -6762,10 +6585,7 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
             },
             cx,
         ),
-    ];
-    // (after the update card: the wordmark, the version, the update card)
-    v.splice(3..3, own_updates);
-    v
+    ]
 }
 
 /// Shows or hides a section of the Home page (`Settings::home_hidden`).

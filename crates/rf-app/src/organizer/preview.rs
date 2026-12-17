@@ -391,7 +391,7 @@ impl Render for PreviewView {
                         .py_1()
                         .rounded(theme::RADIUS_SM)
                         .text_sm()
-                        .text_color(p.accent)
+                        .text_color(p.accent_ink)
                         .cursor_pointer()
                         .hover(|s| s.bg(p.hover))
                         .tab_index(0)

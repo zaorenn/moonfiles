@@ -308,14 +308,14 @@ fn prepare_moonfiles_settings() -> std::io::Result<()> {
     std::fs::create_dir_all(&cfg)?;
     std::fs::write(
         cfg.join("settings.toml"),
-        "restore_session = false\nrun_in_background = false\nauto_update = false\nstar_asked = true\nstarts = 1\n",
+        "restore_session = false\nrun_in_background = false\nstarts = 1\n",
     )?;
     // the background copy: kept running, and nothing of its own to do between the runs (no index walk, no Peek, no tips)
     let warm = bench_dir().join("moonfiles-warm");
     std::fs::create_dir_all(&warm)?;
     std::fs::write(
         warm.join("settings.toml"),
-        "restore_session = false\nrun_in_background = true\nauto_update = false\nstar_asked = true\nstarts = 1\nsearch_index = false\nname_index = false\npeek_enabled = false\ntips_off = true\n",
+        "restore_session = false\nrun_in_background = true\nstarts = 1\nsearch_index = false\nname_index = false\npeek_enabled = false\ntips_off = true\n",
     )
 }
 
@@ -736,8 +736,6 @@ mod live_100k {
         std::fs::create_dir_all(&cfg).unwrap();
         std::fs::write(cfg.join("settings.toml"), "restore_session = false
 run_in_background = true
-auto_update = false
-star_asked = true
 starts = 1
 search_index = false
 name_index = false
@@ -792,8 +790,6 @@ mod live_arke {
         std::fs::create_dir_all(&cfg).unwrap();
         std::fs::write(cfg.join("settings.toml"), "restore_session = false
 run_in_background = true
-auto_update = false
-star_asked = true
 starts = 1
 search_index = false
 name_index = false
@@ -890,7 +886,7 @@ mod live_all {
         std::fs::create_dir_all(&cfg).unwrap();
         std::fs::write(
             cfg.join("settings.toml"),
-            "restore_session = false\nrun_in_background = true\nauto_update = false\nstar_asked = true\nstarts = 1\nsearch_index = false\nname_index = false\npeek_enabled = false\n",
+            "restore_session = false\nrun_in_background = true\nstarts = 1\nsearch_index = false\nname_index = false\npeek_enabled = false\n",
         )
         .unwrap();
         let warm = App {

@@ -164,11 +164,18 @@ pub fn parse_hex(s: &str) -> Option<Hsla> {
 
 /// Puts the theme's colours over a palette (its dark or light set, as the palette is).
 pub fn apply(p: &mut Palette) {
+    // (FoolMoon's look is worn whole; a theme folder then still gives its icons)
+    if crate::foolmoon_bridge::palette(p.dark).is_some() {
+        return;
+    }
     let Some(t) = current() else { return };
     let set = if p.dark { &t.dark } else { &t.light };
     for (k, c) in set {
         if let Some(slot) = field(p, k) {
             *slot = *c;
+        }
+        if k == "accent" {
+            p.accent_ink = *c;
         }
     }
 }

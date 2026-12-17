@@ -55,8 +55,6 @@ pub struct Facts {
     pub admin: bool,
     /// A copy, move or delete is running.
     pub busy: bool,
-    /// The star or coffee strip is due: it has the window's foot.
-    pub other_strip: bool,
 }
 
 /// Whether a tip is answered already (either way) or what it offers is on already.
@@ -74,7 +72,7 @@ fn settled(t: Tip, s: &Settings, f: &Facts) -> bool {
 
 /// The tip the strip shows now, if any.
 pub fn due(s: &Settings, f: &Facts) -> Option<Tip> {
-    if s.tips_off || f.busy || f.other_strip || s.first_start_ms == 0 {
+    if s.tips_off || f.busy || s.first_start_ms == 0 {
         return None;
     }
     // one a day: none within a day of the last answer
@@ -171,14 +169,13 @@ mod tests {
     }
 
     #[test]
-    fn a_tip_asked_for_on_screen_comes_first_but_never_beside_another_strip_or_a_copy() {
+    fn a_tip_asked_for_on_screen_comes_first_but_never_beside_a_copy() {
         let mut s = used_for(5, 20);
         note_wanted(Tip::Archives, &mut s);
         note_wanted(Tip::Archives, &mut s);
         assert_eq!(s.tips_waiting.len(), 1, "waits once");
         assert_eq!(due(&s, &at(NOW)), Some(Tip::Archives));
         assert_eq!(due(&s, &Facts { busy: true, ..at(NOW) }), None, "not while a copy runs");
-        assert_eq!(due(&s, &Facts { other_strip: true, ..at(NOW) }), None, "not beside the star or coffee strip");
         answered(Tip::Archives, &mut s, NOW);
         note_wanted(Tip::Archives, &mut s);
         assert!(s.tips_waiting.is_empty(), "an answered tip is not asked for again");
@@ -467,7 +464,7 @@ pub fn quick_setup(p: &Palette, width: f32, cx: &App) -> AnyElement {
             h_flex()
                 .gap_2()
                 .items_center()
-                .child(Icon::new(L::Wand).size(px(16.)).text_color(p.accent))
+                .child(Icon::new(L::Wand).size(px(16.)).text_color(p.accent_ink))
                 .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).text_color(p.text).child(t!("Hızlı kurulum")))
                 .child(div().text_xs().text_color(p.text_tertiary).child(format!("{done} / {}", items.len())))
                 .child(div().flex_1())
@@ -552,7 +549,6 @@ pub fn strip(p: &Palette, busy: bool, cx: &mut App) -> Option<AnyElement> {
         file_manager: crate::DEFAULT_FM.load(Relaxed),
         admin: crate::admin_helper::ON.load(Relaxed),
         busy,
-        other_strip: crate::installer::star_due(s) || crate::installer::donate_due(s),
     };
     let tip = due(s, &facts)?;
     let (icon, text, yes) = tip.texts();
@@ -564,7 +560,7 @@ pub fn strip(p: &Palette, busy: bool, cx: &mut App) -> Option<AnyElement> {
             .flex_shrink_0()
             .rounded(theme::RADIUS_SM)
             .cursor_pointer()
-            .when(take, |d| d.text_color(p.accent))
+            .when(take, |d| d.text_color(p.accent_ink))
             .hover(|st| st.bg(p.hover))
             .child(label)
             .on_click(move |_, _, cx| {
@@ -586,7 +582,7 @@ pub fn strip(p: &Palette, busy: bool, cx: &mut App) -> Option<AnyElement> {
             .border_color(p.divider)
             .text_xs()
             .text_color(p.text_secondary)
-            .child(Icon::new(icon).size(px(12.)).text_color(p.accent))
+            .child(Icon::new(icon).size(px(12.)).text_color(p.accent_ink))
             .child(div().flex_1().min_w_0().child(text))
             .child(answer("tip-yes", yes, true))
             .child(answer("tip-no", t!("Hayır"), false))

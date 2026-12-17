@@ -552,7 +552,7 @@ impl Render for Form {
             div()
                 .id("arc-more")
                 .text_xs()
-                .text_color(p.accent)
+                .text_color(p.accent_ink)
                 .cursor_pointer()
                 .hover(|s| s.underline())
                 .child(t!("Diğer seçenekleri göster"))

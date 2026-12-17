@@ -794,18 +794,23 @@ mod e2e {
 
     #[test]
     #[ignore]
-    fn a_link_is_downloaded_through_the_installed_add_on() {
-        let zip = PathBuf::from(std::env::var("HD_TEST_ZIP").expect("HD_TEST_ZIP"));
-        let tmp = std::env::temp_dir().join(format!("rf-hd-e2e-{}", std::process::id()));
+    fn a_link_is_downloaded_by_the_installed_moonget() {
+        // the program itself, as it was built; the shared list of this test names it
+        let exe = std::env::var("MOONGET_EXE").expect("MOONGET_EXE");
+        let tmp = std::env::temp_dir().join(format!("mf-moonget-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(tmp.join("out")).unwrap();
-        unsafe { std::env::set_var("MOONFILES_CONFIG_DIR", tmp.join("cfg")) };
-        // the add-on, installed as the Add-ons page does it
-        use sha2::Digest;
-        let sha: String = sha2::Sha256::digest(std::fs::read(&zip).unwrap()).iter().map(|b| format!("{b:02x}")).collect();
-        let mut info = crate::addons::AddonInfo { id: ID.into(), name: "MoonGet".into(), version: "0.1.0".into(), license: "MIT".into(), source: String::new(), extension: None, files: Default::default(), experimental: false, by: None, author: None, icon: None, summary: None, description: None, usage: None, screenshots: Vec::new() };
-        info.files.insert(crate::addons::arch().into(), crate::addons::FileRef { url: zip.display().to_string(), sha256: sha, size: 0 });
-        crate::addons::install(&info, &|_, _| {}, &|| false).unwrap();
+        unsafe {
+            std::env::set_var("MOONFILES_CONFIG_DIR", tmp.join("cfg"));
+            std::env::set_var("FOOLMOON_SHARED", tmp.join("shared"));
+        }
+        let app = json!({ "name": "MoonGet", "version": "1.0.0", "exe": exe, "pipe": "" });
+        foolmoon_core::shared::update(&foolmoon_core::shared::path("apps.json"), |apps| {
+            apps.insert(ID.into(), app);
+            true
+        })
+        .unwrap();
+        crate::addons::forget();
         // a server: 3 MB with ranges
         let body: Vec<u8> = (0..3_000_000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 24) as u8).collect();
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -842,7 +847,7 @@ mod e2e {
         });
         let started = Instant::now();
         let rpc = connect().unwrap_or_else(|e| panic!("{e:?}"));
-        eprintln!("the add-on answered after {:?}", started.elapsed());
+        eprintln!("MoonGet answered after {:?}", started.elapsed());
         let gid = rpc.call("aria2.addUri", vec![json!([format!("http://127.0.0.1:{port}/e2e.bin")]), json!({ "dir": tmp.join("out").display().to_string() })]).unwrap();
         let mut last = Seen::default();
         for _ in 0..200 {

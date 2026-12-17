@@ -1,50 +1,254 @@
-//! FoolMoon Ecosystem Bridge for MoonFiles:
-//! 1. Registers MoonFiles in `%APPDATA%\FoolMoon\shared\apps.json` so FoolMoon Launcher & Hub discover it.
-//! 2. Watches `%APPDATA%\FoolMoon\shared\theme.json` and applies FoolMoon's full live Palette
-//!    (Editorial Matte Paper, Blood Moon Matte Velvet, Nebula Matte/Frost, Forest, or Glass) to every
-//!    MoonFiles window with zero restart.
-//! 3. Serves a fast Windows Named Pipe (`\\.\pipe\FoolMoon.Files.Search`) so FoolMoon Launcher's
-//!    Alt+Space search queries MoonFiles' multi-drive Rust index directly with zero duplicate indexing.
+//! MoonFiles among the FoolMoon apps. What is shared lives in `crates/foolmoon-core`; here it meets GPUI.
+//!
+//! * The look chosen in the launcher: its colours are the window's palette ([`palette`]), its light the shadows under cards and
+//!   buttons (`relief`). It is worked out once when it changes and then only copied.
+//! * The launcher's file search, answered from the index MoonFiles keeps anyway.
+//! * "show" and "quit", which the launcher and the installers say, and the list of apps that are here.
+//!
+//! Everything waits inside Windows until something happens; nothing looks every so often.
 
-use gpui_kit::{App, Hsla, rgb};
-use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
-use std::path::PathBuf;
-use std::sync::{OnceLock, RwLock};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, RwLock};
+
+use foolmoon_core::theme::{Material, Shade};
+use foolmoon_core::{Color, Look, Theme, shared};
+use gpui_kit::{App, BoxShadow, Hsla, hsla, px, rgb};
+use serde::Serialize;
+
+use crate::settings::{BackdropPref, ThemePref};
+use crate::theme::Palette;
 
 pub const SEARCH_PIPE: &str = r"\\.\pipe\FoolMoon.Files.Search";
 
-#[derive(Deserialize, Clone, Debug, Default, PartialEq)]
-struct SharedTheme {
-    #[serde(default)]
-    base: String,
-    #[serde(default)]
+/// The launcher's look as this app wears it.
+struct Worn {
     name: String,
-    #[serde(default)]
-    accent: String,
-    #[serde(default)]
-    tint: String,
-    #[serde(default)]
-    material: String,
-    #[serde(default)]
-    paper: String,
-    #[serde(default)]
-    opacity: f64,
-    #[serde(default, rename = "fullGlass")]
-    full_glass: Option<bool>,
-    #[serde(default)]
-    colors: BTreeMap<String, String>,
+    look: Look,
+    palette: Palette,
 }
 
-static ACTIVE_THEME: OnceLock<RwLock<Option<SharedTheme>>> = OnceLock::new();
+static WORN: RwLock<Option<Arc<Worn>>> = RwLock::new(None);
+/// Settings › FoolMoon › "Follow FoolMoon's look".
+static FOLLOW: AtomicBool = AtomicBool::new(true);
 
-fn active_theme() -> &'static RwLock<Option<SharedTheme>> {
-    ACTIVE_THEME.get_or_init(|| RwLock::new(None))
+pub fn follow(on: bool) {
+    FOLLOW.store(on, Ordering::Relaxed);
 }
 
-#[derive(Serialize, Clone, Debug, PartialEq)]
-struct SearchHit {
+/// The look worn now; `None` when there is none, or the user chose MoonFiles' own.
+fn worn() -> Option<Arc<Worn>> {
+    if !FOLLOW.load(Ordering::Relaxed) {
+        return None;
+    }
+    WORN.read().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+pub fn theme_name() -> Option<String> {
+    WORN.read().unwrap_or_else(|e| e.into_inner()).as_ref().map(|w| w.name.clone())
+}
+
+/// Light or dark, as the look is.
+pub fn mode() -> Option<ThemePref> {
+    worn().map(|w| if w.look.tokens.light { ThemePref::Light } else { ThemePref::Dark })
+}
+
+/// What is behind the window: nothing for a solid stone, Windows' own materials for a clear one. They are drawn by Windows' compositor
+/// and cost this process nothing; MoonGlass, which copies and bends the screen, stays a choice of its own.
+pub fn backdrop(own: BackdropPref) -> Option<BackdropPref> {
+    let w = worn()?;
+    Some(match w.look.finish.clear {
+        c if c < 0.02 => BackdropPref::Solid,
+        _ if own == BackdropPref::Glass && matches!(w.look.material, Material::Glass | Material::Frost) => BackdropPref::Glass,
+        c if c > 0.15 => BackdropPref::Acrylic,
+        _ => BackdropPref::Mica,
+    })
+}
+
+/// The palette of the look, when it is a light (or a dark) one as asked.
+pub fn palette(dark: bool) -> Option<Palette> {
+    worn().filter(|w| w.palette.dark == dark).map(|w| w.palette)
+}
+
+/// The accent, for what asks Windows' accent colour (the Dock, MoonGlass, the folders' tint).
+pub fn accent() -> Option<u32> {
+    worn().map(|w| w.look.tokens.accent.rgb())
+}
+
+/// The stone itself, with nothing to see through it.
+pub fn ground(dark: bool) -> Option<Hsla> {
+    worn().filter(|w| w.palette.dark == dark).map(|w| Hsla { a: 1., ..color(w.look.tokens.canvas) })
+}
+
+/// Raised out of the stone: 1 for a button, 2 for a card, 3 for something that floats just over the page. `None`: draw a border.
+pub fn raised(level: u8) -> Option<Vec<BoxShadow>> {
+    let w = worn()?;
+    let r = &w.look.relief;
+    Some(shades(match level {
+        0 | 1 => &r.raise1,
+        2 => &r.raise2,
+        _ => &r.raise3,
+    }))
+}
+
+/// Pressed into the stone: 1 for a groove (a track, a field), 2 for a button held down.
+pub fn sunk(level: u8) -> Option<Vec<BoxShadow>> {
+    let w = worn()?;
+    Some(shades(if level < 2 { &w.look.relief.sink1 } else { &w.look.relief.sink2 }))
+}
+
+/// Menus, dialogs and cards over the page.
+pub fn floating() -> Option<Vec<BoxShadow>> {
+    worn().map(|w| shades(&w.look.relief.float))
+}
+
+fn shades(s: &[Shade]) -> Vec<BoxShadow> {
+    s.iter()
+        .map(|s| {
+            let b = BoxShadow::new(px(s.x as f32), px(s.y as f32), color(s.color)).blur_radius(px(s.blur as f32));
+            if s.inset { b.inset() } else { b }
+        })
+        .collect()
+}
+
+fn color(c: Color) -> Hsla {
+    let mut h: Hsla = rgb(c.rgb()).into();
+    h.a = c.alpha();
+    h
+}
+
+/// A look as MoonFiles' palette. The words come checked from the core: each can be read on every ground it stands on.
+fn palette_of(look: &Look) -> Palette {
+    let t = &look.tokens;
+    let clear = look.finish.clear as f32;
+    let dark = !t.light;
+    let none = hsla(0., 0., 0., 0.);
+    let veil = |c: Color, a: f32| Hsla { a, ..color(c) };
+    // the window's ground carries the material; what lies on it is clear, or a step of the same stone
+    let ground = veil(t.canvas, 1. - clear);
+    Palette {
+        dark,
+        window_bg: ground,
+        titlebar_bg: none,
+        sidebar_bg: none,
+        content_bg: veil(t.stone, if clear > 0.02 { (1. - clear).min(0.72) } else { 1. }),
+        address_bg: veil(t.sunk, if clear > 0.02 { 0.55 } else { 1. }),
+        toolbar_bg: none,
+        card_bg: color(t.float),
+        bar_bg: none,
+        tile_bg: veil(t.raise, if clear > 0.02 { 0.72 } else { 1. }),
+        tile_hover: color(t.raise.toward(t.ink1, 0.05)),
+        border: color(t.line),
+        divider: color(t.line),
+        text: color(t.ink1),
+        text_secondary: color(t.ink2),
+        text_tertiary: color(t.ink3),
+        accent: color(t.accent),
+        accent_ink: color(t.accent_ink),
+        accent_text: color(t.on_accent),
+        hover: veil(t.ink1, if dark { 0.055 } else { 0.05 }),
+        pressed: veil(t.ink1, if dark { 0.1 } else { 0.09 }),
+        selection: color(t.accent_soft),
+        selection_border: veil(t.accent, 0.55),
+        tab_active: veil(t.raise, if clear > 0.02 { 0.8 } else { 1. }),
+        danger: color(t.bad),
+        liquid: false,
+    }
+}
+
+/// Reads the look again; true when it is another one.
+fn read_look() -> bool {
+    let next = Theme::load().map(|t| {
+        let look = t.choice.resolve();
+        Worn { name: t.name, palette: palette_of(&look), look }
+    });
+    let mut g = WORN.write().unwrap_or_else(|e| e.into_inner());
+    if g.as_ref().map(|w| (&w.name, &w.look)) == next.as_ref().map(|w| (&w.name, &w.look)) {
+        return false;
+    }
+    *g = next.map(Arc::new);
+    true
+}
+
+/// Reads the look before the settings are applied and the first window is made, so that none opens in other colours first.
+pub fn start() {
+    read_look();
+}
+
+enum News {
+    Look,
+    Apps,
+    Show,
+    Quit,
+}
+
+/// Joins the other apps. `main`: the file manager itself, not one of its side processes (the dock, an Open/Save window, Peek), which
+/// only wear the look.
+pub fn init(main: bool, cx: &mut App) {
+    let (tx, mut rx) = futures::channel::mpsc::unbounded::<News>();
+    let said = tx.clone();
+    let watch = shared::watch(&["theme.json", "apps.json"], move |name| {
+        let _ = said.unbounded_send(if name == "theme.json" { News::Look } else { News::Apps });
+    });
+    crate::installer::read_note();
+    if main {
+        join(tx);
+    }
+    cx.spawn(async move |cx| {
+        use futures::StreamExt as _;
+        let _watch = watch;
+        while let Some(news) = rx.next().await {
+            let _ = cx.update(|cx| match news {
+                News::Look => {
+                    if read_look() {
+                        crate::settings::look_changed(cx);
+                    }
+                }
+                News::Apps => {
+                    crate::addons::forget();
+                    if crate::installer::read_note() {
+                        cx.refresh_windows();
+                    }
+                }
+                News::Show => crate::workspace::route_ipc(String::new(), cx),
+                News::Quit => crate::background::quit_all(cx),
+            });
+        }
+    })
+    .detach();
+}
+
+#[cfg(not(windows))]
+fn join(_: futures::channel::mpsc::UnboundedSender<News>) {}
+
+#[cfg(windows)]
+fn join(tx: futures::channel::mpsc::UnboundedSender<News>) {
+    use crate::installer::ID;
+    use foolmoon_core::{apps, call, pipe};
+    // a copy that is tried out beside the real one takes nobody's place
+    if ["MOONFILES_MULTI_INSTANCE", "MOONFILES_INSTANCE", "MOONFILES_CONFIG_DIR"].iter().any(|v| std::env::var_os(v).is_some()) {
+        return;
+    }
+    let _ = std::thread::Builder::new().name("foolmoon-join".into()).spawn(move || {
+        if let Err(e) = apps::register(ID, "MoonFiles", env!("CARGO_PKG_VERSION"), SEARCH_PIPE) {
+            log::warn!("the shared list of apps: {e}");
+        }
+        let (a, b) = (tx.clone(), tx);
+        let _ = call::on(ID, "show", move || drop(a.unbounded_send(News::Show)));
+        let _ = call::on(ID, "quit", move || drop(b.unbounded_send(News::Quit)));
+        // (one thread that sleeps in Windows until somebody asks)
+        match pipe::serve(SEARCH_PIPE, 1, answer) {
+            Ok(server) => *SERVER.lock().unwrap_or_else(|e| e.into_inner()) = Some(server),
+            Err(e) => log::warn!("the launcher's file search is not answered: {e}"),
+        }
+    });
+}
+
+/// Answers as long as it is kept.
+#[cfg(windows)]
+static SERVER: std::sync::Mutex<Option<foolmoon_core::pipe::Server>> = std::sync::Mutex::new(None);
+
+#[derive(Serialize)]
+struct Hit {
     path: String,
     name: String,
     dir: bool,
@@ -52,420 +256,82 @@ struct SearchHit {
     size: u64,
 }
 
-pub fn shared_dir() -> PathBuf {
-    std::env::var_os("APPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join("FoolMoon")
-        .join("shared")
-}
-
-fn parse_hex_rgb(s: &str) -> Option<u32> {
-    let h = s.trim().strip_prefix('#')?;
-    if h.len() != 6 || !h.chars().all(|c| c.is_ascii_hexdigit()) {
-        return None;
-    }
-    u32::from_str_radix(h, 16).ok()
-}
-
-fn hex(c: u32) -> Hsla {
-    rgb(c).into()
-}
-
-fn hexa(c: u32, a: f32) -> Hsla {
-    let mut h: Hsla = rgb(c).into();
-    h.a = a;
-    h
-}
-
-/// Mixes RGB `a` toward `b` by `t` (0.0..=1.0).
-fn mix(a: u32, b: u32, t: f32) -> u32 {
-    let ch = |s: u32| {
-        let (x, y) = (((a >> s) & 255) as f32, ((b >> s) & 255) as f32);
-        ((x + (y - x) * t).round().clamp(0.0, 255.0) as u32) << s
-    };
-    ch(16) | ch(8) | ch(0)
-}
-
-fn is_light(c: u32) -> bool {
-    let (r, g, b) = (((c >> 16) & 255) as f32, ((c >> 8) & 255) as f32, (c & 255) as f32);
-    (0.299 * r + 0.587 * g + 0.114 * b) / 255.0 > 0.58
-}
-
-fn reload_shared_theme() -> bool {
-    let p = shared_dir().join("theme.json");
-    let next = std::fs::read(&p).ok().and_then(|b| {
-        let slice = b.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&b);
-        serde_json::from_slice::<SharedTheme>(slice).ok()
-    });
-    let mut g = active_theme().write().unwrap_or_else(|e| e.into_inner());
-    if *g == next {
-        return false;
-    }
-    if let Some(t) = &next {
-        let acc = if !t.accent.is_empty() {
-            t.accent.as_str()
-        } else {
-            t.colors.get("acc").map(String::as_str).unwrap_or("")
-        };
-        if let Some(rgb) = parse_hex_rgb(acc) {
-            rf_win::accent::set_override(Some(rgb));
-        }
-    }
-    *g = next;
-    true
-}
-
-/// Applies the live FoolMoon shared theme onto MoonFiles' GPUI Palette.
-/// Uses comfortable, eye-friendly matte archival surfaces for Paper and calm layered matte/tinted
-/// dark surfaces for Blood Moon, Nebula, Forest, and custom tints.
-pub fn apply_palette(p: &mut crate::theme::Palette) {
-    let guard = active_theme().read().unwrap_or_else(|e| e.into_inner());
-    let Some(t) = guard.as_ref() else { return };
-
-    let acc_hex = if !t.accent.is_empty() {
-        t.accent.as_str()
-    } else if let Some(c) = t.colors.get("acc") {
-        c.as_str()
-    } else if t.base == "new" {
-        "#4C8DFF"
-    } else {
-        "#E5383B"
-    };
-    let acc = parse_hex_rgb(acc_hex).unwrap_or(0xE5383B);
-
-    if t.material == "neumorph" {
-        let raw = if !t.paper.is_empty() { t.paper.as_str() } else if !t.tint.is_empty() { t.tint.as_str() } else { "#E7EBF0" };
-        let bg = parse_hex_rgb(raw).unwrap_or(0xE7EBF0);
-        if is_light(bg) {
-            let ink = 0x1B2028;
-            p.dark = false;
-            p.window_bg = hex(bg);
-            p.titlebar_bg = hex(bg);
-            p.sidebar_bg = hex(mix(bg, 0xA2AEBD, 0.08));
-            p.content_bg = hex(bg);
-            p.address_bg = hex(mix(bg, 0xFFFFFF, 0.42));
-            p.toolbar_bg = hex(bg);
-            p.card_bg = hex(mix(bg, 0xFFFFFF, 0.36));
-            p.bar_bg = hex(mix(bg, 0xA2AEBD, 0.08));
-            p.tile_bg = hex(mix(bg, 0xFFFFFF, 0.28));
-            p.tile_hover = hex(mix(bg, 0xFFFFFF, 0.50));
-            p.border = hexa(0x8D9BB0, 0.32);
-            p.divider = hexa(0xFFFFFF, 0.70);
-            p.text = hex(ink);
-            p.text_secondary = hexa(ink, 0.70);
-            p.text_tertiary = hexa(ink, 0.48);
-            p.accent = hex(acc);
-            p.accent_text = if is_light(acc) { hex(0x16191D) } else { hex(0xFAFBFD) };
-            p.hover = hexa(ink, 0.045);
-            p.pressed = hexa(ink, 0.09);
-            p.selection = hexa(acc, 0.14);
-            p.selection_border = hexa(acc, 0.48);
-            p.tab_active = hex(mix(bg, 0xFFFFFF, 0.45));
-            p.liquid = false;
-            return;
-        }
-        let ink = 0xEEF1F6;
-        p.dark = true;
-        p.window_bg = hex(bg);
-        p.titlebar_bg = hex(bg);
-        p.sidebar_bg = hex(mix(bg, 0x000000, 0.14));
-        p.content_bg = hex(bg);
-        p.address_bg = hex(mix(bg, 0xFFFFFF, 0.045));
-        p.toolbar_bg = hex(bg);
-        p.card_bg = hex(mix(bg, 0xFFFFFF, 0.05));
-        p.bar_bg = hex(mix(bg, 0x000000, 0.14));
-        p.tile_bg = hex(mix(bg, 0xFFFFFF, 0.035));
-        p.tile_hover = hex(mix(bg, 0xFFFFFF, 0.075));
-        p.border = hexa(0xFFFFFF, 0.075);
-        p.divider = hexa(0x000000, 0.35);
-        p.text = hex(ink);
-        p.text_secondary = hexa(ink, 0.68);
-        p.text_tertiary = hexa(ink, 0.46);
-        p.accent = hex(acc);
-        p.accent_text = if is_light(acc) { hex(0x16191D) } else { hex(0xFAFBFD) };
-        p.hover = hexa(0xFFFFFF, 0.05);
-        p.pressed = hexa(0x000000, 0.24);
-        p.selection = hexa(acc, 0.18);
-        p.selection_border = hexa(acc, 0.52);
-        p.tab_active = hex(mix(bg, 0xFFFFFF, 0.06));
-        p.liquid = false;
-        return;
-    }
-
-    if t.material == "paper" {
-        let paper = parse_hex_rgb(&t.paper).unwrap_or(0xEFE8DA);
-        let light = is_light(paper);
-        if light {
-            let sidebar = mix(paper, 0x000000, 0.045);
-            let content = mix(paper, 0xFFFFFF, 0.32);
-            let card = mix(paper, 0xFFFFFF, 0.55);
-            let ink = 0x1D1916;
-            p.dark = false;
-            p.window_bg = hex(paper);
-            p.titlebar_bg = hex(paper);
-            p.sidebar_bg = hex(sidebar);
-            p.content_bg = hex(content);
-            p.address_bg = hex(card);
-            p.toolbar_bg = hex(paper);
-            p.card_bg = hex(card);
-            p.bar_bg = hex(sidebar);
-            p.tile_bg = hexa(ink, 0.045);
-            p.tile_hover = hexa(ink, 0.085);
-            p.border = hexa(ink, 0.12);
-            p.divider = hexa(ink, 0.09);
-            p.text = hex(ink);
-            p.text_secondary = hexa(ink, 0.70);
-            p.text_tertiary = hexa(ink, 0.48);
-            p.accent = hex(acc);
-            p.accent_text = if is_light(acc) { hex(0x181512) } else { hex(0xFAF7F2) };
-            p.hover = hexa(ink, 0.055);
-            p.pressed = hexa(ink, 0.095);
-            p.selection = hexa(acc, 0.14);
-            p.selection_border = hexa(acc, 0.48);
-            p.tab_active = hex(content);
-            p.liquid = false;
-            return;
-        }
-    }
-
-    // Calm matte dark surfaces derived from tint or base theme (Blood Moon velvet / Nebula / Forest / Matte)
-    let base_tint = parse_hex_rgb(&t.tint)
-        .or_else(|| t.colors.get("tint").and_then(|s| parse_hex_rgb(s)))
-        .unwrap_or_else(|| if t.base == "blood" { 0x181013 } else { 0x14161D });
-
-    let matte_bg = mix(base_tint, 0x0A0A0D, 0.18);
-    let sidebar = mix(matte_bg, 0x000000, 0.14);
-    let content = mix(matte_bg, 0xFFFFFF, 0.03);
-    let card = mix(matte_bg, 0xFFFFFF, 0.085);
-    let text = 0xF3F1F5;
-
-    let is_glass = matches!(t.material.as_str(), "glass" | "frost");
-    let full = t.full_glass.unwrap_or(true);
-    let ga = if is_glass {
-        let base_a = if t.opacity > 0.01 { t.opacity as f32 } else if t.material == "frost" { 0.60 } else { 0.42 };
-        base_a.clamp(0.14, 0.96)
-    } else {
-        1.0
-    };
-    p.dark = true;
-    p.window_bg = hexa(matte_bg, ga);
-    p.titlebar_bg = hexa(matte_bg, ga);
-    p.sidebar_bg = hexa(sidebar, if is_glass && full { (ga + 0.04).min(1.0) } else { 1.0 });
-    p.content_bg = hexa(content, if is_glass && full { (ga + 0.06).min(1.0) } else { 1.0 });
-    p.address_bg = hex(card);
-    p.toolbar_bg = hex(matte_bg);
-    p.card_bg = hex(card);
-    p.bar_bg = hex(sidebar);
-    p.tile_bg = hexa(0xFFFFFF, 0.045);
-    p.tile_hover = hexa(0xFFFFFF, 0.08);
-    p.border = hexa(acc, 0.16);
-    p.divider = hexa(0xFFFFFF, 0.08);
-    p.text = hexa(text, 0.95);
-    p.text_secondary = hexa(text, 0.70);
-    p.text_tertiary = hexa(text, 0.46);
-    p.accent = hex(acc);
-    p.accent_text = if is_light(acc) { hex(0x111114) } else { hex(0xFAF8FC) };
-    p.hover = hexa(0xFFFFFF, 0.06);
-    p.pressed = hexa(0xFFFFFF, 0.10);
-    p.selection = hexa(acc, 0.18);
-    p.selection_border = hexa(acc, 0.58);
-    p.tab_active = hex(content);
-    p.liquid = is_glass;
-}
-
-fn register_app() {
-    let dir = shared_dir();
-    let _ = std::fs::create_dir_all(&dir);
-    let path = dir.join("apps.json");
-    let mut map: serde_json::Map<String, serde_json::Value> = std::fs::read(&path)
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default();
-    let cur = std::env::current_exe().ok();
-    let exe = cur.as_ref().map(|p| p.display().to_string()).unwrap_or_default();
-    let peek_exe = cur
-        .as_ref()
-        .map(|p| p.with_file_name(format!("peek{}", std::env::consts::EXE_SUFFIX)))
-        .filter(|p| p.is_file())
-        .map(|p| p.display().to_string())
-        .unwrap_or_default();
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
-    map.insert(
-        "moonfiles".into(),
-        serde_json::json!({
-            "name": "MoonFiles",
-            "exe": exe,
-            "peekExe": peek_exe,
-            "version": env!("CARGO_PKG_VERSION"),
-            "pipe": SEARCH_PIPE,
-            "updatedAt": now,
-        }),
-    );
-    if let Ok(bytes) = serde_json::to_vec_pretty(&map) {
-        let tmp = path.with_extension("tmp");
-        if std::fs::write(&tmp, bytes).is_ok() {
-            let _ = std::fs::rename(&tmp, &path);
-        }
-    }
-}
-
-/// Initializes the FoolMoon ecosystem bridge inside MoonFiles.
-pub fn init(cx: &mut App) {
-    // 1. Register MoonFiles in shared apps.json
-    std::thread::spawn(register_app);
-
-    // 2. Apply FoolMoon's shared theme now and watch for live Studio changes
-    reload_shared_theme();
-    let dir = shared_dir();
-    let _ = std::fs::create_dir_all(&dir);
-    let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
-    let watch = rf_win::watch::watch_dir(&dir, std::time::Duration::from_millis(120), move || {
-        let _ = tx.unbounded_send(());
-    })
-    .ok();
-    cx.spawn(async move |cx| {
-        use futures::StreamExt as _;
-        let _watch = watch;
-        while rx.next().await.is_some() {
-            if reload_shared_theme() {
-                let _ = cx.update(|cx| cx.refresh_windows());
-            }
-        }
-    })
-    .detach();
-
-    // 3. Start the Named Pipe search server for FoolMoon Launcher
-    #[cfg(windows)]
-    std::thread::Builder::new()
-        .name("moonfiles-search-pipe".into())
-        .spawn(serve_search_pipe)
-        .ok();
-
-    // 4. Smart working-set trimmer: returns cold startup pages (fonts, locale JSONs, init buffers)
-    // to Windows after startup settles and periodically while idle.
-    #[cfg(windows)]
-    std::thread::Builder::new()
-        .name("moonfiles-ram-trim".into())
-        .spawn(|| {
-            std::thread::sleep(std::time::Duration::from_secs(6));
-            trim_working_set();
-            loop {
-                std::thread::sleep(std::time::Duration::from_secs(90));
-                trim_working_set();
-            }
-        })
-        .ok();
-}
-
-#[cfg(windows)]
-fn trim_working_set() {
-    use windows::Win32::System::Memory::{SetProcessWorkingSetSizeEx, SETPROCESSWORKINGSETSIZEEX_FLAGS};
-    use windows::Win32::System::Threading::GetCurrentProcess;
-    unsafe {
-        let _ = SetProcessWorkingSetSizeEx(GetCurrentProcess(), usize::MAX, usize::MAX, SETPROCESSWORKINGSETSIZEEX_FLAGS(0));
+/// "`limit` tab `query`" as the launcher asks it, or the query alone.
+fn question(line: &str) -> (usize, &str) {
+    match line.split_once('\t').and_then(|(n, q)| Some((n.trim().parse::<usize>().ok()?, q))) {
+        Some((limit, q)) => (limit.clamp(1, 60), q.trim()),
+        None => (20, line.trim()),
     }
 }
 
 #[cfg(windows)]
-fn serve_search_pipe() {
-    use std::ffi::OsStr;
-    use std::os::windows::ffi::OsStrExt;
-    use windows::core::PCWSTR;
-    use windows::Win32::Foundation::{CloseHandle, ERROR_PIPE_CONNECTED};
-    use windows::Win32::Storage::FileSystem::{FlushFileBuffers, ReadFile, WriteFile, PIPE_ACCESS_DUPLEX};
-    use windows::Win32::System::Pipes::{
-        ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE,
-        PIPE_UNLIMITED_INSTANCES, PIPE_WAIT,
-    };
-
-    let wide: Vec<u16> = OsStr::new(SEARCH_PIPE).encode_wide().chain([0]).collect();
-    loop {
-        let pipe = unsafe {
-            CreateNamedPipeW(
-                PCWSTR(wide.as_ptr()),
-                PIPE_ACCESS_DUPLEX,
-                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
-                PIPE_UNLIMITED_INSTANCES,
-                65536,
-                4096,
-                0,
-                None,
-            )
-        };
-        if pipe.is_invalid() {
-            std::thread::sleep(std::time::Duration::from_millis(500));
-            continue;
-        }
-        let connected = unsafe { ConnectNamedPipe(pipe, None) };
-        let ok = connected.is_ok() || connected.err().is_some_and(|e| e.code() == ERROR_PIPE_CONNECTED.to_hresult());
-        if ok {
-            let mut buf = [0u8; 2048];
-            let mut read = 0u32;
-            if unsafe { ReadFile(pipe, Some(&mut buf), Some(&mut read), None) }.is_ok() && read > 0 {
-                let req = String::from_utf8_lossy(&buf[..read as usize]);
-                let line = req.lines().next().unwrap_or("").trim();
-                let (limit, query) = parse_request(line);
-                let reply = if query.is_empty() {
-                    b"[]\n".to_vec()
-                } else {
-                    let hits = run_search(query, limit);
-                    let mut out = serde_json::to_vec(&hits).unwrap_or_else(|_| b"[]".to_vec());
-                    out.push(b'\n');
-                    out
-                };
-                let mut written = 0u32;
-                let _ = unsafe { WriteFile(pipe, Some(&reply), Some(&mut written), None) };
-                let _ = unsafe { FlushFileBuffers(pipe) };
-            }
-            let _ = unsafe { DisconnectNamedPipe(pipe) };
-        }
-        let _ = unsafe { CloseHandle(pipe) };
+fn answer(line: &str) -> String {
+    let (limit, query) = question(line);
+    if query.is_empty() {
+        return "[]".into();
     }
-}
-
-fn parse_request(line: &str) -> (usize, &str) {
-    if let Some((n, q)) = line.split_once('\t') {
-        if let Ok(limit) = n.parse::<usize>() {
-            return (limit.clamp(1, 60), q.trim());
-        }
-    }
-    (20, line.trim())
-}
-
-fn run_search(query: &str, limit: usize) -> Vec<SearchHit> {
-    let found = crate::quick_search::search_files(query, true);
-    found
+    let hits: Vec<Hit> = crate::quick_search::search_files(query, true)
         .items
         .into_iter()
         .filter_map(|item| {
             let crate::quick_search::Target::Path { path, .. } = item.target else { return None };
-            let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| item.title);
             let meta = std::fs::metadata(&path).ok();
-            let dir = meta.as_ref().map(|m| m.is_dir()).unwrap_or(false);
-            let size = meta.as_ref().map(|m| if m.is_dir() { 0 } else { m.len() }).unwrap_or(0);
-            let mtime = meta
-                .and_then(|m| m.modified().ok())
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map(|d| d.as_secs())
-                .unwrap_or(0);
-            Some(SearchHit { path: path.display().to_string(), name, dir, mtime, size })
+            let secs = |t: std::time::SystemTime| t.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+            Some(Hit {
+                name: path.file_name().map_or(item.title.to_string(), |n| n.to_string_lossy().into_owned()),
+                dir: meta.as_ref().is_some_and(|m| m.is_dir()),
+                size: meta.as_ref().filter(|m| m.is_file()).map_or(0, |m| m.len()),
+                mtime: meta.and_then(|m| m.modified().ok()).map_or(0, secs),
+                path: path.display().to_string(),
+            })
         })
         .take(limit)
-        .collect()
+        .collect();
+    serde_json::to_string(&hits).unwrap_or_else(|_| "[]".into())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use foolmoon_core::Choice;
 
     #[test]
-    fn parses_hex_and_pipe_request() {
-        assert_eq!(parse_hex_rgb("#E5383B"), Some(0xE5383B));
-        assert_eq!(parse_hex_rgb("bad"), None);
-        assert_eq!(parse_request("12\tbudget 2026"), (12, "budget 2026"));
-        assert_eq!(parse_request("readme"), (20, "readme"));
-        assert!(is_light(0xEFE8DA));
-        assert!(!is_light(0x181013));
+    fn the_launcher_asks_with_or_without_a_limit() {
+        assert_eq!(question("12\tbudget 2026"), (12, "budget 2026"));
+        assert_eq!(question("readme"), (20, "readme"));
+        assert_eq!(question("900\tx"), (60, "x"));
+        assert_eq!(question("a\tb"), (20, "a\tb"));
+    }
+
+    /// Words on what they stand on, in every material: the palette hands over what the core worked out and loses none of it.
+    #[test]
+    fn every_material_can_be_read() {
+        fn light(c: gpui_kit::Rgba) -> f32 {
+            let l = |v: f32| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) };
+            0.2126 * l(c.r) + 0.7152 * l(c.g) + 0.0722 * l(c.b)
+        }
+        let on = |ink: Hsla, ground: Hsla| {
+            let g: gpui_kit::Rgba = Hsla { a: 1., ..ground }.into();
+            let (a, b) = (light(g.blend(ink.into())), light(g));
+            (a.max(b) + 0.05) / (a.min(b) + 0.05)
+        };
+        for material in Material::ALL {
+            let p = palette_of(&Choice { material, ..Default::default() }.resolve());
+            for (what, ink, want) in [("text", p.text, 7.), ("second", p.text_secondary, 4.5), ("third", p.text_tertiary, 4.5), ("accent", p.accent_ink, 4.5), ("danger", p.danger, 4.4)] {
+                for ground in [p.window_bg, p.content_bg, p.card_bg, p.tile_bg] {
+                    assert!(on(ink, ground) >= want, "{material:?}: {what} {:.2}", on(ink, ground));
+                }
+            }
+            assert!(on(p.accent_text, p.accent) >= 4.4, "{material:?}: on the accent");
+        }
+    }
+
+    #[test]
+    fn a_solid_stone_needs_nothing_behind_it() {
+        let look = Choice { material: Material::Ceramic, ..Default::default() }.resolve();
+        let p = palette_of(&look);
+        assert_eq!((p.window_bg.a, p.content_bg.a, p.dark), (1., 1., false));
+        let glass = palette_of(&Choice { material: Material::Glass, ..Default::default() }.resolve());
+        assert!(glass.window_bg.a < 0.8 && glass.dark);
     }
 }

@@ -30,6 +30,8 @@ pub struct Palette {
     pub text_secondary: Hsla,
     pub text_tertiary: Hsla,
     pub accent: Hsla,
+    /// The accent as words: on a ground where the accent itself would be hard to read it is a step lighter or darker.
+    pub accent_ink: Hsla,
     pub accent_text: Hsla,
     pub hover: Hsla,
     pub pressed: Hsla,
@@ -137,6 +139,10 @@ impl Palette {
     // selection is a quiet neutral fill plus an accent pill (see `selection_pill`), and the
     // accent is the user's own Windows accent color.
     pub fn light() -> Self {
+        crate::foolmoon_bridge::palette(false).unwrap_or_else(Self::own_light)
+    }
+
+    fn own_light() -> Self {
         let accent = system_accent().map(|a| a.dark1()).unwrap_or(0x005FB8);
         Self {
             dark: false,
@@ -156,6 +162,7 @@ impl Palette {
             text_secondary: hexa(0x000000, 0.62),
             text_tertiary: hexa(0x000000, 0.45),
             accent: hex(accent),
+            accent_ink: hex(accent),
             accent_text: hex(0xFFFFFF),
             hover: hexa(0x000000, 0.04),
             pressed: hexa(0x000000, 0.07),
@@ -190,11 +197,15 @@ impl Palette {
             pressed: hexa(0xFFFFFF, 0.12),
             selection: hexa(0xFFFFFF, 0.11),
             tab_active: hexa(0xFFFFFF, 0.08),
-            ..Self::dark()
+            ..Self::own_dark()
         }
     }
 
     pub fn dark() -> Self {
+        crate::foolmoon_bridge::palette(true).unwrap_or_else(Self::own_dark)
+    }
+
+    fn own_dark() -> Self {
         let accent = system_accent().map(|a| a.light2()).unwrap_or(0x60CDFF);
         Self {
             dark: true,
@@ -218,6 +229,7 @@ impl Palette {
             text_secondary: hexa(0xFFFFFF, 0.70),
             text_tertiary: hexa(0xFFFFFF, 0.46),
             accent: hex(accent),
+            accent_ink: hex(accent),
             // Fluent: text on a light accent fill is dark
             accent_text: hexa(0x000000, 0.90),
             hover: hexa(0xFFFFFF, 0.06),
@@ -279,7 +291,9 @@ impl Palette {
                 _ => Self::light(),
             },
         };
-        let explorer_look = crate::settings::windows_file_explorer_theme();
+        // FoolMoon's look comes whole, its ground included: nothing is laid over it but the glass
+        let worn = crate::foolmoon_bridge::palette(p.dark).is_some();
+        let explorer_look = !worn && crate::settings::windows_file_explorer_theme();
         // with Explorer's measures, its black text (the classic File Explorer draws names in black, not 1A1A1A)
         if explorer_look && !p.dark && crate::settings::explorer_metrics() {
             p.text = hex(0x000000);
@@ -288,7 +302,7 @@ impl Palette {
             let material = light_explorer_uses_material();
             apply_explorer_light(&mut p, window.is_window_active(), material);
         }
-        if crate::settings::solid_backdrop() {
+        if !worn && crate::settings::solid_backdrop() {
             // "Solid" material: Windows 11's plain window color instead of Mica. The Black theme stays pure black:
             // its bars and rail are clear, so a grey window ground showed through them as a tinted band (issue 2768)
             p.window_bg = solid_window_bg(&p, crate::settings::theme_override() == crate::settings::ThemePref::Black);
@@ -314,8 +328,6 @@ impl Palette {
         }
         // the user's theme folder: its colours over these (issues 93 and 94)
         crate::themes::apply(&mut p);
-        // FoolMoon ecosystem live shared theme (matte paper, velvet dark, nebula, glass)
-        crate::foolmoon_bridge::apply_palette(&mut p);
         if crate::settings::theme_override() == crate::settings::ThemePref::Black {
             // (opaque black whatever the material: no glass, no washes)
             return p;
@@ -345,7 +357,10 @@ impl Palette {
     /// one the "Solid" material has. For the Open / Save window: it opens over another program's window, and a see-through material showed that program
     /// and the desktop through the file list.
     pub fn matte(mut self) -> Self {
-        self.window_bg = solid_window_bg(&self, black_popups());
+        self.window_bg = match crate::foolmoon_bridge::ground(self.dark) {
+            Some(stone) => stone,
+            None => solid_window_bg(&self, black_popups()),
+        };
         self
     }
 }

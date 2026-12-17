@@ -742,7 +742,7 @@ impl Render for QuestionView {
                 h_flex()
                     .gap_2()
                     .items_center()
-                    .child(Icon::new(L::Send).size(px(16.)).text_color(p.accent))
+                    .child(Icon::new(L::Send).size(px(16.)).text_color(p.accent_ink))
                     .child(div().text_xs().text_color(p.text_secondary).child("Ferry"))
                     .children((waiting > 0).then(|| div().ml_auto().text_xs().text_color(p.text_secondary).child(format!("+{waiting}"))))
                     // (it can always be closed: as its "no", issue 394)

@@ -90,7 +90,7 @@ pub const CATS: [(Cat, L, &str); 12] = [
     (Cat::Search, L::Search, "Arama"),
     (Cat::Shell, L::PanelBottom, "Dock ve kabuk"),
     (Cat::Look, L::Eye, "Peek"),
-    (Cat::Addons, L::Package, "Eklentiler"),
+    (Cat::Addons, L::Moon, "FoolMoon"),
     (Cat::Advanced, L::Wrench, "Gelişmiş"),
     (Cat::About, L::Info, "Hakkında"),
 ];
@@ -165,7 +165,7 @@ pub static SUBS: [SubInfo; 47] = [
     s(Sub::LookWindow, Cat::Look, L::Eye, "Pencere", "Peek'u açma, penceresi ve davranışı", true),
     s(Sub::LookContent, Cat::Look, L::FileText, "İçerik", "Resim zemini, videolar, metin", true),
     s(Sub::LookTypes, Cat::Look, L::FileType, "Önizlenecek dosyalar", "Hangi dosyaların önizleneceği", true),
-    s(Sub::Addons, Cat::Addons, L::Package, "Eklenti mağazası", "Eklentileri ve temaları kurma, kaldırma", true),
+    s(Sub::Addons, Cat::Addons, L::Moon, "FoolMoon", "Ortak görünüm, birlikte çalışan uygulamalar, indirmeler", true),
     s(Sub::Ferry, Cat::Addons, L::Send, "Ferry", "Yakındaki cihazlara dosya gönderme", true),
     s(Sub::Organizer, Cat::Addons, L::WandSparkles, "Dosya düzenleyici", "Klasörleri kurallarla düzenleme", true),
     s(Sub::Performance, Cat::Advanced, L::Gauge, "Performans", "Performans bilgisi", true),

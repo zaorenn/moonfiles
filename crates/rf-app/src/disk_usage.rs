@@ -771,7 +771,7 @@ impl DiskUsageView {
             .items_center()
             .justify_center()
             .gap_2()
-            .child(Icon::new(L::ChartPie).size(px(40.)).text_color(p.accent))
+            .child(Icon::new(L::ChartPie).size(px(40.)).text_color(p.accent_ink))
             .child(div().text_color(p.text).child(t!("Disk kullanımı hesaplanıyor…")))
             .child(div().text_sm().text_color(p.text_secondary).child(format!("{} {} · {} · {} s", count(entries), t!("öğe"), format::size(bytes), secs)))
             .child(div().text_xs().text_color(p.text_tertiary).child(t!("Sekmeyi kapatmak taramayı durdurur")))

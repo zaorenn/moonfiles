@@ -1333,7 +1333,7 @@ impl PropsView {
                 .py(px(6.))
                 .items_center()
                 .text_sm()
-                .text_color(p.accent)
+                .text_color(p.accent_ink)
                 .cursor_pointer()
                 .hover(|s| s.opacity(0.8))
                 .child(Icon::new(if open { L::ChevronDown } else { L::ChevronRight }).size(px(14.)))
@@ -1727,7 +1727,7 @@ impl PropsView {
                     .w(px(70.))
                     .flex()
                     .justify_center()
-                    .children(on.then(|| Icon::new(L::Check).size(px(14.)).text_color(p.accent)))
+                    .children(on.then(|| Icon::new(L::Check).size(px(14.)).text_color(p.accent_ink)))
             };
             let mut rows = vec![
                 h_flex()
@@ -2220,7 +2220,7 @@ fn link_button(p: &Palette, id: &'static str, icon: L, label: &'static str) -> S
         .items_center()
         .flex_shrink_0()
         .text_sm()
-        .text_color(p.accent)
+        .text_color(p.accent_ink)
         .cursor_pointer()
         .hover(|s| s.opacity(0.8))
         .child(Icon::new(icon).size(px(14.)))

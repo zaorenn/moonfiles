@@ -853,7 +853,7 @@ impl Render for EditorView {
                             h_flex()
                                 .gap_2()
                                 .items_center()
-                                .child(Icon::new(L::Sparkles).size(px(14.)).flex_shrink_0().text_color(p.accent))
+                                .child(Icon::new(L::Sparkles).size(px(14.)).flex_shrink_0().text_color(p.accent_ink))
                                 .child(div().flex_shrink_0().text_color(p.text_secondary).child(e.label))
                                 .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(e.text)),
                         )

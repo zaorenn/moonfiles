@@ -239,7 +239,9 @@ pub fn main() {
         rf_win::shell::mark_ui_thread();
         gpui_kit::init(cx);
         // MoonFiles'ın ayarları: yalnız dil, tema, tarih biçimi için okunur, asla yazılmaz
+        crate::foolmoon_bridge::start();
         cx.set_global(crate::settings::Settings::load());
+        crate::foolmoon_bridge::init(false, cx);
         if !rf_win::encoding::user_locale_is_turkish() {
             rf_core::textload::set_locale_hint(None);
         }

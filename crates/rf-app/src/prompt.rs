@@ -940,7 +940,7 @@ fn rich_body(title: &SharedString, message: Option<SharedString>, r: &Rich, p: &
                         .py_2()
                         .rounded(theme::RADIUS_SM)
                         .bg(p.hover)
-                        .child(Icon::new(icon).size(px(28.)).flex_shrink_0().text_color(p.accent))
+                        .child(Icon::new(icon).size(px(28.)).flex_shrink_0().text_color(p.accent_ink))
                         .child(
                             v_flex()
                                 .min_w_0()

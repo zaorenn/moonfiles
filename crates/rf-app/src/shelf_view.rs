@@ -93,7 +93,7 @@ impl Render for ShelfView {
                 h_flex()
                     .gap_1p5()
                     .items_center()
-                    .child(Icon::new(L::Inbox).size(px(14.)).text_color(p.accent))
+                    .child(Icon::new(L::Inbox).size(px(14.)).text_color(p.accent_ink))
                     .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child(crate::t!("Raf")))
                     .when(!empty, |d| d.child(div().text_xs().text_color(p.text_tertiary).child(format!("{}", items.len())))),
             )

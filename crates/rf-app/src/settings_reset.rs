@@ -30,8 +30,7 @@ use crate::settings_nav::Sub;
 /// - `adaptive_offered`: the one-time move from "details" to "adaptive" was made; resetting it would offer the move again.
 /// - `background_offered`, `background_notice_due`: the one-time turn of background mode on was looked at, and its notice is due.
 /// - `live_wallpaper_offered`, `live_wallpaper_notice_due`: the same for the live-wallpaper turn-on.
-/// - `donate_never`, `donate_next_ms`, `donate_seen`: the coffee strip's own schedule and "never again".
-/// - `first_start_ms`, `star_asked`, `starts`: when this copy first ran, whether the star strip was answered, how often it ran.
+/// - `first_start_ms`, `last_version`, `starts`: when this copy first ran, which version ran last, how often it ran.
 /// - `quick_setup_clicked`: the setup suggestions a hand already clicked.
 /// - `seasonal_notice`, `seasonal_strip_seen`: the seasons whose notice was already answered or sent.
 /// - `tip_answered_ms`, `tips_done`, `tips_waiting`: the tips already shown or answered.
@@ -40,9 +39,9 @@ use crate::settings_nav::Sub;
 const KEEP_ALWAYS: &[&str] = &[
 
     "adaptive_offered", "background_notice_due", "background_offered", "dock_one_switch", 
-    "donate_never", "donate_next_ms", "donate_seen", "first_start_ms", "live_wallpaper_notice_due", 
+    "first_start_ms", "last_version", "live_wallpaper_notice_due", 
     "live_wallpaper_offered", "parts_unnamed_in_old_file", "quick_setup_clicked", 
-    "seasonal_notice", "seasonal_strip_seen", "star_asked", "starts", "tip_answered_ms", 
+    "seasonal_notice", "seasonal_strip_seen", "starts", "tip_answered_ms", 
     "tips_done", "tips_waiting", 
     "seasonal_reset_done",
 ];
@@ -174,8 +173,8 @@ const FIELD_NAMES: &[&str] = &[
     "session_active", "session_panes", "session_tab_marks", "saved_sessions", "pinned", 
     "folder_aliases", "hidden_drives", "hidden_places", "accent_color", "open_rules", 
     "open_packaged_alone", "run_in_background", "show_perf_info", "notify_long_ops", 
-    "sound_long_ops", "auto_update", "beta_updates", "first_start_ms", "starts", "star_asked", 
-    "donate_next_ms", "donate_never", "donate_seen", "quick_setup_closed", "quick_setup_clicked", 
+    "sound_long_ops", "first_start_ms", "last_version", "follow_foolmoon", "starts", 
+    "quick_setup_closed", "quick_setup_clicked", 
     "tips_off", "tips_done", "tips_waiting", "tip_answered_ms", "adaptive_offered", 
     "background_offered", "background_notice_due", "show_extensions", "hide_shortcut_extensions", 
     "keybindings", "dialog_folders", "dialog_last_folders", "dialog_windows_apps", "window", 
@@ -210,7 +209,7 @@ const FIELD_NAMES: &[&str] = &[
     "copy_verify", "wsl_drop_zone", "copy_speed_limit", "transfer_progress", "status_clear_hours", 
     "thumb_cache_mb", "thumb_disk_cache", "thumb_disk_mb", "show_libraries", 
     "sidebar_user_folders", "hd_pinned_top", "hd_own_window", "sidebar_bin_in_list", 
-    "sidebar_recycle_place", "recycle_pin_position", "addons_auto_update", "sidebar_drive_space", 
+    "sidebar_recycle_place", "recycle_pin_position", "sidebar_drive_space", 
     "sidebar_drive_bars", "sidebar_drive_free", "sidebar_network_drives_apart", "sidebar_tree", 
     "sidebar_tree_follow", "address_commands", "address_real_names", "browse_archives", 
     "archives_open_in", "quick_compress", "quick_extract", "plain_drag", "spring_folders", 
@@ -287,7 +286,7 @@ const FIELDS_ON: &[(Sub, &[&str])] = &[
     (Sub::LookWindow, &["peek_enabled", "look_pictures_open", "space_quicklook"]),
     (Sub::LookContent, &[]),
     (Sub::LookTypes, &[]),
-    (Sub::Addons, &["addons_auto_update", "hd_downloads", "hd_own_window"]),
+    (Sub::Addons, &["follow_foolmoon", "hd_downloads", "hd_own_window"]),
     (Sub::Ferry, &["ferry_auto_accept_trusted", "ferry_enabled", "ferry_visibility"]),
     (Sub::Organizer, &[]),
     (Sub::Performance, &["renderer", "show_perf_info", "thumb_cache_mb", "thumb_disk_cache", "thumb_disk_mb"]),
@@ -295,7 +294,7 @@ const FIELDS_ON: &[(Sub, &[&str])] = &[
     (Sub::Developer, &["git_integration", "git_path", "ide_button", "ide_path", "state_api", "terminal_path", "terminal_profile", "text_editor_path"]),
     (Sub::Diagnostics, &[]),
     (Sub::Speed, &[]),
-    (Sub::About, &["auto_update", "beta_updates"]),
+    (Sub::About, &[]),
 ];
 
 #[cfg(test)]

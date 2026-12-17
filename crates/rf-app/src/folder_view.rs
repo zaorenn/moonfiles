@@ -9516,7 +9516,7 @@ impl FolderView {
                             .items_center()
                             .child(plain)
                             .child(
-                                Icon::new(L::ArrowDownToLine).size(px(14.)).text_color(p.accent).flex_shrink_0().with_animation(
+                                Icon::new(L::ArrowDownToLine).size(px(14.)).text_color(p.accent_ink).flex_shrink_0().with_animation(
                                     ("arriving", vi),
                                     Animation::new(std::time::Duration::from_millis(1200)).repeat(),
                                     |icon, t| icon.opacity(0.35 + 0.65 * (1. - (2. * t - 1.).abs())),
@@ -9729,7 +9729,7 @@ impl FolderView {
                                 .text_xs()
                                 .text_color(p.text_tertiary)
                                 .cursor_pointer()
-                                .hover(|s| s.text_color(p.accent).underline())
+                                .hover(|s| s.text_color(p.accent_ink).underline())
                                 .overflow_hidden()
                                 .text_ellipsis()
                                 .child(t!("Boyutu hesapla"))

@@ -1116,7 +1116,7 @@ fn row(p: &Palette, s: &Settings, e: &Entry, slider: Option<AnyElement>) -> AnyE
                     .gap_1()
                     .items_center()
                     .text_xs()
-                    .text_color(p.accent)
+                    .text_color(p.accent_ink)
                     .cursor_pointer()
                     .child(t!("Nasıl çalışır?"))
                     .child(Icon::new(if open { L::ChevronUp } else { L::ChevronDown }).size(px(12.)))

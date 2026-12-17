@@ -1196,26 +1196,15 @@ pub struct Settings {
     pub notify_long_ops: bool,
     /// A sound when a copy, move or other long operation ends (off; discussion 929, "like in TeraCopy"): Windows' own sounds.
     pub sound_long_ops: bool,
-    /// Updates (GitHub Releases) are looked for and downloaded in the background.
-    pub auto_update: bool,
-    /// Beta versions (GitHub pre-releases) are taken as updates too. Off by default: a copy never moves to a beta by itself. A copy
-    /// that IS a beta takes the next betas whatever this says (`installer::takes_betas`): whoever installed one by hand is in the
-    /// beta program until a release arrives, which is newer than its betas.
-    pub beta_updates: bool,
-    /// The downloaded update version the user put off with Later on its card (issue 2076): it waits for the Restart button
-    /// instead of being applied by itself at the next start. A newer version is offered again.
+    /// The newer version whose card was put off with Later (issue 2076). A still newer one is offered again.
     pub dismissed_update: Option<String>,
-    /// The one-time "star it on GitHub" strip: first start (Unix ms), starts so far, and
-    /// whether it was answered (starred or dismissed).
+    /// First start (Unix ms) and starts so far: what the tips wait for.
     pub first_start_ms: i64,
     pub starts: u32,
-    pub star_asked: bool,
-    /// The "buy me a coffee" strip, now and then: not before this time (Unix ms; 0 = by the
-    /// first-start rule), never again once turned off, and how many times it was answered (its
-    /// message changes each time).
-    pub donate_next_ms: i64,
-    pub donate_never: bool,
-    pub donate_seen: u32,
+    /// The version that ran last: another one now means an update was installed (`installer::after_an_update`).
+    pub last_version: String,
+    /// MoonFiles wears the look chosen in the FoolMoon launcher (Settings › FoolMoon). Off: its own theme, accent and material.
+    pub follow_foolmoon: bool,
     /// Quick setup on Home (`suggest`): closed with its ✕ (it is opened again from Settings › Genel), and the items that cannot
     /// be read back and were clicked (the archives' default app is Windows' own choice).
     pub quick_setup_closed: bool,
@@ -1646,9 +1635,6 @@ pub struct Settings {
     /// Position among pinned folders when `sidebar_recycle_place == Pinned`; absent means the bottom, including after MoonGet.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recycle_pin_position: Option<usize>,
-    /// A newer version of an installed add-on is installed by itself, once MoonGet is not downloading anything (the user,
-    /// 2026-12-08). Off: the status bar says it is there and one click installs it.
-    pub addons_auto_update: bool,
     /// Each drive in the sidebar says how much of it is used, in numbers ("238 GB / 500 GB"), under its bar. Issue 167.
     pub sidebar_drive_space: bool,
     /// Each drive in the sidebar has its capacity bar under its name (on; discussion 830 asked for a switch to hide them).
@@ -2199,15 +2185,11 @@ impl Default for Settings {
             show_perf_info: false,
             notify_long_ops: true,
             sound_long_ops: false,
-            auto_update: true,
-            beta_updates: false,
             dismissed_update: None,
             first_start_ms: 0,
             starts: 0,
-            star_asked: false,
-            donate_next_ms: 0,
-            donate_never: false,
-            donate_seen: 0,
+            last_version: String::new(),
+            follow_foolmoon: true,
             quick_setup_closed: false,
             quick_setup_clicked: Vec::new(),
             tips_off: false,
@@ -2394,7 +2376,6 @@ impl Default for Settings {
             sidebar_bin_in_list: false,
             sidebar_recycle_place: SidebarRecyclePlace::Bottom,
             recycle_pin_position: None,
-            addons_auto_update: false,
             sidebar_drive_space: false,
             sidebar_drive_bars: true,
             sidebar_drive_free: false,
@@ -2923,14 +2904,6 @@ impl Settings {
         Self::load_followed_with(false).map(|(s, _)| s)
     }
 
-    /// Only `dismissed_update`, for the first thing `main` does (`installer::startup`): it needs that one value, and reading it
-    /// through [`Settings::load_readonly`] cost a full parse of the file before the second launch even forwarded.
-    pub fn dismissed_update_only() -> Option<String> {
-        let text = rf_core::read_config(&path()?).ok()?;
-        let table: toml::Table = toml::from_str(text.trim_start_matches('\u{feff}')).ok()?;
-        table.get("dismissed_update")?.as_str().map(str::to_string)
-    }
-
     /// [`Settings::load_readonly`] and the file as it was read (in the table form a save produces, before the migration): for a process
     /// that REPLACES its settings with the reload and so also has to move its baseline to this table ([`Settings::follow_file`]).
     pub fn load_followed() -> Option<(Self, toml::Table)> {
@@ -2959,7 +2932,18 @@ impl Settings {
     /// The material the windows really have: the chosen one, or "Solid" on a Windows without materials. The setting itself is left
     /// as it is (the same file may be read on a Windows 11 later).
     pub fn backdrop_in_use(&self) -> BackdropPref {
-        if materials_available() || main_window_only(self.backdrop) { self.backdrop } else { BackdropPref::Solid }
+        let worn = self.backdrop_worn();
+        if materials_available() || main_window_only(worn) { worn } else { BackdropPref::Solid }
+    }
+
+    /// Light, dark or black as the windows have it: FoolMoon's while its look is followed, else the one chosen here.
+    pub fn theme_worn(&self) -> ThemePref {
+        self.follow_foolmoon.then(crate::foolmoon_bridge::mode).flatten().unwrap_or(self.theme)
+    }
+
+    /// The material as the windows have it, in the same way.
+    fn backdrop_worn(&self) -> BackdropPref {
+        self.follow_foolmoon.then(|| crate::foolmoon_bridge::backdrop(self.backdrop)).flatten().unwrap_or(self.backdrop)
     }
 
     /// Brings settings written by older versions up to date.
@@ -3120,6 +3104,8 @@ impl Settings {
     }
 
     pub(crate) fn apply_side_effects(&self) {
+        crate::foolmoon_bridge::follow(self.follow_foolmoon);
+        let (theme, backdrop) = (self.theme_worn(), self.backdrop_worn());
         rf_win::dock::layout::set_radius(self.dock_corner_radius as f32);
         rf_win::dock::preview::set_size(self.dock_preview_size.max(1) as f32 / 100.0);
         rf_win::dock::fullscreen::set_ignored_apps(&self.dock_fullscreen_ignored_apps);
@@ -3133,7 +3119,7 @@ impl Settings {
         rf_win::git_program::set(&self.git_path);
         rf_win::drives::set_hidden(rf_win::drives::mask_of_letters(&self.hidden_drives));
         // (a text that is no colour is no colour: Windows' accent)
-        rf_win::accent::set_override(rf_win::accent::parse_hex(&self.accent_color));
+        rf_win::accent::set_override(crate::foolmoon_bridge::accent().or_else(|| rf_win::accent::parse_hex(&self.accent_color)));
         // (before the tray icon is added at the start, so it is added with the chosen app icon and not swapped a moment later: issue 1721)
         rf_win::tray::set_icon_file(self.app_icon.as_deref());
         crate::background::sync_tray(self.run_in_background, self.hide_tray_icon);
@@ -3157,8 +3143,8 @@ impl Settings {
         });
         rf_core::format::set_decimal_sizes(self.decimal_sizes);
         rf_core::format::set_binary_prefixes(self.binary_prefixes);
-        SOLID.store(self.backdrop == BackdropPref::Solid, Ordering::Relaxed);
-        BACKDROP_KIND.store(match self.backdrop { BackdropPref::Mica => 0, BackdropPref::MicaAlt => 1, BackdropPref::Acrylic => 2, BackdropPref::Solid => 3, BackdropPref::Glass => 4 }, Ordering::Relaxed);
+        SOLID.store(backdrop == BackdropPref::Solid, Ordering::Relaxed);
+        BACKDROP_KIND.store(match backdrop { BackdropPref::Mica => 0, BackdropPref::MicaAlt => 1, BackdropPref::Acrylic => 2, BackdropPref::Solid => 3, BackdropPref::Glass => 4 }, Ordering::Relaxed);
         HOME_RECENT_OWN_MENU.store(self.menu.home_recent_own_menu, Ordering::Relaxed);
         WINDOWS_PLACEHOLDER_ICONS.store(self.windows_placeholder_icons.as_u8(), Ordering::Relaxed);
         SOLID_CLEARTYPE.store(self.solid_cleartype, Ordering::Relaxed);
@@ -3167,7 +3153,7 @@ impl Settings {
         TEXT_PERCENT.store(self.text_percent, Ordering::Relaxed);
         COMMAND_BAR_HEIGHT.store(self.command_bar_height, Ordering::Relaxed);
         DOCK_ON_RIGHT.store(self.dock_position == DockPosition::Right, Ordering::Relaxed);
-        MAIN_ONLY.store(main_window_only(self.backdrop), Ordering::Relaxed);
+        MAIN_ONLY.store(main_window_only(backdrop), Ordering::Relaxed);
         // (the Dock's performance mode: no motion in the Dock's process, whatever the app's own setting)
         let dock_still = self.dock_performance && crate::background::DOCK_PROCESS.load(Ordering::Relaxed);
         ANIM.store(if dock_still { AnimPref::Off as u8 } else { self.animations as u8 }, Ordering::Relaxed);
@@ -3195,7 +3181,7 @@ impl Settings {
             PlainDrag::Copy => 2,
         });
         rf_win::embedded_thumb::set_enabled(self.own_thumbnails);
-        let wanted_dark = match self.theme {
+        let wanted_dark = match theme {
             ThemePref::System => None,
             ThemePref::Light => Some(false),
             ThemePref::Dark | ThemePref::Black => Some(true),
@@ -3206,7 +3192,7 @@ impl Settings {
         // them dark-tinted
         gpui_platform_windows::set_frame_dark(wanted_dark);
         THEME.store(
-            match self.theme {
+            match theme {
                 ThemePref::System => 0,
                 ThemePref::Light => 1,
                 ThemePref::Dark => 2,
@@ -3265,7 +3251,7 @@ static BASELINE: crate::settings_merge::BaselineCell = parking_lot::Mutex::new(N
 /// follow as our palette does: their colours were set once, by [`apply_component_theme`] at start, and a hover tooltip kept the
 /// old background under the new text (issue 954).
 pub fn follow_system_appearance(cx: &mut App) {
-    if matches!(cx.global::<Settings>().theme, ThemePref::System) {
+    if cx.global::<Settings>().theme_worn() == ThemePref::System {
         apply_component_theme(cx);
     }
 }
@@ -3273,7 +3259,7 @@ pub fn follow_system_appearance(cx: &mut App) {
 /// Keeps gpui-component widgets (inputs, menus) in the same light/dark mode as our palette.
 pub fn apply_component_theme(cx: &mut App) {
     use gpui_kit::component::theme::{Theme, ThemeMode};
-    match cx.global::<Settings>().theme {
+    match cx.global::<Settings>().theme_worn() {
         ThemePref::Light => Theme::change(ThemeMode::Light, None, cx),
         ThemePref::Dark | ThemePref::Black => Theme::change(ThemeMode::Dark, None, cx),
         ThemePref::System => Theme::sync_system_appearance(None, cx),
@@ -3293,7 +3279,7 @@ pub fn apply_component_theme(cx: &mut App) {
         t.danger_foreground = gpui_kit::white();
     });
     // Tooltips take the menus' grey: the toolkit's dark popover is near-black. The Black theme keeps black.
-    let black = cx.global::<Settings>().theme == ThemePref::Black;
+    let black = cx.global::<Settings>().theme_worn() == ThemePref::Black;
     Theme::update(cx, |t| {
         let p = match (black, t.mode.is_dark()) {
             (true, _) => crate::theme::Palette::black(),
@@ -3357,7 +3343,7 @@ pub fn update(cx: &mut App, f: impl FnOnce(&mut Settings)) {
     s.apply_side_effects();
     apply_component_theme(cx);
     let icon_pack_changed = s.icon_theme != old.icon_theme || s.icon_theme_pack != old.icon_theme_pack;
-    let theme_changed = s.theme != old.theme;
+    let theme_changed = s.theme_worn() != old.theme_worn();
     std::thread::spawn(move || {
         s.save();
         // after the save, or Peek reads the old value (two tray icons once background mode was turned on)
@@ -3381,6 +3367,19 @@ pub fn update(cx: &mut App, f: impl FnOnce(&mut Settings)) {
     cx.refresh_windows();
 }
 
+/// FoolMoon's look is another one: every window takes it on at once. Nothing is written; the settings are what they were.
+pub fn look_changed(cx: &mut App) {
+    let dark = effective_dark();
+    cx.global::<Settings>().apply_side_effects();
+    apply_component_theme(cx);
+    if effective_dark() != dark {
+        crate::icon_theme::clear_caches();
+        crate::image_cache::clear_for_pack_change(cx);
+        prewarm_icon_pack(cx);
+    }
+    cx.refresh_windows();
+}
+
 /// Like [`update`] for a control that changes on every step of a drag (a slider): the change is applied and drawn at once, the file is
 /// written once the changes have settled (the pane resize does the same), so a drag is not hundreds of writes.
 pub fn update_live(cx: &mut App, f: impl FnOnce(&mut Settings)) {
@@ -3388,8 +3387,7 @@ pub fn update_live(cx: &mut App, f: impl FnOnce(&mut Settings)) {
     let old = cx.global::<Settings>().clone();
     cx.update_global::<Settings, _>(|s, _| f(s));
     cx.global::<Settings>().apply_side_effects();
-    let look_changed = old.theme != cx.global::<Settings>().theme;
-    if look_changed {
+    if old.theme_worn() != cx.global::<Settings>().theme_worn() {
         crate::icon_theme::clear_caches();
         crate::image_cache::clear_for_pack_change(cx);
         prewarm_icon_pack(cx);
