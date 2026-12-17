@@ -5495,12 +5495,12 @@ fn text_editor_card(p: &Palette, s: &Settings, code_editors: &[rf_win::editors::
 fn terminal_card(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
     const KNOWN: &[(&str, &str)] = &[("pwsh.exe", "PowerShell 7"), ("powershell.exe", "Windows PowerShell"), ("cmd.exe", "cmd")];
     let wt = rf_win::shell::is_windows_terminal(&s.terminal_path);
-    let MoonTerm = rf_win::shell::is_moonterm(&s.terminal_path);
+    let moon_term = rf_win::shell::is_moonterm(&s.terminal_path);
     let has_moonterm = crate::addons::installed(crate::ctx_menu::MOONTERM).is_some();
     let profiles = wt_profiles(cx);
     let label = if s.terminal_path.is_empty() {
         t!("Otomatik: Windows Terminal, yoksa PowerShell").to_string()
-    } else if MoonTerm {
+    } else if moon_term {
         "MoonTerm".to_string()
     } else if wt {
         let profile = &s.terminal_profile;
