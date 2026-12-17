@@ -1607,6 +1607,7 @@ pub const EN: &[(&str, &str)] = &[
     ("Resimleri Peek'ta aç", "Open pictures in Peek"),
     ("Bir resme çift tıklamak ya da Enter onu sistemin fotoğraf görüntüleyicisi yerine önizleme penceresinde gösterir; oklarla klasördeki resimler arasında gezilir.", "A double click or Enter on a picture shows it in the preview window instead of the system's photo viewer; its arrows then step through the folder."),
     ("Disk kullanımı", "Disk usage"),
+    ("sabit bağlantı", "hard link"),
     ("Disk kullanımını göster", "Show disk usage"),
     ("Disk kullanımı hesaplanıyor…", "Working out disk usage…"),
     ("Sekmeyi kapatmak taramayı durdurur", "Closing the tab stops the scan"),

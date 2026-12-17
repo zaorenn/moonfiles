@@ -571,7 +571,8 @@ impl Render for DiskUsageView {
                     .on_mouse_down(MouseButton::Middle, cx.listener(move |v, _, _, cx| v.open_in_new_tab(id, cx)))
                     .child(Icon::new(icons::icon_for(cat)).size(px(16.)).text_color(theme::kind_color(cat, p.dark)))
                     .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(t.name(id).to_string()))
-                    .child(div().w(px(76.)).flex_shrink_0().text_right().text_color(p.text_secondary).child(format::size(w)))
+                    // another name of a file counted elsewhere (a hard link) says so instead of a size it does not add
+                    .child(div().w(px(76.)).flex_shrink_0().text_right().text_color(p.text_secondary).child(if t.is_link(id) { t!("sabit bağlantı").to_string() } else { format::size(w) }))
                     .child(
                         div()
                             .w(px(64.))
