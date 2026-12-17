@@ -1010,7 +1010,7 @@ mod relocate_tests {
         let mut f = PinFile { version: 1, seeded: true, pins: Vec::new() };
         let this_pc = OwnPin {
             name: "This PC".into(),
-            aumid: Some("MoonFiles:virtual:::{20d04fe0-3aea-1069-a2d8-08002b30309d}".into()),
+            aumid: Some("moonfiles:virtual:::{20d04fe0-3aea-1069-a2d8-08002b30309d}".into()),
             exe: None,
             launch: LaunchRec::Exe { path: PathBuf::from(r"C:\app\moonfiles.exe"), args: "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}".into() },
             icon: IconRec::Shell { name: "::{20D04FE0-3AEA-1069-A2D8-08002B30309D}".into() },

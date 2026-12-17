@@ -437,7 +437,7 @@ mod tests {
     fn html_blocks_become_markdown_and_the_rest_stays_as_it_is() {
         let md = "<p align=\"center\">\n  <a href=\"README.md\">English</a> ·\n  <b>Русский</b> ·\n</p>\n\n<h1 align=\"center\">MoonFiles</h1>\n\n<img alt=\"Cover\" src=\"c.png\" width=\"100%\">\n\n# Title\n\nText with <sub>inline</sub> HTML.\n";
         let got = tame(md);
-        assert_eq!(got, "[English](README.md) ·\n**Русский** ·\n\n# moonfiles\n\nCover\n\n# Title\n\nText with <sub>inline</sub> HTML.\n");
+        assert_eq!(got, "[English](README.md) ·\n**Русский** ·\n\n# MoonFiles\n\nCover\n\n# Title\n\nText with <sub>inline</sub> HTML.\n");
         assert!(!got.lines().any(|l| l.trim_start().starts_with('<')), "no HTML block is left");
     }
 

@@ -656,6 +656,20 @@ pub fn special_folder_names(path: &Path) -> &'static [&'static str] {
                     .is_some_and(|n| norm_path_key(Path::new(n)) == leaf)
         })
         .map(|(_, names, _)| *names)
+        // (on the disk they have their English names whatever Windows' language is; one moved elsewhere, to D:\Downloads say, leaves
+        // another account's without a path to be known by)
+        .or_else(|| {
+            use rf_win::known::KnownFolder;
+            Some(known_folder_names(match leaf.as_str() {
+                "desktop" => KnownFolder::Desktop,
+                "downloads" => KnownFolder::Downloads,
+                "documents" => KnownFolder::Documents,
+                "pictures" => KnownFolder::Pictures,
+                "music" => KnownFolder::Music,
+                "videos" => KnownFolder::Videos,
+                _ => return None,
+            }))
+        })
         .unwrap_or(&[])
 }
 

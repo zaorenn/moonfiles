@@ -57,7 +57,7 @@ function words(s) {
     s = s.replace(new RegExp(a, 'g'), (m, i) => {
       const before = s[i - 1] ?? ' ', after = s.slice(i + m.length, i + m.length + 2);
       if (/[\w\\/.$%:{-]/.test(before) && !(before === ':' && s[i - 2] !== ':')) return code;
-      if (/^[\w\\/-]/.test(after) || /^\.[a-z]/.test(after) || /^::/.test(after)) return code;
+      if (/^[\w\\/-]/.test(after) || /^\.[a-z]/.test(after) || /^:[:a-z]/.test(after)) return code;
       // "rustyfiles" alone between quotes: compared with something in small letters, or shown
       if (before === '"' && after[0] === '"' && /(?:contains|starts_with|ends_with|strip_prefix|strip_suffix|find)\($|==\s*$/.test(s.slice(Math.max(0, i - 24), i - 1))) return code;
       return shown;

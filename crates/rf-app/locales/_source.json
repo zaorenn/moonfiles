@@ -19197,5 +19197,155 @@
   "key": "Tek çubukta üç ada, ekranın tüm genişliğinde tek bir çubukta birleşir: yalnızca bir pencere büyütülmüşken ya da her zaman. Çubuğun görünüşü \"Büyütülmüş pencerede dock arka planı\" seçiminden gelir. \"Pencereler dock'un altına girmesin\" açıkken çalışır; tam ekranda ve otomatik gizlenince yine gizlenir.",
   "tr": "Tek çubukta üç ada, ekranın tüm genişliğinde tek bir çubukta birleşir: yalnızca bir pencere büyütülmüşken ya da her zaman. Çubuğun görünüşü \"Büyütülmüş pencerede dock arka planı\" seçiminden gelir. \"Pencereler dock'un altına girmesin\" açıkken çalışır; tam ekranda ve otomatik gizlenince yine gizlenir.",
   "en": "With one bar, the three islands join into one bar across the whole screen: only while a window is maximized, or always. How the bar looks comes from \"Dock backdrop when maximized\". It works while \"Keep windows from going under the dock\" is on, and still hides in full screen and when auto-hidden."
+ },
+ {
+  "id": "2e3f8c0e",
+  "key": "Ethernet",
+  "tr": "Ethernet",
+  "en": "Ethernet"
+ },
+ {
+  "id": "5e98f72b",
+  "key": "Pil azaldı",
+  "tr": "Pil azaldı",
+  "en": "Battery is low"
+ },
+ {
+  "id": "d7cba96d",
+  "key": "Pilde",
+  "tr": "Pilde",
+  "en": "On battery"
+ },
+ {
+  "id": "7f2df6be",
+  "key": "Çıkarılabilir",
+  "tr": "Çıkarılabilir",
+  "en": "Removable"
+ },
+ {
+  "id": "92f9974c",
+  "key": "İndirmeler: bir dosyayı birçok bağlantıyla indirir, kaldığı yerden sürdürür. İndirilenler MoonFiles'ın içinde listelenir.",
+  "tr": "İndirmeler: bir dosyayı birçok bağlantıyla indirir, kaldığı yerden sürdürür. İndirilenler MoonFiles'ın içinde listelenir.",
+  "en": "Downloads: fetches a file over many connections and carries on where it stopped. The list is inside MoonFiles."
+ },
+ {
+  "id": "a827e74e",
+  "key": "Çalışan programlar, işlemci, bellek ve diskler.",
+  "tr": "Çalışan programlar, işlemci, bellek ve diskler.",
+  "en": "Running programs, processor, memory and disks."
+ },
+ {
+  "id": "2cf10d73",
+  "key": "Terminal: \"Terminalde aç\" komutu klasörü onda açabilir.",
+  "tr": "Terminal: \"Terminalde aç\" komutu klasörü onda açabilir.",
+  "en": "Terminal: \"Open in Terminal\" can open the folder in it."
+ },
+ {
+  "id": "dfb3101b",
+  "key": "Firefox tabanlı tarayıcı.",
+  "tr": "Firefox tabanlı tarayıcı.",
+  "en": "A browser built on Firefox."
+ },
+ {
+  "id": "7c10e2f4",
+  "key": "Renkler, malzeme ve ışık launcher'da seçilir; değişince pencereler anında uyar. Şu an: {v}",
+  "tr": "Renkler, malzeme ve ışık launcher'da seçilir; değişince pencereler anında uyar. Şu an: {v}",
+  "en": "Colors, material and light are chosen in the launcher; the windows follow at once. Now: {v}"
+ },
+ {
+  "id": "829b24e6",
+  "key": "FoolMoon'da bir görünüm seçilince MoonFiles onu giyer.",
+  "tr": "FoolMoon'da bir görünüm seçilince MoonFiles onu giyer.",
+  "en": "MoonFiles wears the look chosen in FoolMoon as soon as there is one."
+ },
+ {
+  "id": "33e94bfb",
+  "key": "FoolMoon'un görünümünü izle",
+  "tr": "FoolMoon'un görünümünü izle",
+  "en": "Follow FoolMoon's look"
+ },
+ {
+  "id": "42609c9e",
+  "key": "Uygulamalar ve güncellemeler",
+  "tr": "Uygulamalar ve güncellemeler",
+  "en": "Apps and updates"
+ },
+ {
+  "id": "724d4788",
+  "key": "Bütün FoolMoon uygulamaları launcher'ın Uygulamalar sayfasından kurulur, güncellenir ve kaldırılır.",
+  "tr": "Bütün FoolMoon uygulamaları launcher'ın Uygulamalar sayfasından kurulur, güncellenir ve kaldırılır.",
+  "en": "Every FoolMoon app is installed, updated and removed on the launcher's Apps page."
+ },
+ {
+  "id": "95ef797e",
+  "key": "Sayfayı aç",
+  "tr": "Sayfayı aç",
+  "en": "Open the page"
+ },
+ {
+  "id": "890c3f7f",
+  "key": "Birlikte çalışanlar",
+  "tr": "Birlikte çalışanlar",
+  "en": "Works together with"
+ },
+ {
+  "id": "c3fb5bce",
+  "key": "üçgen",
+  "tr": "üçgen",
+  "en": "triangles"
+ },
+ {
+  "id": "3aa964e6",
+  "key": "Bu model okunamadı",
+  "tr": "Bu model okunamadı",
+  "en": "This model could not be read"
+ },
+ {
+  "id": "f32a3db9",
+  "key": "Okunuyor…",
+  "tr": "Okunuyor…",
+  "en": "Reading…"
+ },
+ {
+  "id": "c631aea0",
+  "key": "Sürükleyerek döndür · Tekerlekle yaklaş · R: baştan",
+  "tr": "Sürükleyerek döndür · Tekerlekle yaklaş · R: baştan",
+  "en": "Drag to turn · Wheel to come closer · R: start over"
+ },
+ {
+  "id": "425e1074",
+  "key": "MoonFiles {v} çıktı",
+  "tr": "MoonFiles {v} çıktı",
+  "en": "MoonFiles {v} is out"
+ },
+ {
+  "id": "a6605a7a",
+  "key": "FoolMoon yeni sürümü görünce burada haber verir. MoonFiles kendi başına internete çıkmaz.",
+  "tr": "FoolMoon yeni sürümü görünce burada haber verir. MoonFiles kendi başına internete çıkmaz.",
+  "en": "When FoolMoon sees a newer version it says so here. MoonFiles does not go online for it."
+ },
+ {
+  "id": "f0485667",
+  "key": "MoonFiles, Özer Güzel'in rustyfiles projesi üzerine kuruldu (MIT).",
+  "tr": "MoonFiles, Özer Güzel'in rustyfiles projesi üzerine kuruldu (MIT).",
+  "en": "MoonFiles is built on rustyfiles by Özer Güzel (MIT)."
+ },
+ {
+  "id": "be1f7afc",
+  "key": "FoolMoon indirir, denetler ve kurar",
+  "tr": "FoolMoon indirir, denetler ve kurar",
+  "en": "FoolMoon downloads, checks and installs it"
+ },
+ {
+  "id": "64f0adcf",
+  "key": "Güncelleme var",
+  "tr": "Güncelleme var",
+  "en": "Update available"
+ },
+ {
+  "id": "eac9c174",
+  "key": "FoolMoon'un Uygulamalar sayfasını aç",
+  "tr": "FoolMoon'un Uygulamalar sayfasını aç",
+  "en": "Open FoolMoon's Apps page"
  }
 ]

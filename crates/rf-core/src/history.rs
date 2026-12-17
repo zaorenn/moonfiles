@@ -40,7 +40,7 @@ impl Location {
                 Some(Location::RecycleBin)
             }
             // (MoonGet's page, as a saved session names it)
-            "MoonFiles:downloads" => Some(Location::Downloads),
+            "moonfiles:downloads" => Some(Location::Downloads),
             _ => None,
         }
     }
