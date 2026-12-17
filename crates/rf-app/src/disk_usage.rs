@@ -24,6 +24,8 @@ use crate::theme::{self, Palette};
 const LIST_MAX: usize = 400;
 /// Rectangles smaller than this (either side) are not drawn.
 const MIN_RECT: f32 = 3.;
+/// Pixels of wheel for one step in or out of a folder (about two notches).
+const WHEEL_STEP: f32 = 90.;
 /// Height of a folder's name strip inside the treemap.
 const HEAD_H: f32 = 17.;
 /// A folder rectangle shows its children when it is at least this big.
@@ -42,6 +44,8 @@ pub enum DiskEvent {
     OpenInNewTab(PathBuf),
     /// Delete this item, asked about as in a folder (issue 2985).
     Delete(PathBuf),
+    /// Delete the marked items, after they were reviewed, asked about once (to the Recycle Bin).
+    DeleteMany(Vec<PathBuf>),
 }
 
 impl EventEmitter<DiskEvent> for DiskUsageView {}
@@ -86,6 +90,13 @@ pub struct DiskUsageView {
     ahead: Vec<u32>,
     /// The folder that was shown when F5 started a new scan: shown again when the new tree arrives (issue 2172).
     reopen: Option<PathBuf>,
+    /// What was marked to go, in the order it was marked; the bar below shows it to review before anything is deleted.
+    marked: Vec<u32>,
+    reviewing: bool,
+    /// (folder, metric, its size) → how much of it its tools would make again, worked out once per folder.
+    freeable: Option<((u32, Metric, u64), u64)>,
+    /// The wheel over the map goes into the folder under the pointer, or up: what has rolled since the last step, and when it was.
+    wheel: (f32, Option<std::time::Instant>),
     _poll: Option<Task<()>>,
 }
 
@@ -110,6 +121,10 @@ impl DiskUsageView {
             started: std::time::Instant::now(),
             ahead: Vec::new(),
             reopen: None,
+            marked: Vec::new(),
+            reviewing: false,
+            freeable: None,
+            wheel: (0., None),
             _poll: None,
         };
         this.poll(cx);
@@ -132,6 +147,9 @@ impl DiskUsageView {
         self.hover = None;
         self.cells = None;
         self.ahead.clear();
+        self.marked.clear();
+        self.reviewing = false;
+        self.freeable = None;
         self.started = std::time::Instant::now();
         self.poll(cx);
         cx.notify();
@@ -185,6 +203,7 @@ impl DiskUsageView {
                 DiskEvent::ShowInFolder(p) => cx.emit(DiskEvent::ShowInFolder(p.clone())),
                 DiskEvent::OpenInNewTab(p) => cx.emit(DiskEvent::OpenInNewTab(p.clone())),
                 DiskEvent::Delete(p) => cx.emit(DiskEvent::Delete(p.clone())),
+                DiskEvent::DeleteMany(p) => cx.emit(DiskEvent::DeleteMany(p.clone())),
             }));
             self.dupes = Some(view);
         }
@@ -236,6 +255,88 @@ impl DiskUsageView {
         ahead.pop();
         self.go(next, cx);
         self.ahead = ahead;
+    }
+
+    /// How much of the folder on screen could go without loss (cached: on a whole drive it is one pass over the tree).
+    fn freeable_here(&mut self) -> u64 {
+        let Some(t) = self.tree.as_ref() else { return 0 };
+        let key = (self.cur, self.metric, t.weight(self.cur, self.metric));
+        match self.freeable {
+            Some((k, v)) if k == key => v,
+            _ => {
+                let v = t.regenerable_in(self.cur, self.metric);
+                self.freeable = Some((key, v));
+                v
+            }
+        }
+    }
+
+    fn toggle_mark(&mut self, id: u32, cx: &mut Context<Self>) {
+        match self.marked.iter().position(|&m| m == id) {
+            Some(i) => {
+                self.marked.remove(i);
+            }
+            None => {
+                let Some(t) = &self.tree else { return };
+                take_in(&mut self.marked, id, t);
+            }
+        }
+        if self.marked.is_empty() {
+            self.reviewing = false;
+        }
+        cx.notify();
+    }
+
+    /// Marks every regenerable item in the folder on screen (each such folder whole, nothing inside it twice).
+    fn mark_reclaimable(&mut self, cx: &mut Context<Self>) {
+        let Some(t) = &self.tree else { return };
+        let mut todo = vec![self.cur];
+        let mut found = Vec::new();
+        while let Some(c) = todo.pop() {
+            if t.regenerable(c) {
+                found.push(c);
+            } else if t.is_dir(c) {
+                todo.extend(t.children(c));
+            }
+        }
+        for id in found {
+            take_in(&mut self.marked, id, t);
+        }
+        self.reviewing = !self.marked.is_empty();
+        cx.notify();
+    }
+
+    fn marked_size(&self) -> u64 {
+        self.tree.as_ref().map_or(0, |t| self.marked.iter().map(|&m| if t.is_link(m) { 0 } else { t.weight(m, self.metric) }).sum())
+    }
+
+    fn delete_marked(&mut self, cx: &mut Context<Self>) {
+        let Some(t) = &self.tree else { return };
+        let paths: Vec<PathBuf> = self.marked.iter().map(|&m| t.path(m)).collect();
+        if paths.is_empty() {
+            return;
+        }
+        self.marked.clear();
+        self.reviewing = false;
+        cx.emit(DiskEvent::DeleteMany(paths));
+        cx.notify();
+    }
+
+    /// The wheel over the map: rolled toward the screen it goes into the folder under the pointer, rolled back it goes up. One step
+    /// for a roll of about two notches, and none sooner than a quarter second after the last, so a long roll is not a fall.
+    fn on_wheel(&mut self, dy: f32, cx: &mut Context<Self>) {
+        let Some(into) = roll(&mut self.wheel, dy, std::time::Instant::now()) else { return };
+        if !into {
+            self.back(cx);
+            return;
+        }
+        let Some(t) = &self.tree else { return };
+        // the folder in this one that holds what is under the pointer
+        let Some(h) = self.hover else { return };
+        let target = std::iter::successors(Some(h), |&c| t.parent(c)).find(|&c| t.parent(c) == Some(self.cur));
+        if let Some(d) = target.filter(|&d| t.is_dir(d)) {
+            self.go(d, cx);
+        }
     }
 
     fn set_metric(&mut self, m: Metric, cx: &mut Context<Self>) {
@@ -297,6 +398,8 @@ impl DiskUsageView {
             t.remove(id);
         }
         self.ahead.clear();
+        self.marked.clear();
+        self.reviewing = false;
         self.selected = None;
         self.hover = None;
         self.refresh_kids();
@@ -330,6 +433,13 @@ impl DiskUsageView {
                 let _ = me.update(cx, |v, cx| v.show_in_folder(id, cx));
             }
         }));
+        {
+            let me = me.clone();
+            let on = self.marked.contains(&id);
+            items.push(Item::action(if on { t!("İşareti kaldır") } else { t!("İşaretle") }, MenuIcon::Lucide(L::SquareCheck), move |_, cx| {
+                let _ = me.update(cx, |v, cx| v.toggle_mark(id, cx));
+            }));
+        }
         items.push(Item::Separator);
         let delete = Item::action(t!("Sil"), MenuIcon::Lucide(L::Trash), move |_, cx| {
             let _ = me.update(cx, |_, cx| cx.emit(DiskEvent::Delete(path.clone())));
@@ -393,6 +503,36 @@ fn build_cells(t: &DiskTree, m: Metric, kids: &[u32], w: f32, h: f32) -> Vec<Cel
         }
     }
     out
+}
+
+/// Marks `id`: a folder takes in what was marked inside it, and nothing is marked inside a marked folder, so nothing is counted
+/// or deleted twice. False when it already lay in a marked folder.
+fn take_in(marked: &mut Vec<u32>, id: u32, t: &DiskTree) -> bool {
+    if marked.iter().any(|&m| t.lies_in(id, m)) {
+        return false;
+    }
+    marked.retain(|&m| !t.lies_in(m, id));
+    marked.push(id);
+    true
+}
+
+/// Adds a roll of the wheel; `Some(true)` to go in, `Some(false)` to go out, once a step's worth has rolled one way and not within
+/// a quarter second of the last step.
+fn roll(wheel: &mut (f32, Option<std::time::Instant>), dy: f32, now: std::time::Instant) -> Option<bool> {
+    if wheel.1.is_some_and(|at| now.duration_since(at).as_millis() < 250) {
+        return None;
+    }
+    // a roll the other way starts again
+    if wheel.0 * dy < 0. {
+        wheel.0 = 0.;
+    }
+    wheel.0 += dy;
+    if wheel.0.abs() < WHEEL_STEP {
+        return None;
+    }
+    let into = wheel.0 > 0.;
+    *wheel = (0., Some(now));
+    Some(into)
 }
 
 fn category_of(t: &DiskTree, id: u32) -> icons::Category {
@@ -503,6 +643,26 @@ impl Render for DiskUsageView {
             format::size(t.weight(cur, metric)),
             format!("{} {}", count(t.files(cur) as u64), t!("dosya"))
         );
+        let freeable = self.freeable_here();
+        let t = self.tree.as_ref().expect("tree");
+        // what its tools would make again, at a click all marked for review
+        let reclaim = (freeable > 0).then(|| {
+            h_flex()
+                .id("du-reclaim")
+                .gap_1()
+                .px_1p5()
+                .py_0p5()
+                .rounded(theme::RADIUS_SM)
+                .items_center()
+                .text_xs()
+                .text_color(p.accent_ink)
+                .cursor_pointer()
+                .hover(|s| s.bg(p.hover))
+                .on_click(cx.listener(|v, _, _, cx| v.mark_reclaimable(cx)))
+                .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Geri kazanılabilirleri işaretle")).build(w, cx))
+                .child(Icon::new(L::Eraser).size(px(12.)))
+                .child(format!("{} {}", format::size(freeable), t!("geri kazanılabilir")))
+        });
         let header = h_flex()
             .px_3()
             .py_2()
@@ -514,6 +674,7 @@ impl Render for DiskUsageView {
             .child(up_btn)
             .child(div().flex_1().min_w_0().child(path_row))
             .child(div().text_xs().text_color(p.text_secondary).whitespace_nowrap().child(summary))
+            .children(reclaim)
             .when(tab == Tab::Usage, |d| d.child(
                 h_flex()
                     .gap_0p5()
@@ -571,6 +732,8 @@ impl Render for DiskUsageView {
                     .on_mouse_down(MouseButton::Middle, cx.listener(move |v, _, _, cx| v.open_in_new_tab(id, cx)))
                     .child(Icon::new(icons::icon_for(cat)).size(px(16.)).text_color(theme::kind_color(cat, p.dark)))
                     .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(t.name(id).to_string()))
+                    .when(t.regenerable(id), |d| d.child(Icon::new(L::Eraser).size(px(13.)).text_color(p.accent_ink)).tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("yeniden oluşur")).build(w, cx)))
+                    .when(self.marked.contains(&id), |d| d.child(Icon::new(L::SquareCheck).size(px(13.)).text_color(p.accent)))
                     // another name of a file counted elsewhere (a hard link) says so instead of a size it does not add
                     .child(div().w(px(76.)).flex_shrink_0().text_right().text_color(p.text_secondary).child(if t.is_link(id) { t!("sabit bağlantı").to_string() } else { format::size(w) }))
                     .child(
@@ -603,13 +766,25 @@ impl Render for DiskUsageView {
         let folder_head = if dark { hsla(0., 0., 1., 0.12) } else { hsla(0., 0., 0., 0.10) };
         let cells: Vec<(u32, Rect, bool, bool)> = self.layout(aw, ah).iter().map(|c| (c.id, c.rect, c.head, c.nested)).collect();
         let t = self.tree.as_ref().expect("tree");
-        let mut map = div().relative().size_full().overflow_hidden();
+        let mut map = div()
+            .id("du-map")
+            .relative()
+            .size_full()
+            .overflow_hidden()
+            .on_scroll(cx.listener(|v, ev: &ScrollEvent, _, cx| {
+                let dy = f32::from(ev.delta.pixel_delta(px(30.)).y);
+                v.on_wheel(dy, cx);
+            }));
         // a folder's label is measured as it is drawn, to tell how much of "name  size  share" fits (issue 1217)
         let xs = px(f32::from(window.rem_size()) * 0.75);
         let style = window.text_style();
         let measure = |s: &str| f32::from(window.text_system().layout_line(s, xs, &[style.to_run(s.len())], None).width);
+        let marked = self.marked.clone();
         for (i, &(id, r, head, nested)) in cells.iter().enumerate() {
             let is_dir = t.is_dir(id);
+            // marked to go: washed out under an accent edge; regenerable: an accent edge of its own
+            let gone = marked.iter().any(|&m| t.lies_in(id, m));
+            let regen = !head && t.regenerable(id);
             let cat = category_of(t, id);
             let lit = hover == Some(id) || selected == Some(id);
             let base = if is_dir {
@@ -631,8 +806,11 @@ impl Render for DiskUsageView {
                 .bg(base)
                 // every tile has its 1 px border, clear when it shows none: one added only under the pointer moved the text by a pixel
                 // (a Discord report)
+                .when(gone, |d| d.opacity(0.45))
                 .when(!head, |d| {
-                    d.border_1().border_color(if lit {
+                    d.border_1().border_color(if gone || regen {
+                        p.accent
+                    } else if lit {
                         p.text_secondary
                     } else if is_dir && !nested {
                         p.border
@@ -734,6 +912,76 @@ impl Render for DiskUsageView {
             s
         };
 
+        // ---- what was marked: reviewed here, then deleted together (to the Recycle Bin, asked about once)
+        let basket = (!self.marked.is_empty()).then(|| {
+            let t = self.tree.as_ref().expect("tree");
+            let btn = |id: &'static str, label: &'static str, strong: bool| {
+                div()
+                    .id(id)
+                    .px_2()
+                    .py_0p5()
+                    .rounded(theme::RADIUS_SM)
+                    .text_xs()
+                    .cursor_pointer()
+                    .when(strong, |d| d.bg(p.danger).text_color(gpui::white()))
+                    .when(!strong, |d| d.text_color(p.text).hover(|s| s.bg(p.hover)))
+                    .child(label)
+            };
+            let mut review = v_flex().id("du-review").max_h(px(220.)).overflow_y_scroll().px_2().pb_1();
+            if self.reviewing {
+                for (i, &m) in self.marked.iter().enumerate().take(LIST_MAX) {
+                    review = review.child(
+                        h_flex()
+                            .gap_2()
+                            .h(px(24.))
+                            .items_center()
+                            .text_xs()
+                            .child(Icon::new(icons::icon_for(category_of(t, m))).size(px(13.)).text_color(theme::kind_color(category_of(t, m), p.dark)))
+                            .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_color(p.text_secondary).child(t.path(m).to_string_lossy().into_owned()))
+                            .when(t.regenerable(m), |d| d.child(Icon::new(L::Eraser).size(px(12.)).text_color(p.accent_ink)))
+                            .child(div().w(px(70.)).text_right().text_color(p.text).child(format::size(t.weight(m, metric))))
+                            .child(
+                                div()
+                                    .id(("du-unmark", i))
+                                    .size(px(18.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(theme::RADIUS_SM)
+                                    .cursor_pointer()
+                                    .hover(|s| s.bg(p.hover))
+                                    .on_click(cx.listener(move |v, _, _, cx| v.toggle_mark(m, cx)))
+                                    .child(Icon::new(L::X).size(px(12.)).text_color(p.text_tertiary)),
+                            ),
+                    );
+                }
+            }
+            v_flex()
+                .border_t_1()
+                .border_color(p.divider)
+                .bg(p.card_bg)
+                .when(self.reviewing, |d| d.child(review))
+                .child(
+                    h_flex()
+                        .px_3()
+                        .py_1p5()
+                        .gap_2()
+                        .items_center()
+                        .child(Icon::new(L::ListChecks).size(px(14.)).text_color(p.accent))
+                        .child(div().flex_1().text_xs().text_color(p.text).child(format!("{} {} · {}", count(self.marked.len() as u64), t!("işaretli"), format::size(self.marked_size()))))
+                        .child(btn("du-review-btn", t!("Gözden geçir"), false).on_click(cx.listener(|v, _, _, cx| {
+                            v.reviewing = !v.reviewing;
+                            cx.notify();
+                        })))
+                        .child(btn("du-clear-btn", t!("Temizle"), false).on_click(cx.listener(|v, _, _, cx| {
+                            v.marked.clear();
+                            v.reviewing = false;
+                            cx.notify();
+                        })))
+                        .child(btn("du-delete-btn", t!("İşaretlileri sil"), true).on_click(cx.listener(|v, _, _, cx| v.delete_marked(cx)))),
+                )
+        });
+
         v_flex()
             .size_full()
             .on_mouse_down(MouseButton::Navigate(NavigationDirection::Back), cx.listener(|v, _: &MouseDownEvent, _, cx| v.back(cx)))
@@ -746,6 +994,7 @@ impl Render for DiskUsageView {
                     .child(v_flex().w(px(430.)).flex_shrink_0().h_full().border_r_1().border_color(p.divider).child(list))
                     .child(div().relative().flex_1().min_w_0().h_full().p_2().child(div().relative().size_full().child(probe).child(map))),
             )
+            .children(basket)
             .child(
                 div()
                     .px_3()
@@ -799,6 +1048,44 @@ fn share_text(part: u64, whole: u64) -> Option<String> {
 
 #[cfg(test)]
 mod share_tests {
+    use super::{DiskTree, Metric, roll, take_in};
+
+    #[test]
+    fn a_marked_folder_takes_in_what_was_marked_inside_it_and_nothing_counts_twice() {
+        let root = std::env::temp_dir().join(format!("mf-du-mark-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("app/node_modules/x")).unwrap();
+        std::fs::write(root.join("app/node_modules/x/i.js"), vec![1u8; 500]).unwrap();
+        std::fs::write(root.join("app/main.js"), vec![1u8; 70]).unwrap();
+        let t = DiskTree::build(&root, &std::sync::atomic::AtomicBool::new(false), &Default::default());
+        let at = |p: &str| t.find(&root.join(p)).unwrap();
+        let mut marked = Vec::new();
+        assert!(take_in(&mut marked, at("app/node_modules/x/i.js"), &t));
+        assert!(take_in(&mut marked, at("app/main.js"), &t));
+        // the folder above both takes their place
+        assert!(take_in(&mut marked, at("app"), &t));
+        assert_eq!(marked, [at("app")]);
+        // and nothing inside it is marked again
+        assert!(!take_in(&mut marked, at("app/node_modules"), &t));
+        assert_eq!(marked.iter().map(|&m| t.weight(m, Metric::Logical)).sum::<u64>(), 570);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn the_wheel_steps_once_per_two_notches_and_not_again_at_once() {
+        let t0 = std::time::Instant::now();
+        let ms = |n| t0 + std::time::Duration::from_millis(n);
+        let mut w = (0., None);
+        assert_eq!(roll(&mut w, 60., ms(0)), None);
+        assert_eq!(roll(&mut w, 60., ms(10)), Some(true));
+        // a long roll right after does not fall through the folders
+        assert_eq!(roll(&mut w, 200., ms(100)), None);
+        // a roll back starts again from nothing
+        assert_eq!(roll(&mut w, 60., ms(400)), None);
+        assert_eq!(roll(&mut w, -60., ms(420)), None);
+        assert_eq!(roll(&mut w, -60., ms(440)), Some(false));
+    }
+
     #[test]
     fn a_tile_share_is_in_whole_percents_and_a_sliver_is_not_zero() {
         use super::share_text;

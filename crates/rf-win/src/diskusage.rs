@@ -544,6 +544,43 @@ impl DiskTree {
         v
     }
 
+    /// Whether `i` is something its tool makes again on its own (a build's output, packages a lock file names, a cache, a
+    /// leftover temporary file): taking it away frees the space and loses nothing of the user's. Only names that say so for
+    /// certain count; a folder named `target` is a build's only beside a `Cargo.toml`, `obj` only beside a project file.
+    pub fn regenerable(&self, i: u32) -> bool {
+        let name = self.name(i);
+        let low = name.to_ascii_lowercase();
+        if !self.is_dir(i) {
+            return low.ends_with(".tmp") || low.ends_with(".dmp");
+        }
+        let Some(up) = self.parent(i) else { return false };
+        let beside = |f: &dyn Fn(&str) -> bool| self.children(up).any(|c| !self.is_dir(c) && f(&self.name(c).to_ascii_lowercase()));
+        let above = |n: &str| std::iter::successors(self.parent(i), |&c| self.parent(c)).take(8).any(|c| self.name(c).eq_ignore_ascii_case(n));
+        match low.as_str() {
+            "node_modules" | "__pycache__" | ".pytest_cache" | ".mypy_cache" | ".ruff_cache" | ".gradle" | ".next" | ".nuxt" | ".parcel-cache"
+            | ".turbo" | ".svelte-kit" | "code cache" | "gpucache" | "shadercache" | "grshadercache" | "dawncache" | "inetcache" | "crashdumps" => true,
+            "target" => beside(&|n| n == "cargo.toml"),
+            "obj" => beside(&|n| n.ends_with(".csproj") || n.ends_with(".fsproj") || n.ends_with(".vbproj")),
+            "temp" => self.name(up).eq_ignore_ascii_case("local") || self.name(up).eq_ignore_ascii_case("windows"),
+            "cache" | "caches" => above("appdata"),
+            _ => false,
+        }
+    }
+
+    /// How much of `i` could go without loss: what is regenerable in it, each such folder counted whole once.
+    pub fn regenerable_in(&self, i: u32, m: Metric) -> u64 {
+        let mut sum = 0;
+        let mut todo = vec![i];
+        while let Some(c) = todo.pop() {
+            if self.regenerable(c) {
+                sum += self.weight(c, m);
+            } else if self.is_dir(c) {
+                todo.extend(self.children(c));
+            }
+        }
+        sum
+    }
+
     /// Full path of `i`.
     pub fn path(&self, i: u32) -> PathBuf {
         let mut parts = Vec::new();
@@ -684,6 +721,35 @@ mod tests {
 
     fn build(root: &Path) -> DiskTree {
         DiskTree::build(root, &AtomicBool::new(false), &Progress::default())
+    }
+
+    #[test]
+    fn what_its_tool_makes_again_is_told_by_certain_names_only() {
+        let root = std::env::temp_dir().join(format!("rf-diskusage-test-regen-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        for d in ["app/target/debug", "app/node_modules/x", "notes/target", "AppData/Local/Temp", "AppData/Roaming/Code/Cache", "lib/obj"] {
+            fs::create_dir_all(root.join(d)).unwrap();
+        }
+        fs::write(root.join("app/Cargo.toml"), b"[package]").unwrap();
+        fs::write(root.join("app/target/debug/app.exe"), vec![1u8; 4000]).unwrap();
+        fs::write(root.join("app/node_modules/x/i.js"), vec![1u8; 500]).unwrap();
+        fs::write(root.join("notes/target/plan.md"), vec![1u8; 70]).unwrap();
+        fs::write(root.join("AppData/Local/Temp/a.log"), vec![1u8; 30]).unwrap();
+        fs::write(root.join("AppData/Roaming/Code/Cache/c"), vec![1u8; 20]).unwrap();
+        fs::write(root.join("lib/obj/o"), vec![1u8; 9]).unwrap();
+        fs::write(root.join("crash.dmp"), vec![1u8; 1]).unwrap();
+        let t = build(&root);
+        let at = |p: &str| t.find(&root.join(p)).unwrap();
+        for yes in ["app/target", "app/node_modules", "AppData/Local/Temp", "AppData/Roaming/Code/Cache", "crash.dmp"] {
+            assert!(t.regenerable(at(yes)), "{yes}");
+        }
+        // a folder of notes that happens to be called target, and obj with no project beside it, are the user's
+        for no in ["notes/target", "lib/obj", "app", "app/target/debug", "AppData/Local"] {
+            assert!(!t.regenerable(at(no)), "{no}");
+        }
+        assert_eq!(t.regenerable_in(0, Metric::Logical), 4000 + 500 + 30 + 20 + 1);
+        assert_eq!(t.regenerable_in(at("notes"), Metric::Logical), 0);
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

@@ -36,6 +36,13 @@ fn pictures() {
     for (f, n) in [("Bütçe 2026.xlsx", 48_200), ("Rapor son.pdf", 1_240_000), ("notlar.md", 2_100), ("arşiv.zip", 18_400_000), ("sunum.pptx", 5_600_000), ("main.rs", 12_800), ("kapak.png", 320_000)] {
         std::fs::write(sample.join(f), vec![0u8; n]).unwrap();
     }
+    // a project with what its tools make again, for the disk map's page
+    for d in ["Kod/app/target/debug", "Kod/app/src", "Kod/web/node_modules/react", "Kod/web/node_modules/lodash"] {
+        std::fs::create_dir_all(sample.join(d)).unwrap();
+    }
+    for (f, n) in [("Kod/app/Cargo.toml", 400), ("Kod/app/target/debug/app.exe", 9_400_000), ("Kod/app/src/main.rs", 60_000), ("Kod/web/node_modules/react/index.js", 4_200_000), ("Kod/web/node_modules/lodash/lodash.js", 2_300_000), ("Kod/web/index.html", 30_000)] {
+        std::fs::write(sample.join(f), vec![0u8; n]).unwrap();
+    }
 
     let mut cx = HeadlessAppContext::with_platform(gpui_platform::current_text_system(), Arc::new(gpui_kit::assets::AllAssets), gpui_platform::current_headless_renderer);
     cx.allow_parking();
@@ -57,7 +64,7 @@ fn pictures() {
     });
     crate::background::try_activate_main_services();
     let name = if look.is_empty() { "moonstone".into() } else { look.to_lowercase() };
-    for (page, at) in [("folder", Location::Path(sample.clone())), ("home", Location::Home), ("settings", Location::Settings)] {
+    for (page, at) in [("folder", Location::Path(sample.clone())), ("home", Location::Home), ("settings", Location::Settings), ("disk", Location::DiskUsage(sample.clone()))] {
         let (handle, _ws) = cx
             .update(|cx| crate::open_main_window_handle(Some(at).into(), None, Some(WindowBounds::Windowed(Bounds { origin: point(px(0.), px(0.)), size: size(px(1280.), px(800.)) })), cx))
             .expect("the window");
