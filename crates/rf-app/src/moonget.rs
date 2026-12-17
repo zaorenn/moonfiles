@@ -1,5 +1,5 @@
 //! MoonFiles' side of MoonGet, the download manager add-on (`addons.rs` installs it; its own repository is
-//! `gelenmedya/hyperdownload`). The add-on is a program of its own: MoonFiles starts it when a download is asked for (`serve`,
+//! `zaorenn/moonget`, made from gelenmedya/hyperdownload). The add-on is a program of its own: MoonFiles starts it when a download is asked for (`serve`,
 //! with its data in MoonFiles' local data, so a portable copy or a test copy keeps it apart), finds its port and secret in its
 //! `rpc.json`, and speaks aria2's JSON-RPC to it on 127.0.0.1. A download is a card of the Status Center, like a copy: its bytes, its
 //! speed, pause and cancel.
@@ -16,10 +16,9 @@ pub const ID: &str = "moonget";
 /// MoonFiles: show this download as a card of the Status Center.
 pub const FOLLOW_PREFIX: &str = "hd-follow:";
 
-/// The browser extension's ids: while it is loaded unpacked (from the key in its manifest), and as the Chrome Web Store's item
-/// (made 2026-12-05; the store signs it with a key of its own, which gives it another id). The host talks to these only.
-const EXTENSION_IDS: &[&str] = &["pbnficneolckhnkmpagjimjbhjahcepa", "leelanjmdoobhhnljlciednenkgkbjjd"];
-const HOST_NAME: &str = "com.gelenmedya.moonget";
+/// The browser extension's id, from the key in MoonGet's manifest (the original's ids are not let in).
+const EXTENSION_IDS: &[&str] = &["nnahiokdnajpahfljmlmknnpodcjebeo"];
+const HOST_NAME: &str = "com.foolmoon.moonget";
 
 /// Where the browsers look for native messaging hosts (current user only).
 const HOST_KEYS: &[&str] = &[
