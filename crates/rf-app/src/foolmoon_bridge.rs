@@ -216,6 +216,7 @@ enum News {
     Look,
     Apps,
     System,
+    Shelf,
     Show,
     Quit,
 }
@@ -226,10 +227,11 @@ pub fn init(main: bool, cx: &mut App) {
     let (tx, mut rx) = futures::channel::mpsc::unbounded::<News>();
     let said = tx.clone();
     read_focus();
-    let watch = shared::watch(&["theme.json", "apps.json", "system.json"], move |name| {
+    let watch = shared::watch(&["theme.json", "apps.json", "system.json", "shelf.json"], move |name| {
         let _ = said.unbounded_send(match name {
             "theme.json" => News::Look,
             "system.json" => News::System,
+            "shelf.json" => News::Shelf,
             _ => News::Apps,
         });
     });
@@ -260,6 +262,10 @@ pub fn init(main: bool, cx: &mut App) {
                     if read_focus() {
                         cx.refresh_windows();
                     }
+                }
+                News::Shelf => {
+                    crate::shelf_view::changed();
+                    cx.refresh_windows();
                 }
                 News::Show => crate::workspace::route_ipc(String::new(), cx),
                 // Peek ends its own way (its pending saves first): quit_all is the file manager's, and with Peek's "stays alone" set

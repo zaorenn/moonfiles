@@ -3,6 +3,9 @@
 //! Ctrl+Shift+S; the pane opens on its own when something lands on it.
 //!
 //! The view only holds the list; the workspace performs the transfer (it knows the active folder).
+//!
+//! Evrensel Raf: the list is the family's one shelf (foolmoon_core::shelf), its files: what is dropped on the launcher's notch
+//! is here, what is put here is in the notch. A change made elsewhere is read again when the bridge hears of it ([`changed`]).
 
 use std::path::PathBuf;
 
@@ -14,6 +17,23 @@ use rf_core::shelf::Shelf;
 use rf_win::fileops::Transfer;
 
 use crate::theme::{self, Palette};
+
+/// Bumped by the bridge when the shared shelf changed: each pane reads it again when it is next drawn.
+static SEEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+pub fn changed() {
+    SEEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The shared shelf's files, the latest first.
+fn shared_files() -> Vec<PathBuf> {
+    foolmoon_core::shelf::all().into_iter().filter(|i| i.kind == "file").map(|i| PathBuf::from(i.value)).collect()
+}
+
+fn tell_removed(paths: &[PathBuf]) {
+    let v: Vec<String> = paths.iter().map(|p| p.display().to_string()).collect();
+    let _ = foolmoon_core::shelf::remove_values("file", &v);
+}
 
 pub enum ShelfEvent {
     /// Copy/move every shelf item into the active folder.
@@ -27,22 +47,41 @@ impl EventEmitter<ShelfEvent> for ShelfView {}
 
 pub struct ShelfView {
     shelf: Shelf,
+    /// The shared shelf as of when it was last read (SEEN).
+    seen: u64,
     _prune: Option<Task<()>>,
 }
 
 impl ShelfView {
     pub fn new(_cx: &mut Context<Self>) -> Self {
-        Self { shelf: Shelf::default(), _prune: None }
+        let mut me = Self { shelf: Shelf::default(), seen: 0, _prune: None };
+        me.read_shared();
+        me
+    }
+
+    /// The shared shelf read again, when it changed since.
+    fn read_shared(&mut self) {
+        let now = SEEN.load(std::sync::atomic::Ordering::Relaxed);
+        if self.seen == now {
+            return;
+        }
+        self.seen = now;
+        let mut s = Shelf::default();
+        s.add(shared_files());
+        self.shelf = s;
     }
 
     pub fn add(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) -> usize {
-        let n = self.shelf.add(paths);
+        let n = self.shelf.add(paths.clone());
+        let items: Vec<_> = paths.iter().filter_map(|p| foolmoon_core::shelf::Item::new("file", &p.display().to_string(), crate::installer::ID)).collect();
+        let _ = foolmoon_core::shelf::add(items);
         cx.notify();
         n
     }
 
     pub fn clear(&mut self, cx: &mut Context<Self>) {
         self.shelf.clear();
+        let _ = foolmoon_core::shelf::clear(Some("file"));
         cx.notify();
     }
 
@@ -57,6 +96,7 @@ impl ShelfView {
                     for g in &gone {
                         v.shelf.remove(g);
                     }
+                    tell_removed(&gone);
                     cx.notify();
                 });
             }
@@ -82,6 +122,7 @@ impl ShelfView {
 
 impl Render for ShelfView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.read_shared();
         let p = Palette::for_window(window);
         let items = self.shelf.items().to_vec();
         let empty = items.is_empty();
@@ -190,6 +231,7 @@ impl Render for ShelfView {
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     cx.stop_propagation();
                                     this.shelf.remove(&remove);
+                                    tell_removed(std::slice::from_ref(&remove));
                                     cx.notify();
                                 })),
                         ),
@@ -215,8 +257,7 @@ impl Render for ShelfView {
                 }
             })))
             .child(Self::button("shelf-clear", crate::t!("Temizle"), L::Trash, &p, false).on_click(cx.listener(|this, _, _, cx| {
-                this.shelf.clear();
-                cx.notify();
+                this.clear(cx);
             })));
 
         // files and folders dropped here go on the Shelf (issue 454: only the menu and Ctrl+Shift+S put them there); the panel shows
