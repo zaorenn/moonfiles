@@ -45,6 +45,8 @@ enum Ev {
     /// A click on one of our toasts: its argument (`ferry:yes:<key>`, `ferry:no:<key>`, `ferry:show:<key>`, `ferry:open:<path>`).
     Toast(String),
     Speed(String, SpeedResult),
+    /// Ay Köprüsü: a paired phone said something (`phone.rs`).
+    Bridge(String, rf_nearby::BridgeMsg),
 }
 
 struct Listener(mpsc::UnboundedSender<Ev>);
@@ -79,6 +81,9 @@ impl NearbyListener for Listener {
     }
     fn status(&self, status: NetStatus) {
         let _ = self.0.unbounded_send(Ev::Status(status));
+    }
+    fn bridge(&self, _peer: String, name: String, msg: rf_nearby::BridgeMsg) {
+        let _ = self.0.unbounded_send(Ev::Bridge(name, msg));
     }
 }
 
@@ -217,6 +222,7 @@ fn start(w: Started, cx: &mut App) {
             f.nearby = Some(n);
             f.problem = None;
             watch_link(cx);
+            follow_for_phones(cx);
         }
         Err(e) => {
             log::warn!("ferry: cannot start: {e}");
@@ -264,6 +270,21 @@ fn inbox_of(s: &Settings) -> PathBuf {
     dirs::download_dir().or_else(|| dirs::home_dir().map(|h| h.join("Downloads"))).unwrap_or_default()
 }
 
+/// Ay Köprüsü: what is copied on this PC goes to the paired phones that are in reach (once, for as long as MoonFiles runs).
+fn follow_for_phones(cx: &mut App) {
+    static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if STARTED.swap(true, Ordering::Relaxed) {
+        return;
+    }
+    crate::phone::follow_clipboard(cx, |text, cx| {
+        let Some(f) = cx.try_global::<Ferry>() else { return };
+        let Some(n) = f.nearby.clone() else { return };
+        for p in f.peers.iter().filter(|p| p.trusted && (p.os == "android" || p.os == "ios")) {
+            let _ = n.bridge(p.id.clone(), rf_nearby::BridgeMsg::Clip { text: text.clone() });
+        }
+    });
+}
+
 /// Whether Ferry runs (the menu offers it only then).
 pub(crate) fn running(cx: &App) -> bool {
     cx.try_global::<Ferry>().is_some_and(|f| f.nearby.is_some())
@@ -299,6 +320,7 @@ fn on_event(ev: Ev, cx: &mut App) {
             }
         }
         Ev::Toast(arg) => on_toast(&arg, cx),
+        Ev::Bridge(name, msg) => crate::phone::take(&name, msg, cx),
         Ev::Speed(peer, result) => {
             let f = cx.global_mut::<Ferry>();
             f.measuring.remove(&peer);

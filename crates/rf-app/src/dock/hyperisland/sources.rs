@@ -126,6 +126,22 @@ pub fn headset_connected(before: &[Device], now: &[Device]) -> Vec<Device> {
     now.iter().filter(|d| d.connected && d.audio && !before.iter().any(|b| b.connected && same(b, d))).cloned().collect()
 }
 
+/// The paired phone's name, battery level and whether it charges, from the shared `phone.json`.
+fn read_phone() -> Option<(String, u8, bool)> {
+    let v: serde_json::Value = foolmoon_core::shared::read(&foolmoon_core::shared::path("phone.json"))?;
+    let b = v.get("battery")?;
+    Some((v.get("name")?.as_str()?.to_string(), b.get("percent")?.as_u64()?.min(100) as u8, b.get("charging")?.as_bool()?))
+}
+
+/// What changed in the phone's battery, as the PC's own: plugged in or out, or running down past one of [`LOW_AT`]. `None` for the
+/// first reading. Pure.
+pub fn phone_alert(before: Option<&(String, u8, bool)>, now: &(String, u8, bool)) -> Option<Activity> {
+    let (_, was, was_charging) = before?;
+    let (name, is, charging) = now;
+    let low = !charging && LOW_AT.iter().any(|&at| *was > at && *is <= at);
+    (was_charging != charging || low).then(|| Activity::Phone { name: name.clone(), percent: *is, charging: *charging })
+}
+
 /// What changed in the battery: the charger plugged in or pulled out, or the level running down past one of [`LOW_AT`] while on the
 /// battery. `None` for the first reading (the state at the start is not news) and on a machine without a battery. Pure.
 pub fn power_alert(before: Option<BatterySnapshot>, now: BatterySnapshot) -> Option<Activity> {
@@ -162,6 +178,8 @@ fn keep_cover(now: &MediaSession) -> bool {
 
 /// The subscriptions; dropping them stops every source.
 pub struct Sources {
+    /// Ay Köprüsü: the paired phone's battery, from the shared `phone.json` (MoonFiles' Ferry writes it).
+    _phone: Option<foolmoon_core::shared::Watch>,
     _audio: Subscription,
     _watch: Subscription,
     _power: Subscription,
@@ -237,7 +255,7 @@ pub fn start(cx: &mut App) -> Sources {
         }
         *prev = Some((now.title.clone(), now.artist.clone(), now.playing));
     });
-    let watch_tx = tx;
+    let watch_tx = tx.clone();
     // (Windows sends the panel's brightness once when the watch registers, and again with the same value at times: only a real change
     // is news)
     let last_brightness = std::sync::Mutex::new(None::<u32>);
@@ -257,12 +275,32 @@ pub fn start(cx: &mut App) -> Sources {
             cx.update(|cx| super::apply(event, cx));
         }
     });
-    Sources { _audio: audio_sub, _watch: watch, _power: power_sub, _bluetooth: bt_sub, media: media_watch, _pump: pump }
+    let phone_tx = tx.clone();
+    let last_phone = std::sync::Mutex::new(read_phone());
+    let phone = foolmoon_core::shared::watch(&["phone.json"], move |_| {
+        let Some(now) = read_phone() else { return };
+        let mut prev = last_phone.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(a) = phone_alert(prev.as_ref(), &now) {
+            let _ = phone_tx.unbounded_send(Event::Push(a));
+        }
+        *prev = Some(now);
+    })
+    .ok();
+    Sources { _phone: phone, _audio: audio_sub, _watch: watch, _power: power_sub, _bluetooth: bt_sub, media: media_watch, _pump: pump }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{UserChange, brightness_changed, headset_connected, music_alert, power_alert, user_caused, volume_alert};
+    use super::{UserChange, brightness_changed, headset_connected, music_alert, phone_alert, power_alert, user_caused, volume_alert};
+
+    #[test]
+    fn the_phone_is_told_of_when_it_is_plugged_or_runs_low_and_not_at_first() {
+        let p = |n: u8, c: bool| ("Pixel".to_string(), n, c);
+        assert_eq!(phone_alert(None, &p(15, false)), None);
+        assert_eq!(phone_alert(Some(&p(40, false)), &p(40, true)), Some(Activity::Phone { name: "Pixel".into(), percent: 40, charging: true }));
+        assert_eq!(phone_alert(Some(&p(21, false)), &p(20, false)), Some(Activity::Phone { name: "Pixel".into(), percent: 20, charging: false }));
+        assert_eq!(phone_alert(Some(&p(19, false)), &p(18, false)), None);
+    }
     use rf_win::shellhost::appcmd::Shell;
     use rf_win::sysstatus::media::MediaSession;
 

@@ -114,6 +114,8 @@ fn icon_of(a: &Activity) -> L {
         Activity::Language { .. } => L::Keyboard,
         Activity::SafeToRemove { .. } => L::Usb,
         Activity::Music { .. } => L::Music,
+        Activity::Phone { charging: true, .. } => L::BatteryCharging,
+        Activity::Phone { .. } => L::BatteryLow,
     }
 }
 
@@ -131,6 +133,7 @@ fn words_of(a: &Activity) -> (String, Option<String>, Option<f32>) {
         Activity::Language { code } => (code.clone(), None, None),
         Activity::SafeToRemove { letter, label } => (t!("Çıkarılabilir").to_string(), Some(format!("{label} ({letter}:)")), None),
         Activity::Music { title, artist, .. } => (title.clone(), (!artist.is_empty()).then(|| artist.clone()), None),
+        Activity::Phone { name, percent, .. } => (name.clone(), Some(format!("{percent}%")), None),
     }
 }
 

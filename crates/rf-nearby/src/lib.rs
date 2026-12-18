@@ -29,6 +29,7 @@ const MAX_BEFORE_HELLO: usize = 16;
 
 use tokio::sync::oneshot;
 
+pub use proto::{BridgeMsg, COMMANDS};
 pub use transfer::PART;
 
 /// A speed estimated from the two devices' links is shown this much of what the links' rates give (15% less).
@@ -168,6 +169,14 @@ pub trait NearbyListener: Send + Sync {
     /// A speed test with `peer` ended ([`Nearby::measure_speed`]); `peers_changed` follows with the new estimate.
     fn speed_measured(&self, peer: String, result: SpeedResult);
     fn status(&self, status: NetStatus);
+    /// Ay Köprüsü: a paired device told this one something (already checked: [`BridgeMsg::check`]).
+    fn bridge(&self, peer: String, name: String, msg: BridgeMsg) {
+        let _ = (peer, name, msg);
+    }
+    /// A word told with [`Nearby::bridge`] was taken (`error` is `None`) or not.
+    fn bridge_sent(&self, id: u64, peer: String, error: Option<String>) {
+        let _ = (id, peer, error);
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -415,6 +424,28 @@ impl Nearby {
             let result = transfer::speed_test(inner.clone(), addrs, peer_id.clone()).await;
             inner.listener.speed_measured(peer_id, result);
             inner.notify_peers();
+        });
+        id
+    }
+
+    /// Ay Köprüsü: tells a paired device one word; the answer comes with [`NearbyListener::bridge_sent`] under the id returned.
+    pub fn bridge(&self, peer_id: String, msg: BridgeMsg) -> Result<u64, NearbyError> {
+        let addrs = self.inner.addrs_of(&peer_id).ok_or_else(|| NearbyError::UnknownPeer(peer_id.clone()))?;
+        Ok(self.spawn_bridge(addrs, peer_id, msg))
+    }
+
+    /// [`bridge`](Self::bridge) to a device at an address (`host:port`).
+    pub fn bridge_to_address(&self, address: String, peer_id: String, msg: BridgeMsg) -> Result<u64, NearbyError> {
+        let addr: SocketAddr = address.parse().map_err(|_| NearbyError::UnknownPeer(address.clone()))?;
+        Ok(self.spawn_bridge(vec![addr], peer_id, msg))
+    }
+
+    fn spawn_bridge(&self, addrs: Vec<SocketAddr>, peer_id: String, msg: BridgeMsg) -> u64 {
+        let id = self.inner.next_id();
+        let inner = self.inner.clone();
+        self.spawn(async move {
+            let r = transfer::bridge_send(inner.clone(), addrs, peer_id.clone(), msg).await;
+            inner.listener.bridge_sent(id, peer_id, r.err());
         });
         id
     }

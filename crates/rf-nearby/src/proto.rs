@@ -27,6 +27,49 @@ pub enum Purpose {
     Pair,
     /// A speed test: no file, no question; see `transfer::speed_serve`.
     Speed,
+    /// Ay Köprüsü: one short word between paired devices (a phone and its PC); only from a trusted device, never asked. See
+    /// `transfer::bridge_serve`.
+    Bridge { msg: BridgeMsg },
+}
+
+/// The remote control's commands: what a paired phone may ask its PC to do. Nothing else is ever run.
+pub const COMMANDS: [&str; 9] = ["play_pause", "next", "previous", "volume_up", "volume_down", "mute", "slide_next", "slide_previous", "lock"];
+
+/// What paired devices tell each other (Ay Köprüsü).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum BridgeMsg {
+    /// Copied on one device: the other's clipboard takes it.
+    Clip { text: String },
+    /// The phone's battery, for the PC's dock.
+    Battery { percent: u8, charging: bool },
+    /// A notification that came to the phone, for the PC's notch.
+    Notify { app: String, title: String, body: String },
+    /// One of [`COMMANDS`].
+    Command { name: String },
+    /// "PC'de indir": the PC downloads it (MoonGet) instead of the phone.
+    Download { url: String },
+}
+
+impl BridgeMsg {
+    /// Whether it may be taken: sizes kept small, only the known commands, only web addresses. Pure.
+    pub fn check(&self) -> Result<(), &'static str> {
+        match self {
+            BridgeMsg::Clip { text } if text.is_empty() || text.len() > 64 << 10 => Err("the text is empty or too long"),
+            BridgeMsg::Battery { percent, .. } if *percent > 100 => Err("no such battery level"),
+            BridgeMsg::Notify { app, title, body } if app.len() > 100 || title.len() > 400 || body.len() > 4000 || (title.is_empty() && body.is_empty()) => Err("the notification is empty or too long"),
+            BridgeMsg::Command { name } if !COMMANDS.contains(&name.as_str()) => Err("unknown command"),
+            BridgeMsg::Download { url } => {
+                let l = url.to_ascii_lowercase();
+                if url.len() > 4096 || !(l.starts_with("https://") || l.starts_with("http://")) || url.chars().any(|c| c.is_whitespace() || c.is_control()) {
+                    Err("not a web address")
+                } else {
+                    Ok(())
+                }
+            }
+            _ => Ok(()),
+        }
+    }
 }
 
 /// One entry of an offer: a file, a folder that must exist even when empty, or a symbolic link. `path` is relative, with `/` between
@@ -155,6 +198,20 @@ pub fn local_name(part: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bridge_word_is_taken_only_when_small_known_and_safe() {
+        assert!(BridgeMsg::Clip { text: "hi".into() }.check().is_ok());
+        assert!(BridgeMsg::Clip { text: String::new() }.check().is_err());
+        assert!(BridgeMsg::Battery { percent: 101, charging: false }.check().is_err());
+        assert!(BridgeMsg::Command { name: "play_pause".into() }.check().is_ok());
+        assert!(BridgeMsg::Command { name: "cmd.exe /c del".into() }.check().is_err());
+        assert!(BridgeMsg::Download { url: "https://a.test/x.iso".into() }.check().is_ok());
+        assert!(BridgeMsg::Download { url: "file:///C:/Windows".into() }.check().is_err());
+        assert!(BridgeMsg::Download { url: "https://a.test/x y".into() }.check().is_err());
+        let wire = serde_json::to_string(&Purpose::Bridge { msg: BridgeMsg::Battery { percent: 80, charging: true } }).unwrap();
+        assert_eq!(wire, r#"{"kind":"bridge","msg":{"type":"battery","percent":80,"charging":true}}"#);
+    }
 
     #[test]
     fn paths_that_could_leave_the_folder_are_refused() {

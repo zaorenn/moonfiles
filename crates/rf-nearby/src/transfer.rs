@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use anyhow::{Context as _, anyhow, bail};
 
-use crate::proto::{self, Answer, Done, FileHeader, Hello, Item, Outcome, PairConfirm, Purpose, SpeedReport};
+use crate::proto::{self, Answer, BridgeMsg, Done, FileHeader, Hello, Item, Outcome, PairConfirm, Purpose, SpeedReport};
 use crate::{EstimateSource, Inner, Offer, SpeedResult, TransferResult, Visibility};
 
 /// Files sent at once, each on its own stream.
@@ -289,7 +289,46 @@ pub async fn incoming(inner: Arc<Inner>, incoming: quinn::Incoming, before_hello
         }
         Purpose::Pair => pair(&inner, &conn, &mut ctl_send, &mut ctl_recv, &hello.id, &hello.name, &fp, false).await,
         Purpose::Speed => speed_serve(&inner, &conn, &mut ctl_send, &mut ctl_recv, &hello.id, &fp).await,
+        Purpose::Bridge { msg } => bridge_serve(&inner, &conn, &mut ctl_send, &hello, &fp, msg).await,
     }
+}
+
+// --------------------------------------------------------------------------------------------------------------------- Ay Köprüsü
+
+/// A word from a paired device: taken only from a trusted one and only when [`BridgeMsg::check`] allows it, then told to the app;
+/// nothing is asked and nothing is written here.
+async fn bridge_serve(inner: &Arc<Inner>, conn: &quinn::Connection, send: &mut quinn::SendStream, hello: &Hello, fp: &str, msg: BridgeMsg) -> anyhow::Result<()> {
+    let reason = if !inner.trusts(fp) { Some("only a paired device may") } else { msg.check().err() };
+    proto::write_frame(send, &Answer { accept: reason.is_none(), reason: reason.map(str::to_string), resume: Vec::new() }).await?;
+    let _ = send.finish();
+    if reason.is_none() {
+        inner.listener.bridge(hello.id.clone(), hello.name.clone(), msg);
+    }
+    let _ = tokio::time::timeout(Duration::from_secs(2), conn.closed()).await;
+    Ok(())
+}
+
+/// Tells a paired device one word; `Ok` once it took it.
+pub async fn bridge_send(inner: Arc<Inner>, addrs: Vec<SocketAddr>, peer_id: String, msg: BridgeMsg) -> Result<(), String> {
+    let r = async {
+        msg.check().map_err(|e| anyhow!(e))?;
+        let conn = connect(&inner, &addrs, &peer_id).await?;
+        let fp = crate::tls::peer_fingerprint(&conn).ok_or_else(|| anyhow!("the device showed no certificate"))?;
+        anyhow::ensure!(peer_id.is_empty() || crate::identity::id_of(&fp) == peer_id, "another device answered at that address");
+        anyhow::ensure!(inner.trusts(&fp), "the device is not paired");
+        let (mut send, mut recv) = conn.open_bi().await?;
+        let hello = Hello { proto: proto::PROTOCOL, id: inner.me.id.clone(), name: inner.cfg.name.clone(), os: inner.cfg.os.clone(), purpose: Purpose::Bridge { msg } };
+        proto::write_frame(&mut send, &hello).await?;
+        let answer: Answer = tokio::time::timeout(CONNECT, proto::read_frame(&mut recv)).await.map_err(|_| anyhow!("no answer from the device"))??;
+        let _ = send.finish();
+        conn.close(0u32.into(), b"done");
+        if !answer.accept {
+            bail!("{}", answer.reason.unwrap_or_else(|| "the device declined".into()));
+        }
+        anyhow::Ok(())
+    }
+    .await;
+    r.map_err(|e| format!("{e:#}"))
 }
 
 /// An offer this side said no to (or the user did, or nobody answered): nothing to report as a failed transfer.

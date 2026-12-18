@@ -7,7 +7,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use rf_nearby::{Config, Nearby, NearbyListener, NetStatus, Offer, Peer, SpeedResult, TransferResult, Visibility};
+use rf_nearby::{BridgeMsg, Config, Nearby, NearbyListener, NetStatus, Offer, Peer, SpeedResult, TransferResult, Visibility};
 
 #[derive(Debug)]
 enum Ev {
@@ -17,6 +17,8 @@ enum Ev {
     Finished(u64, TransferResult),
     Code(String, String),
     Paired(#[allow(dead_code)] String, bool),
+    Bridge(String, BridgeMsg),
+    BridgeSent(Option<String>),
 }
 
 struct Listener(Mutex<Sender<Ev>>);
@@ -46,6 +48,12 @@ impl NearbyListener for Listener {
         let _ = self.0.lock().unwrap().send(Ev::Speed(peer, result));
     }
     fn status(&self, _: NetStatus) {}
+    fn bridge(&self, _peer: String, name: String, msg: BridgeMsg) {
+        let _ = self.0.lock().unwrap().send(Ev::Bridge(name, msg));
+    }
+    fn bridge_sent(&self, _: u64, _: String, error: Option<String>) {
+        let _ = self.0.lock().unwrap().send(Ev::BridgeSent(error));
+    }
 }
 
 struct Device {
@@ -344,4 +352,46 @@ fn pairing_started_on_both_devices_at_once_asks_once_and_pairs() {
     assert!(b.events.recv_timeout(Duration::from_millis(800)).is_err(), "B heard more");
     assert_eq!(a.nearby.trusted().len(), 1);
     assert_eq!(b.nearby.trusted().len(), 1);
+}
+
+/// Ay Köprüsü: a paired phone tells its PC things (the battery, a notification, a command, a download); a stranger cannot, nor can
+/// a paired device ask for what is not one of the known commands.
+#[test]
+fn only_a_paired_device_is_heard_and_only_with_known_words() {
+    let phone = device("Phone", true);
+    let pc = device("PC", true);
+    // a stranger is turned away, and the PC hears nothing
+    phone.nearby.bridge_to_address(addr(&pc), pc.nearby.id(), BridgeMsg::Battery { percent: 80, charging: true }).unwrap();
+    let Ev::BridgeSent(Some(_)) = next(&phone.events) else { panic!("a stranger was heard") };
+    assert!(pc.events.recv_timeout(Duration::from_millis(400)).is_err(), "the PC was bothered");
+
+    pc.nearby.set_visibility(Visibility::Everyone);
+    phone.nearby.pair_with_address(addr(&pc), pc.nearby.id()).unwrap();
+    let Ev::Code(..) = next(&pc.events) else { panic!() };
+    let Ev::Code(..) = next(&phone.events) else { panic!() };
+    phone.nearby.confirm_pairing(pc.nearby.id(), true);
+    pc.nearby.confirm_pairing(phone.nearby.id(), true);
+    assert!(matches!(next(&phone.events), Ev::Paired(_, true)));
+    assert!(matches!(next(&pc.events), Ev::Paired(_, true)));
+    pc.nearby.set_visibility(Visibility::Trusted);
+
+    for msg in [
+        BridgeMsg::Battery { percent: 64, charging: false },
+        BridgeMsg::Notify { app: "WhatsApp".into(), title: "Ada".into(), body: "geliyor musun?".into() },
+        BridgeMsg::Command { name: "play_pause".into() },
+        BridgeMsg::Download { url: "https://a.test/film.mkv".into() },
+    ] {
+        phone.nearby.bridge_to_address(addr(&pc), pc.nearby.id(), msg.clone()).unwrap();
+        let Ev::Bridge(from, got) = next(&pc.events) else { panic!("the PC did not hear it") };
+        assert_eq!((from.as_str(), got), ("Phone", msg));
+        assert!(matches!(next(&phone.events), Ev::BridgeSent(None)));
+    }
+    // the PC's clipboard goes the other way
+    pc.nearby.bridge_to_address(addr(&phone), phone.nearby.id(), BridgeMsg::Clip { text: "kopya".into() }).unwrap();
+    let Ev::Bridge(_, BridgeMsg::Clip { text }) = next(&phone.events) else { panic!("the phone did not hear it") };
+    assert_eq!(text, "kopya");
+    // not a known command: refused before it leaves
+    phone.nearby.bridge_to_address(addr(&pc), pc.nearby.id(), BridgeMsg::Command { name: "shutdown".into() }).unwrap();
+    let Ev::BridgeSent(Some(e)) = next(&phone.events) else { panic!() };
+    assert!(e.contains("unknown command"), "{e}");
 }

@@ -27,6 +27,8 @@ pub enum Activity {
     /// The music changed: a new track, or it was paused or played again (any program with a Windows media session: Spotify, a
     /// browser, the Media Player).
     Music { title: String, artist: String, app: String, playing: bool },
+    /// Ay Köprüsü: the paired phone was plugged in or unplugged, or its battery is low.
+    Phone { name: String, percent: u8, charging: bool },
 }
 
 /// The kind of an activity: one of each kind is kept.
@@ -39,6 +41,7 @@ pub enum Kind {
     Language,
     SafeToRemove,
     Music,
+    Phone,
 }
 
 impl Activity {
@@ -51,6 +54,7 @@ impl Activity {
             Activity::Language { .. } => Kind::Language,
             Activity::SafeToRemove { .. } => Kind::SafeToRemove,
             Activity::Music { .. } => Kind::Music,
+            Activity::Phone { .. } => Kind::Phone,
         }
     }
 }
@@ -59,7 +63,7 @@ impl Activity {
 pub fn duration_ms(kind: Kind) -> u64 {
     match kind {
         Kind::Volume | Kind::Brightness => 1500,
-        Kind::Headset | Kind::Power | Kind::Language | Kind::SafeToRemove | Kind::Music => 3000,
+        Kind::Headset | Kind::Power | Kind::Language | Kind::SafeToRemove | Kind::Music | Kind::Phone => 3000,
     }
 }
 
@@ -216,7 +220,7 @@ pub fn compact_width(kind: Kind) -> f32 {
     match kind {
         Kind::Volume | Kind::Brightness => 220.0,
         Kind::Language => 96.0,
-        Kind::Headset | Kind::Power | Kind::SafeToRemove => 240.0,
+        Kind::Headset | Kind::Power | Kind::SafeToRemove | Kind::Phone => 240.0,
         Kind::Music => 320.0,
     }
 }
@@ -238,6 +242,7 @@ pub fn content_width(a: &Activity) -> f32 {
         Activity::Power { percent, low, plugged } => chrome + if *plugged || *low { 92.0 } else { 46.0 } + percent.map_or(0.0, |_| 40.0),
         Activity::SafeToRemove { label, .. } => chrome + 90.0 + letters(label) * 6.5,
         Activity::Music { title, artist, .. } => chrome + letters(title) * 7.5 + letters(artist) * 6.5 + 24.0,
+        Activity::Phone { name, .. } => chrome + letters(name) * 7.5 + 44.0,
     };
     w.clamp(MIN_W, MAX_W)
 }
@@ -246,7 +251,7 @@ pub fn content_width(a: &Activity) -> f32 {
 pub fn expanded_height(kind: Kind) -> f32 {
     match kind {
         Kind::Volume | Kind::Brightness => 96.0,
-        Kind::Headset | Kind::Power | Kind::Language | Kind::SafeToRemove => 120.0,
+        Kind::Headset | Kind::Power | Kind::Language | Kind::SafeToRemove | Kind::Phone => 120.0,
         Kind::Music => 128.0,
     }
 }

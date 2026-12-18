@@ -122,3 +122,23 @@ A receiver asks about one offer per device at a time and about four at most in a
 `accept: false` and the reason "the device is busy with other offers". Clients match the reasons by these words, so they do not
 change: "only takes files from its trusted devices", "declined", "busy with other offers", "busy with another speed test",
 "arrived damaged".
+
+## Ay Köprüsü: words between paired devices
+
+A phone and its PC (or any two paired devices) tell each other short things on the same connection kind, with the purpose
+`bridge`. The hello carries the word; the other side answers with an `Answer` and acts on it. Nothing is asked: a word is taken
+only from a **trusted** (paired) device, and only when it passes the receiver's check. Any other connection gets `accept: false`.
+
+```json
+{"proto":1,"id":"…","name":"Pixel","os":"android","purpose":{"kind":"bridge","msg":{"type":"battery","percent":64,"charging":false}}}
+```
+
+| `type` | Fields | The PC does | Limits |
+| --- | --- | --- | --- |
+| `clip` | `text` | puts it on the clipboard (and sends what is copied on the PC to the phone) | 1 B to 64 KiB |
+| `battery` | `percent`, `charging` | keeps it in the shared `phone.json`; the dock's island tells of plugging and of a low level | 0 to 100 |
+| `notify` | `app`, `title`, `body` | keeps the newest 20 in `phone.json`; the notch shows them as messages, held during a focus session | 100 / 400 / 4000 B |
+| `command` | `name` | presses the key: `play_pause`, `next`, `previous`, `volume_up`, `volume_down`, `mute`, `slide_next`, `slide_previous`; `lock` locks the PC | only these nine |
+| `download` | `url` | MoonGet downloads it into the download folder ("PC'de indir") | `http`/`https`, no spaces, 4 KiB |
+
+A phone advertises itself with `os` `android` or `ios`; the PC sends its clipboard only to trusted devices of those kinds.

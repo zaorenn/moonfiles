@@ -27,6 +27,7 @@ mod fast_start;
 mod brand;
 mod settings_transfer;
 mod ferry;
+mod phone;
 mod addons;
 mod family_page;
 mod moonget;
