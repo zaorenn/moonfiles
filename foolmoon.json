@@ -1,1 +1,1 @@
-{ "id": "moonfiles", "name": "MoonFiles", "dir": "MoonFiles", "exe": "moonfiles.exe", "repo": "https://github.com/zaorenn/moonfiles", "license": "MIT", "showLicense": false }
+{"id":"moonfiles","name":"MoonFiles","dir":"MoonFiles","exe":"moonfiles.exe","repo":"https://github.com/zaorenn/moonfiles","license":"MIT","showLicense":false,"restart":[["moonfiles.exe","--background"],["peek.exe","--background"]]}
