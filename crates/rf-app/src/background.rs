@@ -211,7 +211,8 @@ pub fn quit_all(cx: &mut App) {
 pub fn op_finished(ops: &Entity<Ops>, id: u64, cx: &mut App) {
     let (notify, sound) = {
         let s = cx.global::<crate::settings::Settings>();
-        (s.notify_long_ops, s.sound_long_ops)
+        // FoolMoon's Sounds switch off (the shared system.json, flag "sounds") quiets the family, this chime too
+        (s.notify_long_ops, s.sound_long_ops && foolmoon_core::shared::flag("sounds") != Some(false))
     };
     if !notify && !sound {
         return;
