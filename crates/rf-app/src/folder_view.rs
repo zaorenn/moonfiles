@@ -2439,6 +2439,7 @@ impl FolderView {
         }
         // an archive browsed here: Windows' default app for archives can be MoonFiles too (a tip, once; suggest.rs)
         if let Location::Path(path) = &to {
+            crate::foolmoon_bridge::tell_folder(path);
             if crate::archive_view::may_be_archive_name(path) {
                 crate::suggest::wanted(crate::suggest::Tip::Archives, cx);
             }

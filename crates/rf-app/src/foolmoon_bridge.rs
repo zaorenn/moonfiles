@@ -36,6 +36,19 @@ static FOLLOW: AtomicBool = AtomicBool::new(true);
 /// may be pulled out). Kept here, so a render asks a boolean and not the disk.
 static FOCUS: AtomicBool = AtomicBool::new(false);
 
+/// The file manager itself (not the dock, an Open/Save window or Peek): only it tells the family which folder is open.
+static MAIN: AtomicBool = AtomicBool::new(false);
+
+/// Ay Akışı: the folder open in the file manager, for the notch's "go on with it" (foolmoon_core::handoff).
+pub fn tell_folder(path: &std::path::Path) {
+    if !MAIN.load(Ordering::Relaxed) {
+        return;
+    }
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
+    let at = path.display().to_string();
+    foolmoon_core::handoff::tell(crate::installer::ID, &name, &at, vec![at.clone()]);
+}
+
 pub fn in_focus() -> bool {
     FOCUS.load(Ordering::Relaxed)
 }
@@ -221,6 +234,7 @@ pub fn init(main: bool, cx: &mut App) {
         });
     });
     crate::installer::read_note();
+    MAIN.store(main, Ordering::Relaxed);
     if main {
         join(tx);
     } else {
