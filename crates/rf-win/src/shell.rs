@@ -333,6 +333,12 @@ pub fn is_moonterm_selected() -> bool {
     is_moonterm(chosen)
 }
 
+/// Whether no terminal was chosen in Settings (the default: Windows Terminal, else PowerShell). Where MoonTerm is installed it is
+/// the family's terminal, and the default.
+pub fn no_terminal_chosen() -> bool {
+    TERMINAL.lock().unwrap_or_else(|e| e.into_inner()).0.trim().is_empty()
+}
+
 /// `-p <profile>` for Windows Terminal, before its other arguments; nothing for the default profile. (`;` is escaped as in a folder:
 /// Windows Terminal splits its command line there.)
 fn wt_profile_args(profile: &str) -> Vec<String> {

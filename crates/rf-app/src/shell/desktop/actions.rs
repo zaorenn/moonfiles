@@ -314,15 +314,9 @@ impl DesktopView {
     // ---------- places outside the desktop ----------
 
     pub(super) fn open_terminal_here(&mut self) {
+        // the same terminal as a folder window's (MoonTerm where it is the family's), started off this thread there
         if let Some(dir) = self.backend.as_ref().and_then(|b| b.target_dir()) {
-            let spawned = std::thread::Builder::new().name("rf-op-terminal".into()).spawn(move || {
-                if let Err(e) = rf_win::shell::open_terminal(&dir) {
-                    log::warn!("desktop: terminal: {e:#}");
-                }
-            });
-            if let Err(e) = spawned {
-                log::warn!("desktop: could not start a terminal: {e}");
-            }
+            crate::ctx_menu::open_terminal(dir);
         }
     }
 

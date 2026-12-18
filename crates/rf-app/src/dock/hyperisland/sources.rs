@@ -109,6 +109,11 @@ pub fn music_alert(before: Option<&(String, String, bool)>, now: &MediaSession, 
     (new_track || toggled).then(|| Activity::Music { title: now.title.clone(), artist: now.artist.clone(), app: now.app.clone(), playing: now.playing })
 }
 
+/// Whether the launcher's notch is up and shows the music (the shared `launcherNotch` flag). Read once per change of the music only.
+fn notch_plays() -> bool {
+    foolmoon_core::shared::flag("launcherNotch").unwrap_or(false)
+}
+
 /// The low battery levels announced once each while the battery runs down (design, "My calls").
 pub const LOW_AT: [u8; 2] = [20, 10];
 
@@ -226,7 +231,8 @@ pub fn start(cx: &mut App) -> Sources {
             let _ = media_tx.unbounded_send(Event::Cover);
         }
         let mut prev = last_track.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(a) = music_alert(prev.as_ref(), now, user_caused(last_key(), clock_ms())) {
+        // the music is the launcher's notch's while it is up (its player, its lyrics): two capsules for one track was one too many
+        if let Some(a) = music_alert(prev.as_ref(), now, user_caused(last_key(), clock_ms())).filter(|_| !notch_plays()) {
             let _ = media_tx.unbounded_send(Event::Push(a));
         }
         *prev = Some((now.title.clone(), now.artist.clone(), now.playing));

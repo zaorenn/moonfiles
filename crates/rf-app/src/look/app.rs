@@ -124,6 +124,11 @@ fn sync_tray(cx: &App) {
     }
 }
 
+/// "quit" from the family (an install, the launcher's update): Peek ends as when its tray says Quit.
+pub(crate) fn quit_now(cx: &mut App) {
+    handle(Msg::Quit, cx);
+}
+
 fn handle(msg: Msg, cx: &mut App) {
     match msg {
         Msg::Show(p, o) => LookManager::show(p, o, cx),
@@ -278,6 +283,15 @@ pub fn main() {
         })
         .detach();
         handle(first.clone(), cx);
+        // Started to wait (`--background`, at sign-in): no preview ever closed, so what the start alone used went back to Windows
+        // only after a first preview (~40 MB held for nothing). Once the start has settled, it goes back as after a preview.
+        cx.spawn(async move |cx| {
+            cx.background_executor().timer(std::time::Duration::from_secs(8)).await;
+            if !cx.update(LookManager::is_visible) {
+                rf_win::memory::trim_working_set();
+            }
+        })
+        .detach();
         cx.spawn(async move |cx| {
             use futures::StreamExt;
             while let Some(m) = rx.next().await {

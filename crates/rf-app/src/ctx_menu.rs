@@ -2043,7 +2043,8 @@ pub(crate) fn can_open_terminal(dir: &std::path::Path) -> bool {
 }
 
 pub(crate) fn open_terminal(d: PathBuf) {
-    if rf_win::shell::is_moonterm_selected() && crate::addons::installed(MOONTERM).is_some() {
+    // MoonTerm when it was chosen, and when nothing was chosen and it is here (the family's own terminal before Windows')
+    if (rf_win::shell::is_moonterm_selected() || rf_win::shell::no_terminal_chosen()) && crate::addons::installed(MOONTERM).is_some() {
         open_in_moonterm(d);
         return;
     }

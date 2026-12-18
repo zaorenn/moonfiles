@@ -48,6 +48,8 @@ pub enum Act {
     Uri(&'static str),
     /// A tool the shell starts by its file name (a console, a Control Panel file, a program on the search path).
     Open(&'static str),
+    /// The terminal of "Open in Terminal" (MoonTerm where it is the family's), in the user's folder.
+    Terminal,
     /// Windows Terminal with administrator rights (Windows shows its consent prompt: the user asked with this click).
     TerminalAdmin,
     TaskManager,
@@ -81,7 +83,7 @@ pub fn rows() -> Vec<Row> {
         r(t!("Bilgisayar Yönetimi"), L::Server, Act::Open("compmgmt.msc"), 0),
         r(t!("Olay Görüntüleyicisi"), L::ScrollText, Act::Open("eventvwr.msc"), 0),
         r(t!("Hizmetler"), L::Cog, Act::Open("services.msc"), 0),
-        r(t!("Terminal"), L::Terminal, Act::Open("wt.exe"), 1),
+        r(t!("Terminal"), L::Terminal, Act::Terminal, 1),
         r(t!("Terminal (Yönetici)"), L::ShieldCheck, Act::TerminalAdmin, 1),
         r(t!("Görev Yöneticisi"), L::Activity, Act::TaskManager, 1),
         r(t!("Denetim Masası"), L::SlidersHorizontal, Act::Open("control.exe"), 1),
@@ -567,6 +569,13 @@ impl MenuView {
             }
             Act::Open(file) => {
                 Self::open_in_shell(PathBuf::from(file));
+                self.finish_chosen(cx);
+            }
+            Act::Terminal => {
+                rf_win::look::win::allow_any_foreground();
+                if let Some(home) = std::env::var_os("USERPROFILE") {
+                    crate::ctx_menu::open_terminal(PathBuf::from(home));
+                }
                 self.finish_chosen(cx);
             }
             Act::TerminalAdmin => {

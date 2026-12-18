@@ -31,6 +31,21 @@ static WORN: RwLock<Option<Arc<Worn>>> = RwLock::new(None);
 /// Settings › FoolMoon › "Follow FoolMoon's look".
 static FOLLOW: AtomicBool = AtomicBool::new(true);
 
+/// A focus session runs in the launcher (the shared `system.json`, flag `focus`): the dock's bell keeps its count to itself and
+/// its island says only what the user did (the volume, the brightness, the keyboard) and what matters (a low battery, a drive that
+/// may be pulled out). Kept here, so a render asks a boolean and not the disk.
+static FOCUS: AtomicBool = AtomicBool::new(false);
+
+pub fn in_focus() -> bool {
+    FOCUS.load(Ordering::Relaxed)
+}
+
+/// Reads the flag again; whether it changed.
+fn read_focus() -> bool {
+    let now = shared::flag("focus").unwrap_or(false);
+    FOCUS.swap(now, Ordering::Relaxed) != now
+}
+
 pub fn follow(on: bool) {
     FOLLOW.store(on, Ordering::Relaxed);
 }
@@ -187,6 +202,7 @@ pub fn start() {
 enum News {
     Look,
     Apps,
+    System,
     Show,
     Quit,
 }
@@ -196,8 +212,13 @@ enum News {
 pub fn init(main: bool, cx: &mut App) {
     let (tx, mut rx) = futures::channel::mpsc::unbounded::<News>();
     let said = tx.clone();
-    let watch = shared::watch(&["theme.json", "apps.json"], move |name| {
-        let _ = said.unbounded_send(if name == "theme.json" { News::Look } else { News::Apps });
+    read_focus();
+    let watch = shared::watch(&["theme.json", "apps.json", "system.json"], move |name| {
+        let _ = said.unbounded_send(match name {
+            "theme.json" => News::Look,
+            "system.json" => News::System,
+            _ => News::Apps,
+        });
     });
     crate::installer::read_note();
     if main {
@@ -221,7 +242,15 @@ pub fn init(main: bool, cx: &mut App) {
                         cx.refresh_windows();
                     }
                 }
+                News::System => {
+                    if read_focus() {
+                        cx.refresh_windows();
+                    }
+                }
                 News::Show => crate::workspace::route_ipc(String::new(), cx),
+                // Peek ends its own way (its pending saves first): quit_all is the file manager's, and with Peek's "stays alone" set
+                // it closed nothing, so an install found Peek still running and had to set it aside
+                News::Quit if crate::background::PEEK_PROCESS.load(Ordering::Relaxed) => crate::look::app::quit_now(cx),
                 News::Quit => crate::background::quit_all(cx),
             });
         }

@@ -140,6 +140,13 @@ pub fn start_after(wait: Duration, cx: &mut App) {
 /// Starts a snip: the screen is captured on a thread, then the overlay opens. An overlay that is already up is closed and the snip
 /// begins again; nothing is done while a picture is being taken or a copy is being made.
 pub fn start(cx: &mut App) {
+    // One snip in the family: the launcher's (a part, a window, the words in it, a colour), while it runs. Its overlay and this
+    // one would otherwise both answer the same key and the same button. This one is the snip of a PC without the launcher.
+    #[cfg(windows)]
+    if crate::quick_search::launcher_searches() && foolmoon_core::call::tell(foolmoon_core::apps::LAUNCHER, "snap") {
+        log::info!("snip: the launcher takes it");
+        return;
+    }
     let had_session = close_session(cx).is_some();
     if busy_for_start(cx) {
         log::info!("snip: one is already going on");

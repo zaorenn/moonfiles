@@ -159,11 +159,18 @@ pub(crate) fn capsule_now(cx: &App) -> Option<([f32; 4], bool, f32)> {
     Some(([x, y, r.width() as f32 / s, r.height() as f32 / s], !h.motion.done(now), s))
 }
 
+/// What the island still says in a focus session: the answer to a key the user pressed, and what must not wait. Pure.
+fn in_focus_too(a: &Activity) -> bool {
+    matches!(a, Activity::Volume { .. } | Activity::Brightness { .. } | Activity::Language { .. } | Activity::SafeToRemove { .. } | Activity::Power { low: true, .. })
+}
+
 /// Something happened (from the sources, the islands, the view).
 pub fn apply(event: Event, cx: &mut App) {
     let now = backdrop::now_ms();
     let Some(h) = hyper_mut(cx) else { return };
     match event {
+        // in a focus session: only what the user did and what matters
+        Event::Push(a) if crate::foolmoon_bridge::in_focus() && !in_focus_too(&a) => {}
         Event::Push(a) => h.model.push(a, now),
         Event::Cycle => h.model.cycle(now),
         Event::Expand => h.model.expand(),
@@ -369,8 +376,16 @@ impl Motion {
 
 #[cfg(test)]
 mod tests {
-    use super::Motion;
+    use super::{Activity, Motion, in_focus_too};
     use rf_win::dock::layout::Rect;
+
+    #[test]
+    fn a_focus_session_hears_only_the_users_keys_and_what_must_not_wait() {
+        assert!(in_focus_too(&Activity::Volume { level: 0.4, muted: false }));
+        assert!(in_focus_too(&Activity::Power { plugged: false, percent: Some(9), low: true }));
+        assert!(!in_focus_too(&Activity::Power { plugged: true, percent: Some(80), low: false }), "the charger is news for later");
+        assert!(!in_focus_too(&Activity::Music { title: "t".into(), artist: "a".into(), app: "x".into(), playing: true }));
+    }
 
     #[test]
     fn the_full_screen_form_moves_on_the_spring_and_lands_exactly() {

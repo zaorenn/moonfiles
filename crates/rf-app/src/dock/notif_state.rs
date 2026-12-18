@@ -117,6 +117,10 @@ pub fn panel_open(open: bool, cx: &mut App) {
 
 /// The number on the bell's badge (issue 1953): the count of notifications, while the badge is worn.
 pub fn badge(cx: &App) -> Option<usize> {
+    // a focus session in the launcher keeps the count out of sight until it ends
+    if crate::foolmoon_bridge::in_focus() {
+        return None;
+    }
     cx.try_global::<NotifState>().filter(|s| s.dot.is_some() && toasts::dot_visible(s.access, s.count)).map(|s| s.count)
 }
 
