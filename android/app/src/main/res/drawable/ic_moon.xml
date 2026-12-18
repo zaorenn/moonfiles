@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a crescent on black with a thin red bridge under it -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#0B0B0C" android:pathData="M24,0a24,24 0 1,0 0.01,0z" />
+    <path android:fillColor="#F4F4F5" android:pathData="M27,10a12,12 0 1,0 9,19.5a10,10 0 1,1 -9,-19.5z" />
+    <path android:fillColor="#E5484D" android:pathData="M12,36h24v2h-24z" />
+</vector>

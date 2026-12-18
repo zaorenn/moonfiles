@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Moon Bridge</string>
+    <string name="notify_label">Pass notifications to the computer</string>
+    <string name="running">Bridge on</string>
+    <string name="running_text">On the same network as your paired computers.</string>
+    <string name="bridge">Bridge</string>
+    <string name="bridge_text">Home network only, end-to-end encrypted; no server, no account.</string>
+    <string name="no_core">This build has no bridge core (libmoonbridge.so). Add it with build-core.mjs.</string>
+    <string name="computers">Computers</string>
+    <string name="none_yet">No computer yet. Scan the code in MoonFiles &gt; Settings &gt; Ferry &gt; Phone with the camera.</string>
+    <string name="pair">Pair</string>
+    <string name="trusted">Paired</string>
+    <string name="not_trusted">Not paired</string>
+    <string name="same_code">Does the computer show these digits too?</string>
+    <string name="yes_same">Yes, the same</string>
+    <string name="no">No</string>
+    <string name="paired_ok">Paired</string>
+    <string name="paired_no">Not paired</string>
+    <string name="send_clip">Send clipboard</string>
+    <string name="clip_sent">Clipboard sent</string>
+    <string name="clip_empty">The clipboard is empty</string>
+    <string name="send_files">Send files</string>
+    <string name="sending">Sending…</string>
+    <string name="sent">Sent</string>
+    <string name="arrived">A file came from the computer</string>
+    <string name="remote">Remote</string>
+    <string name="slides">Slides</string>
+    <string name="lock_pc">Lock the computer</string>
+    <string name="notifications">Notifications</string>
+    <string name="notifications_text">The phone\'s notifications show in the computer\'s notch; they wait during focus.</string>
+    <string name="notifications_allow">Allow</string>
+    <string name="notifications_on">On</string>
+    <string name="download_on_pc">Download on the computer</string>
+    <string name="send_to_pc">Send to the computer</string>
+    <string name="clip_to_pc">To the computer\'s clipboard</string>
+    <string name="no_pc">No paired computer is on the network now.</string>
+    <string name="clip_from_pc">Clipboard came from the computer</string>
+</resources>

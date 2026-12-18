@@ -1,0 +1,20 @@
+[package]
+name = "rf-nearby-mobile"
+description = "Ay Köprüsü on the phone: rf-nearby behind a few JSON calls, for the Android app (JNI) and later iOS (C)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "moonbridge"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rf-nearby = { path = "../rf-nearby" }
+serde_json.workspace = true
+log.workspace = true
+jni-sys = "0.4"
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ay Köprüsü</string>
+    <string name="notify_label">Bildirimleri bilgisayara ilet</string>
+    <string name="running">Köprü açık</string>
+    <string name="running_text">Eşleştirdiğiniz bilgisayarlarla aynı ağdasınız.</string>
+    <string name="bridge">Köprü</string>
+    <string name="bridge_text">Yalnız ev ağında, uçtan uca şifreli; sunucu ve hesap yok.</string>
+    <string name="no_core">Bu yapıda köprü çekirdeği yok (libmoonbridge.so). build-core.mjs ile ekleyin.</string>
+    <string name="computers">Bilgisayarlar</string>
+    <string name="none_yet">Henüz bilgisayar yok. Bilgisayarda MoonFiles &gt; Ayarlar &gt; Ferry &gt; Telefon’daki kodu kamerayla okutun.</string>
+    <string name="pair">Eşleştir</string>
+    <string name="trusted">Eşleşti</string>
+    <string name="not_trusted">Eşleşmedi</string>
+    <string name="same_code">Bilgisayarda da bu rakamlar mı görünüyor?</string>
+    <string name="yes_same">Evet, aynı</string>
+    <string name="no">Hayır</string>
+    <string name="paired_ok">Eşleşti</string>
+    <string name="paired_no">Eşleşmedi</string>
+    <string name="send_clip">Panoyu gönder</string>
+    <string name="clip_sent">Pano gönderildi</string>
+    <string name="clip_empty">Pano boş</string>
+    <string name="send_files">Dosya gönder</string>
+    <string name="sending">Gönderiliyor…</string>
+    <string name="sent">Gönderildi</string>
+    <string name="arrived">Bilgisayardan dosya geldi</string>
+    <string name="remote">Kumanda</string>
+    <string name="slides">Sunum</string>
+    <string name="lock_pc">Bilgisayarı kilitle</string>
+    <string name="notifications">Bildirimler</string>
+    <string name="notifications_text">Telefonun bildirimleri bilgisayarın çentiğinde görünür; odak modunda bekler.</string>
+    <string name="notifications_allow">İzin ver</string>
+    <string name="notifications_on">Açık</string>
+    <string name="download_on_pc">Bilgisayarda indir</string>
+    <string name="send_to_pc">Bilgisayara gönder</string>
+    <string name="clip_to_pc">Bilgisayarın panosuna</string>
+    <string name="no_pc">Eşleşmiş bir bilgisayar şu an ağda değil.</string>
+    <string name="clip_from_pc">Bilgisayardan pano geldi</string>
+</resources>
