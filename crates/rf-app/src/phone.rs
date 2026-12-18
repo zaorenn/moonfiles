@@ -163,3 +163,79 @@ mod tests {
         assert!(!goes_to_phone("   "));
     }
 }
+
+/// The link the PC's QR code carries for the phone's camera (`rf_nearby_mobile::pair_link` reads it). Pure.
+pub fn pair_link(address: &str, id: &str, name: &str) -> String {
+    let esc = |s: &str| {
+        s.bytes()
+            .map(|b| if b.is_ascii_alphanumeric() || b"-_.".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
+            .collect::<String>()
+    };
+    format!("foolmoon://pair?a={}&id={}&n={}", esc(address), esc(id), esc(name))
+}
+
+/// This PC's address in the home network: the one the default route leaves by (a UDP "connect" only looks the route up; nothing is
+/// sent).
+pub fn lan_address() -> Option<std::net::IpAddr> {
+    let s = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    s.connect("192.0.2.1:9").ok()?;
+    let ip = s.local_addr().ok()?.ip();
+    (!ip.is_unspecified() && !ip.is_loopback()).then_some(ip)
+}
+
+/// The QR code of `text` as rows of dark (true) and light modules, with the quiet zone. Pure.
+pub fn qr_rows(text: &str) -> Option<Vec<Vec<bool>>> {
+    let code = qrcode::QrCode::new(text.as_bytes()).ok()?;
+    let w = code.width();
+    let colors = code.to_colors();
+    let quiet = 2;
+    let side = w + quiet * 2;
+    Some(
+        (0..side)
+            .map(|y| {
+                (0..side)
+                    .map(|x| x >= quiet && y >= quiet && x < w + quiet && y < w + quiet && colors[(y - quiet) * w + (x - quiet)] == qrcode::Color::Dark)
+                    .collect()
+            })
+            .collect(),
+    )
+}
+
+/// The QR code drawn with plain boxes, `module` px each, black on white whatever the theme (cameras read that best).
+pub fn qr_element(rows: &[Vec<bool>], module: f32) -> gpui_kit::AnyElement {
+    use gpui_kit::{IntoElement, ParentElement, Styled, div, px, rgb};
+    div()
+        .bg(rgb(0xffffff))
+        .rounded(px(10.0))
+        .p(px(module))
+        .children(rows.iter().map(|row| {
+            div().flex().flex_row().children(row.iter().map(|&dark| div().w(px(module)).h(px(module)).when_dark(dark)))
+        }))
+        .into_any_element()
+}
+
+trait WhenDark {
+    fn when_dark(self, dark: bool) -> Self;
+}
+
+impl WhenDark for gpui_kit::Div {
+    fn when_dark(self, dark: bool) -> Self {
+        use gpui_kit::{Styled, rgb};
+        if dark { self.bg(rgb(0x000000)) } else { self }
+    }
+}
+
+#[cfg(test)]
+mod qr_tests {
+    use super::*;
+
+    #[test]
+    fn the_qr_carries_an_escaped_link_and_is_square_with_its_quiet_zone() {
+        let link = pair_link("192.168.1.20:51234", "abc-12", "Özer PC");
+        assert_eq!(link, "foolmoon://pair?a=192.168.1.20%3A51234&id=abc-12&n=%C3%96zer%20PC");
+        let rows = qr_rows(&link).unwrap();
+        assert!(rows.iter().all(|r| r.len() == rows.len()));
+        assert!(!rows[0].iter().any(|&d| d), "the quiet zone is light");
+        assert!(rows[2][2], "a finder pattern's corner is dark");
+    }
+}

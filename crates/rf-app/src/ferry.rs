@@ -982,6 +982,21 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         switch("ferry-auto", p, auto, move |_, cx| settings::update(cx, |s| s.ferry_auto_accept_trusted = !auto)),
     ));
 
+    // Ay Köprüsü: the phone's camera reads this and opens the FoolMoon app, which asks to pair (the six digits are compared as always)
+    if let Some(n) = nearby.as_ref()
+        && let Some(ip) = crate::phone::lan_address()
+        && let Some(rows) = crate::phone::qr_rows(&crate::phone::pair_link(&std::net::SocketAddr::new(ip, n.port()).to_string(), &n.id(), &name))
+    {
+        v.push(section(p, t!("Telefon")));
+        v.push(card(
+            p,
+            L::QrCode,
+            t!("Telefonu bağla"),
+            Some(t!("Telefonun kamerasıyla okutun; FoolMoon uygulaması açılır ve iki ekranda aynı altı rakamı gösterir. Eşleşince pano iki yönde paylaşılır, telefonun pili Dock'ta, bildirimleri çentikte görünür ve telefon bu bilgisayarın uzaktan kumandası olur.")),
+            crate::phone::qr_element(&rows, 4.0),
+        ));
+    }
+
     v.push(section(p, t!("Yakındaki cihazlar")));
     let everyone = s.ferry_visibility == FerryVisibility::Everyone;
     v.push(card(
