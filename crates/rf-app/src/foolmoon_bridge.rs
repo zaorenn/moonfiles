@@ -51,6 +51,7 @@ pub fn tell_folder(path: &std::path::Path) {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
     let at = path.display().to_string();
     foolmoon_core::handoff::tell(crate::installer::ID, &name, &at, vec![at.clone()]);
+    foolmoon_core::recent::note(crate::installer::ID, "folder", &name, &at, vec![at.clone()]);
 }
 
 pub fn in_focus() -> bool {

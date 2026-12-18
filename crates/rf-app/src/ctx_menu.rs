@@ -820,6 +820,11 @@ impl FolderView {
             let shelf_items = items.to_vec();
             v.push(Item::action(t!("Rafa ekle"), icon(L::Inbox), act(me, move |_, _, cx| cx.emit(FolderEvent::AddToShelf(shelf_items.clone())))).hint(crate::keymap_editor::menu_keys("Ctrl+Shift+S", cx)));
         }
+        // Not her yerde: the paths to MoonNotes' Inbox, with the folder they are in
+        if full && !in_archive && foolmoon_core::apps::find("moonnotes").is_some() {
+            let (paths, at) = (items.to_vec(), dir.to_path_buf());
+            v.push(Item::action(t!("MoonNotes'a gönder"), icon(L::FilePen), move |_, _| send_note(&paths, &at)));
+        }
         if !in_archive && crate::ferry::running(cx) {
             v.push(Item::sub(t!("Ferry ile gönder"), icon(L::Send), crate::ferry::menu_items(items, cx)));
         }
@@ -2064,6 +2069,25 @@ fn moonterm_args(dir: &std::path::Path, lang: &str, theme: crate::settings::Them
     vec!["--cwd".into(), dir.as_os_str().to_owned(), "--theme".into(), theme.code().into(), "--lang".into(), lang.into()]
 }
 
+/// Not her yerde: what MoonNotes is sent for files, through the launcher (`foolmoon.exe --note moonfiles <folder> <text>`): each
+/// path on its own line, as a link MoonNotes opens. Pure.
+pub(crate) fn note_of(paths: &[PathBuf]) -> String {
+    paths.iter().map(|p| {
+        let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.display().to_string());
+        format!("[{}](<{}>)", name.replace(['[', ']'], ""), p.display())
+    }).collect::<Vec<_>>().join("\n")
+}
+
+fn send_note(paths: &[PathBuf], at: &std::path::Path) {
+    let (text, at) = (note_of(paths), at.display().to_string());
+    std::thread::spawn(move || {
+        let Some(exe) = foolmoon_core::apps::find("launcher").map(|a| PathBuf::from(a.exe)).filter(|e| e.is_file()) else { return };
+        if let Err(e) = std::process::Command::new(&exe).args(["--note", "moonfiles", &at, &text]).spawn() {
+            log::warn!("MoonNotes: could not send through {}: {e}", exe.display());
+        }
+    });
+}
+
 /// "Open in MoonTerm": the terminal add-on, started in `d`. Off the UI thread, as [`open_terminal`]; only where a terminal can start.
 pub(crate) fn open_in_moonterm(d: PathBuf) {
     let args = moonterm_args(&d, crate::i18n::active().code(), crate::settings::theme_override());
@@ -2485,6 +2509,12 @@ mod terminal_tests {
         assert!(!can_open_terminal(Path::new("ftp://example.com/pub")));
         assert!(!can_open_terminal(Path::new(r"\\server")), "a server's list of shares");
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn files_go_to_moonnotes_as_links_one_a_line() {
+        let p = |s: &str| std::path::PathBuf::from(s);
+        assert_eq!(super::note_of(&[p("C:\\Docs\\plan [v2].pdf"), p("C:\\Docs\\x")]), "[plan v2.pdf](<C:\\Docs\\plan [v2].pdf>)\n[x](<C:\\Docs\\x>)");
     }
 
     #[test]

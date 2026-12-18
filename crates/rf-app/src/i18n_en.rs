@@ -379,6 +379,7 @@ pub const EN: &[(&str, &str)] = &[
     ("Buraya kopyala", "Copy here"),
     ("Buraya taşı", "Move here"),
     ("Rafa ekle", "Add to shelf"),
+    ("MoonNotes'a gönder", "Send to MoonNotes"),
     ("Rafa ekle	Ctrl+Shift+S", "Add to shelf	Ctrl+Shift+S"),
     ("Rafı göster/gizle", "Show/hide shelf"),
     ("Tam ekran", "Full screen"),
