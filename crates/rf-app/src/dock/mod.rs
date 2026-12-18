@@ -42,6 +42,7 @@
 pub mod actions;
 mod app_menu;
 mod backdrop;
+mod calm;
 mod band_backdrop;
 mod snow_strip;
 mod bin_feed;

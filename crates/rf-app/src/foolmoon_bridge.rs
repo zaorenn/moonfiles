@@ -35,6 +35,10 @@ static FOLLOW: AtomicBool = AtomicBool::new(true);
 /// its island says only what the user did (the volume, the brightness, the keyboard) and what matters (a low battery, a drive that
 /// may be pulled out). Kept here, so a render asks a boolean and not the disk.
 static FOCUS: AtomicBool = AtomicBool::new(false);
+/// The kind of focus session (foolmoon_core::focus::Mode as 1 + its place; 0 for none).
+static FOCUS_KIND: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+/// MoonGet is downloading (the shared downloads.json, `active`).
+static DOWNLOADING: AtomicBool = AtomicBool::new(false);
 
 /// The file manager itself (not the dock, an Open/Save window or Peek): only it tells the family which folder is open.
 static MAIN: AtomicBool = AtomicBool::new(false);
@@ -53,10 +57,34 @@ pub fn in_focus() -> bool {
     FOCUS.load(Ordering::Relaxed)
 }
 
-/// Reads the flag again; whether it changed.
+/// Akıllı Odak: the kind of focus session running, if one is.
+pub fn focus_kind() -> Option<foolmoon_core::focus::Mode> {
+    match FOCUS_KIND.load(Ordering::Relaxed) {
+        0 => None,
+        k => foolmoon_core::focus::Mode::ALL.get(k as usize - 1).copied(),
+    }
+}
+
+/// Whether MoonGet is downloading now.
+pub fn downloading() -> bool {
+    DOWNLOADING.load(Ordering::Relaxed)
+}
+
+/// Reads the session again; whether it changed.
 fn read_focus() -> bool {
-    let now = shared::flag("focus").unwrap_or(false);
-    FOCUS.swap(now, Ordering::Relaxed) != now
+    let kind = foolmoon_core::focus::mode();
+    let code = kind.map_or(0, |m| 1 + foolmoon_core::focus::Mode::ALL.iter().position(|k| *k == m).unwrap_or(0) as u8);
+    let on = kind.is_some();
+    let was = FOCUS_KIND.swap(code, Ordering::Relaxed);
+    FOCUS.swap(on, Ordering::Relaxed) != on || was != code
+}
+
+/// Reads the downloads again; whether MoonGet started or stopped downloading. A MoonGet gone quiet for a minute is not.
+fn read_downloads() -> bool {
+    let d = shared::read::<serde_json::Value>(&shared::path("downloads.json"));
+    let fresh = d.as_ref().and_then(|v| v.get("at")).and_then(serde_json::Value::as_u64).is_some_and(|at| shared::now_ms().saturating_sub(at) < 60_000);
+    let now = fresh && d.as_ref().and_then(|v| v.get("active")).and_then(serde_json::Value::as_u64).unwrap_or(0) > 0;
+    DOWNLOADING.swap(now, Ordering::Relaxed) != now
 }
 
 pub fn follow(on: bool) {
@@ -217,6 +245,7 @@ enum News {
     Apps,
     System,
     Shelf,
+    Downloads,
     Show,
     Quit,
 }
@@ -227,9 +256,11 @@ pub fn init(main: bool, cx: &mut App) {
     let (tx, mut rx) = futures::channel::mpsc::unbounded::<News>();
     let said = tx.clone();
     read_focus();
-    let watch = shared::watch(&["theme.json", "apps.json", "system.json", "shelf.json"], move |name| {
+    read_downloads();
+    let watch = shared::watch(&["theme.json", "apps.json", "system.json", "shelf.json", "downloads.json"], move |name| {
         let _ = said.unbounded_send(match name {
             "theme.json" => News::Look,
+            "downloads.json" => News::Downloads,
             "system.json" => News::System,
             "shelf.json" => News::Shelf,
             _ => News::Apps,
@@ -260,6 +291,11 @@ pub fn init(main: bool, cx: &mut App) {
                 }
                 News::System => {
                     if read_focus() {
+                        cx.refresh_windows();
+                    }
+                }
+                News::Downloads => {
+                    if read_downloads() {
                         cx.refresh_windows();
                     }
                 }

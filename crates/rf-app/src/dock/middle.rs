@@ -1613,6 +1613,14 @@ impl Render for MiddleIsland {
                 draw.up = pose.up.min((top_room - w).max(0.0));
                 draw.dx = pose.dx;
                 draw.opacity = if pressed { PRESS_DIM } else if held { reorder::LIFT_OPACITY } else { 1.0 };
+                // Bağlama göre dock: in a focus session the apps that pull away from it step back (`calm.rs`)
+                if let DockItem::App(a) = item
+                    && !held
+                    && !pressed
+                    && super::calm::steps_back(crate::foolmoon_bridge::focus_kind(), &a.key, &a.name, a.active)
+                {
+                    draw.opacity = super::calm::FAINT;
+                }
                 draw.mark = mark;
                 draw.failed = failed;
                 // (an icon that is away from its place or its size and stands out of the glass: its picture is part of the region)
@@ -1688,6 +1696,8 @@ impl Render for MiddleIsland {
                 DockItem::App(_) | DockItem::Place(_) if titles => {
                     let (running, in_front) = match item {
                         DockItem::App(a) => (a.running(), a.active),
+                        // MoonGet downloading: the Downloads folder wears the running mark (Bağlama göre dock)
+                        DockItem::Place(Place::Downloads) => (crate::foolmoon_bridge::downloading(), false),
                         _ => (false, false),
                     };
                     let show_title = running && w >= plan::TASK_TITLE_MIN_W;
@@ -1865,6 +1875,8 @@ impl Render for MiddleIsland {
                     };
                     let (running, in_front) = match item {
                         DockItem::App(a) => (a.running(), a.active),
+                        // MoonGet downloading: the Downloads folder wears the running mark (Bağlama göre dock)
+                        DockItem::Place(Place::Downloads) => (crate::foolmoon_bridge::downloading(), false),
                         _ => (false, false),
                     };
                     // an app whose window asks for attention (Discord on a message): a dot at the icon's top right, inside its box
