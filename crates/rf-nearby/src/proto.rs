@@ -49,13 +49,15 @@ pub enum BridgeMsg {
     Command { name: String },
     /// "PC'de indir": the PC downloads it (MoonGet) instead of the phone.
     Download { url: String },
+    /// A quick note written on the phone: it goes into MoonNotes on the PC.
+    Note { text: String },
 }
 
 impl BridgeMsg {
     /// Whether it may be taken: sizes kept small, only the known commands, only web addresses. Pure.
     pub fn check(&self) -> Result<(), &'static str> {
         match self {
-            BridgeMsg::Clip { text } if text.is_empty() || text.len() > 64 << 10 => Err("the text is empty or too long"),
+            BridgeMsg::Clip { text } | BridgeMsg::Note { text } if text.trim().is_empty() || text.len() > 64 << 10 => Err("the text is empty or too long"),
             BridgeMsg::Battery { percent, .. } if *percent > 100 => Err("no such battery level"),
             BridgeMsg::Notify { app, title, body } if app.len() > 100 || title.len() > 400 || body.len() > 4000 || (title.is_empty() && body.is_empty()) => Err("the notification is empty or too long"),
             BridgeMsg::Command { name } if !COMMANDS.contains(&name.as_str()) => Err("unknown command"),
@@ -203,6 +205,8 @@ mod tests {
     fn a_bridge_word_is_taken_only_when_small_known_and_safe() {
         assert!(BridgeMsg::Clip { text: "hi".into() }.check().is_ok());
         assert!(BridgeMsg::Clip { text: String::new() }.check().is_err());
+        assert!(BridgeMsg::Note { text: "süt al".into() }.check().is_ok());
+        assert!(BridgeMsg::Note { text: "  \n".into() }.check().is_err());
         assert!(BridgeMsg::Battery { percent: 101, charging: false }.check().is_err());
         assert!(BridgeMsg::Command { name: "play_pause".into() }.check().is_ok());
         assert!(BridgeMsg::Command { name: "cmd.exe /c del".into() }.check().is_err());

@@ -36,4 +36,7 @@
     <string name="clip_to_pc">Bilgisayarın panosuna</string>
     <string name="no_pc">Eşleşmiş bir bilgisayar şu an ağda değil.</string>
     <string name="clip_from_pc">Bilgisayardan pano geldi</string>
+    <string name="quick_note">Hızlı not</string>
+    <string name="quick_note_hint">Bilgisayara bir not bırakın…</string>
+    <string name="quick_note_send">MoonNotes’a gönder</string>
 </resources>

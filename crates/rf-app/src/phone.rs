@@ -73,6 +73,16 @@ pub fn take(name: &str, msg: BridgeMsg, cx: &mut App) {
             cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
         }
         BridgeMsg::Command { name } => press(name),
+        BridgeMsg::Note { text } => {
+            // into MoonNotes through the launcher, as "Send to MoonNotes" does, with the phone's name as the source
+            let (text, name) = (text.clone(), name.to_string());
+            std::thread::spawn(move || {
+                let Some(exe) = foolmoon_core::apps::find("launcher").map(|a| std::path::PathBuf::from(a.exe)).filter(|e| e.is_file()) else { return };
+                if let Err(e) = std::process::Command::new(&exe).args(["--note", "phone", &name, &text]).spawn() {
+                    log::warn!("MoonNotes: could not send the phone's note: {e}");
+                }
+            });
+        }
         BridgeMsg::Download { url } => {
             let dir = crate::moonget::download_folder(&crate::settings::Settings::load()).or_else(dirs_downloads);
             if let Some(dir) = dir {

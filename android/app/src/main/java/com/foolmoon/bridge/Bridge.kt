@@ -44,6 +44,8 @@ object Bridge {
     fun clip(text: String) = tell(JSONObject().put("type", "clip").put("text", text))
     fun command(name: String) = tell(JSONObject().put("type", "command").put("name", name))
     fun download(url: String) = tell(JSONObject().put("type", "download").put("url", url))
+    /** A quick note into MoonNotes on the computer. */
+    fun memo(text: String) = tell(JSONObject().put("type", "note").put("text", cut(text, 64 * 1024)))
 
     fun pair(peer: String, address: String? = null) {
         request("do" to "pair", "peer" to peer, "address" to address)

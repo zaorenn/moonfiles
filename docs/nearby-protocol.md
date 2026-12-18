@@ -140,5 +140,6 @@ only from a **trusted** (paired) device, and only when it passes the receiver's 
 | `notify` | `app`, `title`, `body` | keeps the newest 20 in `phone.json`; the notch shows them as messages, held during a focus session | 100 / 400 / 4000 B |
 | `command` | `name` | presses the key: `play_pause`, `next`, `previous`, `volume_up`, `volume_down`, `mute`, `slide_next`, `slide_previous`; `lock` locks the PC | only these nine |
 | `download` | `url` | MoonGet downloads it into the download folder ("PC'de indir") | `http`/`https`, no spaces, 4 KiB |
+| `note` | `text` | a quick note from the phone goes into MoonNotes (through the launcher, source "Telefon") | 1 B to 64 KiB, not only spaces |
 
 A phone advertises itself with `os` `android` or `ios`; the PC sends its clipboard only to trusted devices of those kinds.

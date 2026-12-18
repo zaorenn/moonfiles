@@ -29,6 +29,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -142,6 +147,27 @@ private fun Home() {
                     )
                 }
                 Pill(stringResource(R.string.send_files), Modifier.weight(1f), strong = true) { pick.launch("*/*") }
+            }
+            Section(stringResource(R.string.quick_note)) {
+                var memo by remember { mutableStateOf("") }
+                Plate {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = memo,
+                            onValueChange = { memo = it },
+                            placeholder = { Quiet(stringResource(R.string.quick_note_hint)) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Ink.red, unfocusedBorderColor = Ink.edge, cursorColor = Ink.red),
+                            minLines = 2,
+                        )
+                        Pill(stringResource(R.string.quick_note_send), Modifier.fillMaxWidth(), strong = memo.isNotBlank()) {
+                            if (memo.isNotBlank()) {
+                                Bridge.note.value = context.getString(if (Bridge.memo(memo)) R.string.sent else R.string.no_pc)
+                                memo = ""
+                            }
+                        }
+                    }
+                }
             }
             Section(stringResource(R.string.remote)) {
                 Plate {

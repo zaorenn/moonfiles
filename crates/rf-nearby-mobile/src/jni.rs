@@ -9,9 +9,36 @@ use jni_sys::{JNIEnv, jclass, jint, jstring};
 
 use crate::Core;
 
-static CORE: Mutex<Option<std::sync::Arc<Core>>> = Mutex::new(None);
+pub(crate) static CORE: Mutex<Option<std::sync::Arc<Core>>> = Mutex::new(None);
 
-fn core() -> Option<std::sync::Arc<Core>> {
+/// Starts the one core of the process (the phone's settings); `""` when it runs (also when it ran already), else why not.
+pub(crate) fn start_global(dir: String, name: String, inbox: String, os: String) -> String {
+    let mut slot = CORE.lock().unwrap_or_else(|e| e.into_inner());
+    if slot.is_some() {
+        return String::new();
+    }
+    let config = rf_nearby::Config {
+        name,
+        os,
+        state_dir: dir,
+        inbox,
+        // a paired computer's files are taken into the inbox; a stranger's are refused by the app
+        auto_accept_trusted: true,
+        port: 0,
+        discovery: true,
+        everyone_minutes: 10,
+        local_only: false,
+    };
+    match Core::start(config) {
+        Ok(c) => {
+            *slot = Some(std::sync::Arc::new(c));
+            String::new()
+        }
+        Err(e) => e,
+    }
+}
+
+pub(crate) fn core() -> Option<std::sync::Arc<Core>> {
     CORE.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
@@ -42,28 +69,8 @@ unsafe fn string(env: *mut JNIEnv, s: &str) -> jstring {
 #[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_foolmoon_bridge_Core_start(env: *mut JNIEnv, _c: jclass, dir: jstring, name: jstring, inbox: jstring, os: jstring) -> jstring {
     unsafe {
-        let mut slot = CORE.lock().unwrap_or_else(|e| e.into_inner());
-        if slot.is_some() {
-            return string(env, "");
-        }
-        let config = rf_nearby::Config {
-            name: text(env, name),
-            os: text(env, os),
-            state_dir: text(env, dir),
-            inbox: text(env, inbox),
-            auto_accept_trusted: false,
-            port: 0,
-            discovery: true,
-            everyone_minutes: 10,
-            local_only: false,
-        };
-        match Core::start(config) {
-            Ok(c) => {
-                *slot = Some(std::sync::Arc::new(c));
-                string(env, "")
-            }
-            Err(e) => string(env, &e),
-        }
+        let why = start_global(text(env, dir), text(env, name), text(env, inbox), text(env, os));
+        string(env, &why)
     }
 }
 

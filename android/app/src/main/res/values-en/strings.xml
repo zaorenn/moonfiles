@@ -36,4 +36,7 @@
     <string name="clip_to_pc">To the computer\'s clipboard</string>
     <string name="no_pc">No paired computer is on the network now.</string>
     <string name="clip_from_pc">Clipboard came from the computer</string>
+    <string name="quick_note">Quick note</string>
+    <string name="quick_note_hint">Leave the computer a note…</string>
+    <string name="quick_note_send">Send to MoonNotes</string>
 </resources>

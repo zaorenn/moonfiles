@@ -9,6 +9,7 @@
 //! The Android app calls them through JNI (`jni.rs`); iOS will through C. Nothing is kept here but the running core and the
 //! events not taken yet (at most [`QUEUE`]; the oldest progress reports go first when the app is not reading).
 
+mod c;
 mod jni;
 
 use std::collections::VecDeque;
