@@ -202,6 +202,8 @@ pub fn init(main: bool, cx: &mut App) {
     crate::installer::read_note();
     if main {
         join(tx);
+    } else {
+        hear_quit(tx);
     }
     cx.spawn(async move |cx| {
         use futures::StreamExt as _;
@@ -229,6 +231,20 @@ pub fn init(main: bool, cx: &mut App) {
 
 #[cfg(not(windows))]
 fn join(_: futures::channel::mpsc::UnboundedSender<News>) {}
+
+/// The Dock and Peek run without the main program, and an installer or the launcher's update asks MoonFiles to close with "quit"
+/// before it replaces the files. Only the main program heard it: with the Dock alone running an update could never close it
+/// (MoonFiles' files stayed in use and the install gave up), so the Dock and Peek hear it too. The shell guard starts the Dock
+/// again, from the new files.
+#[cfg(windows)]
+fn hear_quit(tx: futures::channel::mpsc::UnboundedSender<News>) {
+    if ["MOONFILES_MULTI_INSTANCE", "MOONFILES_INSTANCE", "MOONFILES_CONFIG_DIR"].iter().any(|v| std::env::var_os(v).is_some()) {
+        return;
+    }
+    let _ = foolmoon_core::call::on(crate::installer::ID, "quit", move || drop(tx.unbounded_send(News::Quit)));
+}
+#[cfg(not(windows))]
+fn hear_quit(_: futures::channel::mpsc::UnboundedSender<News>) {}
 
 #[cfg(windows)]
 fn join(tx: futures::channel::mpsc::UnboundedSender<News>) {

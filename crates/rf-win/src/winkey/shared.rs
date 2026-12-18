@@ -91,6 +91,7 @@ pub struct Shared {
     /// Win+E alone is ours, beside Explorer too: MoonFiles is the default file manager, and Windows' newer Win+E starts Explorer
     /// directly without asking the registry (issue 44). The Windows key itself is left to Windows.
     win_e_on: AtomicBool,
+    other_holds: AtomicBool,
     /// Win+1 .. Win+9 are ours: the dock runs and stands in for Windows' taskbar, beside Explorer too (issue 91).
     digits_on: AtomicBool,
     /// Win+S and Win+Q are ours: they open the dock's search instead of Windows' (a setting, off unless asked for).
@@ -129,6 +130,7 @@ impl Shared {
             alt_on: AtomicBool::new(false),
             combos_on: AtomicBool::new(false),
             win_e_on: AtomicBool::new(false),
+            other_holds: AtomicBool::new(false),
             digits_on: AtomicBool::new(false),
             search_on: AtomicBool::new(false),
             panels_on: AtomicU8::new(0),
@@ -238,6 +240,15 @@ impl Shared {
 
     pub fn win_e_on(&self) -> bool {
         self.win_e_on.load(Ordering::Relaxed)
+    }
+
+    /// Another FoolMoon program's hook holds keys back from Windows (the launcher: a tap of the Windows key, its dictation key).
+    pub fn set_other_holds(&self, on: bool) {
+        self.other_holds.store(on, Ordering::Relaxed);
+    }
+
+    pub fn other_holds(&self) -> bool {
+        self.other_holds.load(Ordering::Relaxed)
     }
 
     pub fn digits_on(&self) -> bool {

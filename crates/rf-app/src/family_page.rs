@@ -22,12 +22,8 @@ fn family() -> [(&'static str, &'static str, L, &'static str); 4] {
 
 pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
     let s = cx.global::<Settings>().clone();
-    let follow_text = match crate::foolmoon_bridge::theme_name() {
-        Some(name) => t!("Renkler, malzeme ve ışık launcher'da seçilir; değişince pencereler anında uyar. Şu an: {v}").replace("{v}", &name),
-        None => t!("FoolMoon'da bir görünüm seçilince MoonFiles onu giyer.").to_string(),
-    };
+    // (following FoolMoon's look is on the Appearance page, at the top: one switch in one place)
     let mut out = vec![
-        card(p, L::Moon, t!("FoolMoon'un görünümünü izle"), Some(&follow_text), sw("follow-foolmoon", p, s.follow_foolmoon, |s, v| s.follow_foolmoon = v)),
         card(
             p,
             L::Package,

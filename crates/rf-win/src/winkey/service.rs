@@ -179,6 +179,8 @@ pub struct KeyService<F: KeyFeed> {
     combos: bool,
     /// Win+E alone is wanted (see `set_win_e`).
     win_e: bool,
+    /// Another program's hook holds keys back (see `set_other_holds`).
+    other_holds: bool,
     /// Win+1 .. Win+9 are wanted (see `set_digits`).
     digits: bool,
     /// Win+S and Win+Q are wanted (see `set_search`).
@@ -222,6 +224,7 @@ impl<F: KeyFeed> KeyService<F> {
             gave_up_at: None,
             combos: false,
             win_e: false,
+            other_holds: false,
             digits: false,
             search: false,
             panels: (false, false),
@@ -278,6 +281,7 @@ impl<F: KeyFeed> KeyService<F> {
             shared.set_wanted(win_key, own_switcher);
             shared.set_combos(self.combos);
             shared.set_win_e(self.win_e);
+            shared.set_other_holds(self.other_holds);
             shared.set_digits(self.digits);
             shared.set_search(self.search);
             shared.set_panels(self.panels.0, self.panels.1);
@@ -338,6 +342,16 @@ impl<F: KeyFeed> KeyService<F> {
         }
     }
 
+    /// The FoolMoon launcher's hook holds keys back from Windows: a tap of the Windows key and its dictation key go down for our
+    /// hook and never for Windows. The layer then believes them down while the keyboard says up, which is no lost hook; counted as
+    /// one, the hook was installed again and again, each time ahead of the launcher's, and the two kept pushing each other aside.
+    pub fn set_other_holds(&mut self, on: bool) {
+        self.other_holds = on;
+        if let Some(r) = &self.running {
+            r.shared.set_other_holds(on);
+        }
+    }
+
     /// The interface thread is alive: stamps the heartbeat, hands over whether a full-screen program is in front, and checks that the
     /// hook is still being called. Call it every [`HEARTBEAT_EVERY_MS`](super::shared::HEARTBEAT_EVERY_MS).
     pub fn heartbeat(&mut self, fullscreen: bool) -> Beat {
@@ -393,9 +407,15 @@ impl<F: KeyFeed> KeyService<F> {
             // Alt+Tab with it (FiveM, Discord 2026-12-14).
             self.watchdog.clear();
             None
+        } else if shared.other_holds() && held_back_only(shared.believed(), actual) {
+            // (see `set_other_holds`: keys believed down that Windows was never told about)
+            self.watchdog.clear();
+            None
         } else if self.watchdog.step(shared.believed(), actual) {
             Some(Why::Disagreement)
-        } else if self.unanswered_strikes >= 2 {
+        } else if self.unanswered_strikes >= if shared.other_holds() { 8 } else { 2 } {
+            // (with the launcher's hook in the chain, a key it holds back reaches the canary and not this hook now and then: a hook
+            // that is really gone goes on missing every key, and is found a couple of seconds later all the same)
             Some(Why::Unanswered)
         } else {
             None
@@ -1069,4 +1089,24 @@ mod tests {
         assert!(!svc.installed() && !svc.wanted());
     }
 
+}
+
+/// The layer believes keys down that the keyboard says are up, and nothing the other way round: what another hook holds back from
+/// Windows looks exactly like this. A key the keyboard has down and the layer missed is a lost hook all the same.
+fn held_back_only(believed: Tracked, actual: Tracked) -> bool {
+    (!actual.win || believed.win) && (!actual.alt || believed.alt) && believed != actual
+}
+
+#[cfg(test)]
+mod held_back {
+    use super::*;
+
+    #[test]
+    fn keys_another_hook_holds_back_are_no_lost_hook_but_missed_ones_are() {
+        let t = |win, alt| Tracked { win, alt };
+        assert!(held_back_only(t(true, false), t(false, false)), "Win held back by the launcher");
+        assert!(held_back_only(t(false, true), t(false, false)), "its dictation key (Right Alt)");
+        assert!(!held_back_only(t(false, false), t(true, false)), "a Win the hook did not see");
+        assert!(!held_back_only(t(true, false), t(true, false)), "agreeing is not this case");
+    }
 }

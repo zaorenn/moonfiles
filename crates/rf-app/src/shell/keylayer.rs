@@ -512,6 +512,13 @@ pub fn win_e_wanted(role: Role, default_fm: bool, dock_enabled: bool) -> bool {
 static DOCK_ANSWERS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
 /// The dock setting as the file manager's process acts on it: on only while a dock answers too.
+/// The FoolMoon launcher takes a tap of the Windows key while its keyboard hook runs (it says so in the ecosystem's shared
+/// `system.json`). Two programs that each hold the key back and act on its release would both open, or one would open Windows' own
+/// Start: the key has one owner, and with the launcher there it is the launcher. The dock's Start button still opens our Start.
+pub fn launcher_has_win() -> bool {
+    foolmoon_core::shared::flag("launcherWinKey").unwrap_or(false)
+}
+
 fn dock_in_charge(role: Role, dock_enabled: bool, dock_answers: bool) -> bool {
     dock_enabled && (role == Role::Dock || dock_answers)
 }
@@ -542,7 +549,7 @@ pub fn watch(cx: &mut App, role: Role) {
             if role == Role::Main && now.0 && now.1 && was != answers {
                 log::info!("keys: the dock {}", if answers { "answers again: Win+E is left to it" } else { "does not answer: the file manager takes Win+E" });
             }
-            let now = (now.0, now.1, answers);
+            let now = (now.0, now.1, answers, cx.background_executor().spawn(async { launcher_has_win() }).await);
             if last.is_some_and(|l| l != now) || was != answers {
                 cx.update(|cx| apply(cx, role));
             }
@@ -558,6 +565,8 @@ fn apply(cx: &mut App, role: Role) {
         Role::Dock => cx.try_global::<Settings>().map_or((false, false), wanted),
         Role::Main => (false, false),
     };
+    let launcher = launcher_has_win();
+    let win = win && !launcher;
     let dock_enabled = dock_in_charge(role, cx.try_global::<Settings>().is_some_and(|s| s.dock_enabled), DOCK_ANSWERS.load(std::sync::atomic::Ordering::Relaxed));
     let win_e = win_e_wanted(role, rf_win::default_fm::is_enabled(rf_win::default_fm::CLASSES), dock_enabled);
     if !win && !alt && !win_e {
@@ -575,6 +584,7 @@ fn apply(cx: &mut App, role: Role) {
     let host = cx.global_mut::<KeysHost>();
     host.service.set_combos(combos);
     host.service.set_win_e(win_e);
+    host.service.set_other_holds(launcher);
     // (the dock stands in for Windows' taskbar, whose Win+1 .. Win+9 then do nothing: issue 91, beside Explorer too)
     host.service.set_digits(role == Role::Dock && win && dock_enabled);
     // (Win+S and Win+Q only when asked for: Windows' search is what they always opened)

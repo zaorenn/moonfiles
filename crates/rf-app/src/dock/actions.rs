@@ -33,6 +33,10 @@ pub(crate) fn run_moonfiles(args: Vec<String>) {
 }
 
 pub fn open_quick_search() {
+    // the launcher's search, while it runs (`quick_search::launcher_searches`)
+    if crate::quick_search::launcher_searches() && foolmoon_core::call::tell(foolmoon_core::apps::LAUNCHER, "show") {
+        return;
+    }
     run_moonfiles(quick_search_args());
 }
 

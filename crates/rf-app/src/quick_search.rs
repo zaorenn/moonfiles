@@ -95,13 +95,20 @@ fn launch(f: impl FnOnce() + Send + 'static) {
     });
 }
 
+/// The FoolMoon launcher is installed: it finds apps, files, bookmarks and the web, and does more besides, so the ecosystem keeps
+/// one search and it is the launcher's. Two searches on one shortcut was a coin toss over which one opened.
+pub fn launcher_searches() -> bool {
+    foolmoon_core::apps::find(foolmoon_core::apps::LAUNCHER).is_some_and(|a| std::path::Path::new(&a.exe).is_file())
+}
+
 /// Settings applied: holds the configured hotkey (or none). Registering waits for the hotkey
 /// thread, a few microseconds.
 pub fn sync(s: &Settings) {
     if !hotkey_owner() {
         return;
     }
-    let want = s.quick_search.then(|| s.quick_search_keys.clone()).filter(|k| !k.trim().is_empty());
+    // with the FoolMoon launcher on this PC its search is the one search: Alt+Space is left to it, and the dock's search opens it
+    let want = s.quick_search.then(|| s.quick_search_keys.clone()).filter(|k| !k.trim().is_empty()).filter(|_| !launcher_searches());
     let mut held = HELD.lock().unwrap();
     // (a shortcut another app held is tried again: that app may have let it go)
     if held.as_ref().is_some_and(|(k, e)| *k == want && e.is_none()) {

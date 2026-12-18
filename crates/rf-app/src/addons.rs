@@ -33,7 +33,21 @@ fn read() -> Vec<(String, Installed)> {
 pub fn installed(id: &str) -> Option<Installed> {
     let id = id.to_ascii_lowercase();
     let mut seen = SEEN.lock().unwrap_or_else(|p| p.into_inner());
-    seen.get_or_insert_with(read).iter().find(|(i, _)| *i == id).map(|(_, a)| a.clone())
+    seen.get_or_insert_with(read).iter().find(|(i, _)| *i == id).map(|(_, a)| a.clone()).or_else(|| in_its_folder(&id))
+}
+
+/// An app the FoolMoon installer put in its usual folder (`%LOCALAPPDATA%\FoolMoon\<Name>`) that has not run yet: an app enters
+/// the shared list when it first runs, and MoonGet only runs once MoonFiles has found it, so without this it was never found
+/// and no download started.
+fn in_its_folder(id: &str) -> Option<Installed> {
+    let (dir, exe) = match id {
+        "moonget" => ("MoonGet", "moonget.exe"),
+        "moonterm" => ("MoonTerm", "moonterm.exe"),
+        "moontask" => ("MoonTask", "moontask.exe"),
+        _ => return None,
+    };
+    let exe = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("FoolMoon").join(dir).join(exe);
+    exe.is_file().then(|| Installed { version: String::new(), exe })
 }
 
 /// The program of an app that is here.

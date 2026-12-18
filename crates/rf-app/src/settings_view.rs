@@ -3296,7 +3296,18 @@ fn cursor_blur_card(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
 }
 
 fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
+    // One place decides the colours. While MoonFiles follows FoolMoon, its own theme, backdrop and accent were still listed here
+    // and did nothing when changed: two settings for one thing. Now this switch heads the page, and what it overrides is not shown.
+    let follow = (ag(AppearanceGroup::Theme), card(
+        p,
+        L::Moon,
+        t!("FoolMoon'un görünümünü izle"),
+        Some(if s.follow_foolmoon { t!("Tema, arka plan ve vurgu rengi FoolMoon'dan gelir. MoonFiles'a ayrı bir görünüm için launcher'da Görünüm › Uygulamaya özel görünüm'ü kullan ya da bunu kapat.") } else { t!("Kapalı: aşağıdaki tema, arka plan ve vurgu rengi geçerli.") }),
+        sw("follow-foolmoon-look", p, s.follow_foolmoon, |s, v| s.follow_foolmoon = v),
+    ));
+    let own = !s.follow_foolmoon;
     let mut v: Vec<(AppearanceGroup, AnyElement)> = vec![
+        follow,
         (ag(AppearanceGroup::Theme), card(
             p,
             L::SunMoon,
@@ -3630,6 +3641,12 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             sw("scrollbar", p, s.show_scrollbar, |s, v| s.show_scrollbar = v),
         )),
     ];
+    if !own {
+        // the theme (1), backdrop (3) and accent (5) cards: FoolMoon decides them while it is followed
+        for i in [5, 3, 1] {
+            v.remove(i);
+        }
+    }
     if s.vertical_tabs {
         v.push((ag(AppearanceGroup::Tabs), card(
             p,
