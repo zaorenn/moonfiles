@@ -321,15 +321,25 @@ impl SwitcherView {
             }
             wanted.push((key, stable, item.icon_chain()));
         }
-        for (key, stable, chain) in wanted {
+        if !wanted.is_empty() {
             let task = cx.spawn(async move |this, cx| {
-                let bgra = cx.background_executor().spawn(async move { icon_bgra_chain(&chain, side).ok() }).await;
-                if let Some(img) = bgra.and_then(to_image) {
-                    if stable {
-                        remember_icon(key.clone(), img.clone());
-                    }
+                let loaded = cx.background_executor().spawn(async move {
+                    wanted
+                        .into_iter()
+                        .filter_map(|(key, stable, chain)| {
+                            let img = icon_bgra_chain(&chain, side).ok().and_then(to_image)?;
+                            Some((key, stable, img))
+                        })
+                        .collect::<Vec<_>>()
+                }).await;
+                if !loaded.is_empty() {
                     let _ = this.update(cx, |this, cx| {
-                        this.icons.insert(key, img);
+                        for (key, stable, img) in loaded {
+                            if stable {
+                                remember_icon(key.clone(), img.clone());
+                            }
+                            this.icons.insert(key, img);
+                        }
                         cx.notify();
                     });
                 }

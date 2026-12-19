@@ -566,7 +566,6 @@ fn apply(cx: &mut App, role: Role) {
         Role::Main => (false, false),
     };
     let launcher = launcher_has_win();
-    let win = win && !launcher;
     let dock_enabled = dock_in_charge(role, cx.try_global::<Settings>().is_some_and(|s| s.dock_enabled), DOCK_ANSWERS.load(std::sync::atomic::Ordering::Relaxed));
     let win_e = win_e_wanted(role, rf_win::default_fm::is_enabled(rf_win::default_fm::CLASSES), dock_enabled);
     if !win && !alt && !win_e {

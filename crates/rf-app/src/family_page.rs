@@ -11,12 +11,13 @@ use crate::t;
 use crate::theme::Palette;
 
 /// (id, name, icon, what it does for MoonFiles)
-fn family() -> [(&'static str, &'static str, L, &'static str); 4] {
+fn family() -> [(&'static str, &'static str, L, &'static str); 5] {
     [
         (crate::moonget::ID, "MoonGet", L::CloudDownload, t!("İndirmeler: bir dosyayı birçok bağlantıyla indirir, kaldığı yerden sürdürür. İndirilenler MoonFiles'ın içinde listelenir.")),
         ("moontask", "MoonTask", L::Activity, t!("Çalışan programlar, işlemci, bellek ve diskler.")),
         ("moonterm", "MoonTerm", L::SquareTerminal, t!("Terminal: \"Terminalde aç\" komutu klasörü onda açabilir.")),
         ("moonbrowser", "MoonBrowser", L::Globe, t!("Firefox tabanlı tarayıcı.")),
+        ("moonnotes", "MoonNotes", L::FilePen, t!("Notlar ve günlük: hızlı notlar ve belgeler bu bilgisayarda tutulur.")),
     ]
 }
 

@@ -1706,6 +1706,29 @@ fn quick_search_cards(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement
             window.refresh();
         })
         .into_any_element();
+    if !collecting() && crate::quick_search::launcher_searches() {
+        return vec![
+            card(
+                p,
+                L::Search,
+                "FoolMoon Launcher",
+                Some(t!("FoolMoon Launcher çalışırken hızlı arama (Alt+Space) ve web aramaları onun tarafından yönetilir. HyperSearch ayarlarını kullanmak için Launcher'ı kapatın.")),
+                button("open-launcher", p, t!("Launcher'ı Aç"), |_, _| {
+                    std::thread::spawn(|| {
+                        let _ = foolmoon_core::call::tell(foolmoon_core::apps::LAUNCHER, "show");
+                    });
+                }),
+            ),
+            card(
+                p,
+                L::Usb,
+                t!("USB sürücüsünü zorla durdur / yeniden bağla"),
+                Some(t!("Kısayol ilk çıkarılabilir USB sürücüsünü zorla durdurur; durdurulmuş bir sürücü varsa onu yeniden bağlar. Zorla durdurma yönetici yardımcısını ister")),
+                sw("usb-stop-hotkey", p, s.usb_stop_hotkey, |s, v| s.usb_stop_hotkey = v),
+            ),
+            card(p, L::Keyboard, t!("Kısayol"), Some(usb_keys_desc), usb_pill),
+        ];
+    }
     vec![
         card(
             p,

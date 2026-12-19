@@ -694,7 +694,11 @@ pub(crate) fn entries() -> Vec<Entry> {
             dock,
             L::Search,
             t!("Arama HyperSearch'ü açar"),
-            Some(t!("Dock'taki arama kutusuna ya da simgesine tıklamak Başlat yerine HyperSearch'ü açar. Logo Başlat'ı yine açar.")),
+            Some(if crate::quick_search::launcher_searches() {
+                t!("FoolMoon Launcher çalışırken arama kutusu doğrudan Launcher'ı açar.")
+            } else {
+                t!("Dock'taki arama kutusuna ya da simgesine tıklamak Başlat yerine HyperSearch'ü açar. Logo Başlat'ı yine açar.")
+            }),
             Control::Switch(|s| s.dock_search_hypersearch, |s, v| s.dock_search_hypersearch = v),
         ),
         e(
@@ -704,7 +708,11 @@ pub(crate) fn entries() -> Vec<Entry> {
             dock,
             L::Search,
             t!("Win+S and Win+Q open the dock's search"),
-            Some(t!("The keys open the dock's search, as a click on it does, instead of Windows' search. Works while the Windows key opens MoonFiles' Start.")),
+            Some(if crate::shell::keylayer::launcher_has_win() {
+                t!("The Windows key tap opens FoolMoon Launcher, while Win+S, Win+Q and Dock shortcuts (Win+1…9, Win+A, Win+N) continue to work here.")
+            } else {
+                t!("The keys open the dock's search, as a click on it does, instead of Windows' search. Works while the Windows key opens MoonFiles' Start.")
+            }),
             Control::Switch(|s| s.dock_win_search, |s, v| s.dock_win_search = v),
         ),
         e("dock-city-edit", "dock_weather_city", Left, dock, L::MapPin, t!("Hava durumu şehri"), None, Control::City(|s| s.dock_weather_city.as_str(), |s, v| s.dock_weather_city = v)),

@@ -161,7 +161,7 @@ impl KeyLayer {
             // (Win+Shift+S needs to know that Shift is the ONLY modifier held)
             let shift_only = k.mods.shift() && !k.mods.ctrl() && !alt;
             match self.win.feed_ex(k.vk, k.down, k.injected(), modifier_held, shift_only, shell_combos) {
-                WinOutcome::Tap if win_key => {
+                WinOutcome::Tap if win_key && !self.shared.other_holds() => {
                     // the mask goes in BEFORE the release is let through; in log-only mode nothing is sent
                     self.send_mask(log_only);
                     self.shared.post(Posted::StartTap);
@@ -1450,5 +1450,37 @@ mod tests {
         assert!(!stale.feed.push_raw(VK_R, SCAN_R, 0, true), "probe says Win is up: R passes as typing");
         assert!(!stale.feed.push_raw(VK_R, SCAN_R, 0, false));
         assert_eq!(stale.posted(), vec![]);
+    }
+
+    #[test]
+    fn other_holds_suppresses_start_tap_while_dock_chords_still_fire() {
+        use crate::winkey::machine::Combo;
+        const VK_1: u32 = 0x31;
+        const SCAN_1: u32 = 0x02;
+        const VK_A: u32 = 0x41;
+        const SCAN_A: u32 = 0x1E;
+        let mut r = rig_with(true, false, false);
+        r.shared.set_other_holds(true);
+        r.shared.set_digits(true);
+        r.shared.set_panels(true, true);
+
+        // Solo Windows tap is left to the other hook (FoolMoon Launcher)
+        r.win_down(VK_LWIN);
+        r.win_up(VK_LWIN);
+        assert!(r.posted().is_empty(), "solo tap must yield when other_holds is true");
+        assert_eq!(r.mask.sent(), 0);
+
+        // Dock chords Win+1 and Win+A keep working
+        r.win_down(VK_LWIN);
+        assert!(r.feed.push_raw(VK_1, SCAN_1, 0, true));
+        assert!(r.feed.push_raw(VK_1, SCAN_1, 0, false));
+        r.win_up(VK_LWIN);
+
+        r.win_down(VK_LWIN);
+        assert!(r.feed.push_raw(VK_A, SCAN_A, 0, true));
+        assert!(r.feed.push_raw(VK_A, SCAN_A, 0, false));
+        r.win_up(VK_LWIN);
+
+        assert_eq!(r.posted(), vec![Posted::WinCombo(Combo::App(0)), Posted::WinCombo(Combo::ControlCentre)]);
     }
 }

@@ -106,7 +106,7 @@ pub fn open(req: OpenRequest, cx: &mut App) -> bool {
     let mut session = Session::open_from(listing.items, req.scope, req.backwards, listing.front_listed);
     let plan = layout::plan(session.items().len(), mon.work, mon.scale());
     session.fit(&plan);
-    let dark = rf_win::accent::system_is_dark();
+    let dark = crate::settings::effective_dark();
 
     let display = DisplayId::new(mon.handle as u64);
     let (w, h) = plan.window_logical();
@@ -143,10 +143,12 @@ pub fn open(req: OpenRequest, cx: &mut App) -> bool {
         rf_win::window::set_dark_mode(hwnd, dark);
         rf_win::switcher::mark_shell_window(hwnd);
         geo::show_at(hwnd, plan.window);
-        // Again: on a monitor whose scale is not the one the window was made at, the first move changes the window's DPI, and the
-        // size Windows suggests for the new DPI (which GPUI takes) is the old one scaled, so the cards were cut off (issue 282:
-        // 125 % and 100 % monitors). The second time the DPI is the monitor's and the size stays as planned.
-        geo::show_at(hwnd, plan.window);
+        // On a monitor whose scale differs from the window's creation DPI, the first move can trigger a DPI resize (issue 282).
+        // Call a second time only if the actual physical rect still differs from `plan.window`.
+        let want = [plan.window.left, plan.window.top, plan.window.right, plan.window.bottom];
+        if rf_win::window::rect_of(hwnd) != Some(want) {
+            geo::show_at(hwnd, plan.window);
+        }
         if !hooked {
             // (the quiet kind: no tap of the Alt key into the program that is in front)
             rf_win::window::bring_to_front_quietly(hwnd);
