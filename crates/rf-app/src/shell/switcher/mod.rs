@@ -387,8 +387,7 @@ pub fn close(how: Closing, cx: &mut App) {
             rf_win::window::set_cloaked(hwnd, false);
             cx.update(|cx| put_away(handle, cx));
         }
-        if hooked && outcome == Some(Outcome::Done) {
-            let took = hook::since_alt_up();
+        if let Some(took) = (hooked && outcome == Some(Outcome::Done)).then(hook::since_alt_up).flatten() {
             log::log!(if took > SLOW * 2 { log::Level::Warn } else { log::Level::Info }, "switcher: the chosen window is in front {took:?} after Alt was let go");
         }
         match outcome {

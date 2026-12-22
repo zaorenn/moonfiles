@@ -307,9 +307,15 @@ pub fn since_tab() -> std::time::Duration {
     since(&TAB_AT)
 }
 
-/// How long ago the hand let go of Alt.
-pub fn since_alt_up() -> std::time::Duration {
-    since(&ALT_UP_AT)
+/// How long ago the hand let go of Alt. None while it still holds it: a card was clicked, or Enter pressed.
+pub fn since_alt_up() -> Option<std::time::Duration> {
+    use std::sync::atomic::Ordering::Relaxed;
+    is_after(ALT_UP_AT.load(Relaxed), TAB_AT.load(Relaxed)).then(|| since(&ALT_UP_AT))
+}
+
+/// Whether `a` is not before `b`, on a counter that starts over (the two are never days apart).
+fn is_after(a: u32, b: u32) -> bool {
+    a.wrapping_sub(b) < u32::MAX / 2
 }
 
 unsafe extern "system" fn hook_proc(code: i32, wp: windows::Win32::Foundation::WPARAM, lp: windows::Win32::Foundation::LPARAM) -> windows::Win32::Foundation::LRESULT {
@@ -662,6 +668,8 @@ mod tests {
         assert_eq!(elapsed(0, 5_000).as_millis(), 0);
         assert_eq!(elapsed(4_980, 5_000).as_millis(), 20);
         assert_eq!(elapsed(u32::MAX - 9, 10).as_millis(), 20);
+        // Alt let go after the last Tab, before it, and across the counter's end
+        assert!(is_after(5_000, 4_900) && !is_after(4_900, 5_000) && is_after(3, u32::MAX - 9) && !is_after(u32::MAX - 9, 3));
     }
 
     #[test]
