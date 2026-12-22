@@ -14,10 +14,11 @@ concurrency:
 permissions:
   contents: read
 
+# The tests and the installer do not need each other, so they run side by side
 jobs:
-  windows:
+  tests:
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -37,6 +38,20 @@ jobs:
           FOOLMOON_SHARED: ${{ runner.temp }}\foolmoon-shared
         run: cargo test -p rf-core -p rf-archive -p rf-convert -p rf-glass -p rf-dialog -p rf-elevate -p rf-jxl -p rf-nearby -p rf-shellguard -p rf-app -p foolmoon-core
 
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
       - name: Build
         run: cargo build --release -p rf-door -p rf-body -p rf-dialog -p rf-shellguard -p rf-elevate
 
@@ -55,6 +70,7 @@ jobs:
         run: node crates/foolmoon-core/kit/pack.mjs dist/moonfiles dist/out
 
       - name: Installed, opened, removed
+        timeout-minutes: 10
         shell: pwsh
         run: crates/foolmoon-core/kit/try.ps1 -Setup (Get-ChildItem dist/out/*-setup.exe | Select-Object -First 1).FullName
 
