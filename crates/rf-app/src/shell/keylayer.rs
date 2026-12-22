@@ -593,6 +593,7 @@ fn apply(cx: &mut App, role: Role) {
     let (own_cc, own_notes) = cx.try_global::<Settings>().map_or((false, false), |s| (s.dock_own_control_centre, s.dock_own_notifications));
     let host = cx.global_mut::<KeysHost>();
     host.service.set_panels(role == Role::Dock && win && dock_enabled && own_cc, role == Role::Dock && win && dock_enabled && own_notes);
+    let log_only = host.log_only;
     match host.service.set_wanted(win, alt) {
         Ok(()) => {
             // the one line that says the layer is ready and what it does now (again when that changes, e.g. Explorer came back)
@@ -608,6 +609,8 @@ fn apply(cx: &mut App, role: Role) {
             }
             if role == Role::Dock {
                 note_hook(win, alt, true);
+                // (its window is made ahead: Alt+Tab has to be there at the press)
+                switcher::keep_ready(alt && !log_only, cx);
             }
         }
         Err(e) => {
@@ -646,6 +649,7 @@ fn stop_because(cx: &mut App, why: &str) {
     }
     let mut host = cx.remove_global::<KeysHost>();
     host.service.stop_because(why);
+    switcher::keep_ready(false, cx);
 }
 
 fn start(cx: &mut App) {

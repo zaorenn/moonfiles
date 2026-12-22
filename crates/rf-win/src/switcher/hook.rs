@@ -278,6 +278,40 @@ pub(crate) fn is_tracked_late(vk: u32, flags: u32) -> bool {
     !own_mask && matches!(vk, VK_LMENU | VK_RMENU | VK_MENU | 0x5B | 0x5C)
 }
 
+/// When Tab last went down with Alt held, and when Alt was last let go (the keyboard's own times, `GetTickCount`).
+static TAB_AT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static ALT_UP_AT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+fn note_time(vk: u32, flags: u32, down: bool, time: u32) {
+    use std::sync::atomic::Ordering::Relaxed;
+    if down && vk == VK_TAB && flags & LLKHF_ALTDOWN != 0 {
+        TAB_AT.store(time, Relaxed);
+    } else if !down && matches!(vk, VK_LMENU | VK_RMENU | VK_MENU) {
+        ALT_UP_AT.store(time, Relaxed);
+    }
+}
+
+fn since(at: &std::sync::atomic::AtomicU32) -> std::time::Duration {
+    let now = unsafe { windows::Win32::System::SystemInformation::GetTickCount() };
+    elapsed(at.load(std::sync::atomic::Ordering::Relaxed), now)
+}
+
+/// (0: the key was not seen yet, as in the preview, which opens the switcher without a key. The counter starts over after 49 days.)
+fn elapsed(at: u32, now: u32) -> std::time::Duration {
+    std::time::Duration::from_millis(if at == 0 { 0 } else { u64::from(now.wrapping_sub(at)) })
+}
+
+/// How long ago the hand pressed Tab (with Alt held): what the switcher takes is only the end of that wait, the key goes through every
+/// other program's keyboard hook and this program's queue before.
+pub fn since_tab() -> std::time::Duration {
+    since(&TAB_AT)
+}
+
+/// How long ago the hand let go of Alt.
+pub fn since_alt_up() -> std::time::Duration {
+    since(&ALT_UP_AT)
+}
+
 unsafe extern "system" fn hook_proc(code: i32, wp: windows::Win32::Foundation::WPARAM, lp: windows::Win32::Foundation::LPARAM) -> windows::Win32::Foundation::LRESULT {
     use windows::Win32::Foundation::LRESULT;
     use windows::Win32::UI::WindowsAndMessaging::{CallNextHookEx, KBDLLHOOKSTRUCT, WM_KEYDOWN, WM_SYSKEYDOWN};
@@ -292,6 +326,7 @@ unsafe extern "system" fn hook_proc(code: i32, wp: windows::Win32::Foundation::W
             t.set(tracker);
             raw
         });
+        note_time(info.vkCode, info.flags.0, down, info.time);
         // (HyperIsland's watch for the volume and media keys, which cannot use raw input beside this hook: issue 2918)
         crate::sysstatus::hyperwatch::key_from_hook(raw.vk, raw.down);
         // A callback that sends a key makes the system call this function again, on this thread, while the callback is still running
@@ -621,6 +656,13 @@ mod tests {
     use super::super::chord::Effect;
     use super::*;
     use std::sync::Mutex;
+
+    #[test]
+    fn the_wait_of_the_hand_is_measured_across_the_counters_end_and_not_without_a_key() {
+        assert_eq!(elapsed(0, 5_000).as_millis(), 0);
+        assert_eq!(elapsed(4_980, 5_000).as_millis(), 20);
+        assert_eq!(elapsed(u32::MAX - 9, 10).as_millis(), 20);
+    }
 
     #[test]
     fn a_windows_key_or_alt_that_came_in_during_the_callback_is_kept_but_our_mask_key_is_not() {

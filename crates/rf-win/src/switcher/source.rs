@@ -23,8 +23,12 @@ use windows::core::{BOOL, w};
 
 use super::rules::{Desktop, WindowFacts};
 
-/// How long the shell thread may take to answer the virtual desktop questions.
-pub const DESKTOP_LIMIT: Duration = Duration::from_millis(400);
+/// How long the shell thread may take to answer the virtual desktop questions. Short: a key is waiting for the picture, the thread
+/// may be busy with somebody's slow shell extension, and where the windows were the last time is a good answer until then.
+pub const DESKTOP_LIMIT: Duration = Duration::from_millis(40);
+
+/// What the last question brought, for an opening the shell thread is too busy for (the answer that comes late goes in here too).
+static LAST_DESKTOPS: parking_lot::Mutex<Option<HashMap<isize, Desktop>>> = parking_lot::Mutex::new(None);
 
 /// Where the COM calls run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -162,15 +166,21 @@ fn ask_desktops(hwnds: &[isize]) -> HashMap<isize, Desktop> {
     out
 }
 
-/// Where each of `hwnds` is. A window the manager could not answer for (or all of them, when the shell thread did not answer in
-/// [`DESKTOP_LIMIT`]) is missing from the map, which the rules read as `Unknown`.
+/// Where each of `hwnds` is. A window the manager could not answer for is missing from the map, which the rules read as `Unknown`.
+/// When the shell thread does not answer in [`DESKTOP_LIMIT`], each window is where it was the last time.
 pub fn desktops(hwnds: Vec<isize>, route: ComRoute) -> HashMap<isize, Desktop> {
     if hwnds.is_empty() {
         return HashMap::new();
     }
     match route {
         ComRoute::CallingThread => ask_desktops(&hwnds),
-        ComRoute::ShellThread => crate::sta::call(DESKTOP_LIMIT, move || ask_desktops(&hwnds)).unwrap_or_default(),
+        // (before every other job that waits there: hundreds of icons may be in that queue)
+        ComRoute::ShellThread => crate::sta::call_first(DESKTOP_LIMIT, move || {
+            let found = ask_desktops(&hwnds);
+            *LAST_DESKTOPS.lock() = Some(found.clone());
+            found
+        })
+        .unwrap_or_else(|| LAST_DESKTOPS.lock().clone().unwrap_or_default()),
     }
 }
 

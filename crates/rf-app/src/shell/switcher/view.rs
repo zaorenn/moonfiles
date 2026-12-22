@@ -17,7 +17,7 @@ use gpui_kit::*;
 use rf_win::dock::icons::icon_bgra_chain;
 use rf_win::dock::panel as geo;
 use rf_win::dock::winmove::Screen;
-use rf_win::switcher::chord::{Chord, Effect};
+use rf_win::switcher::chord::{Chord, Effect, Scope};
 use rf_win::switcher::layout::Layout;
 use rf_win::switcher::session::{Session, Step};
 use rf_win::switcher::thumbs::{Dwm, Picture, ThumbSet};
@@ -108,9 +108,23 @@ pub struct SwitcherView {
     /// resting on the mouse moves it a pixel or two; neither is a choice. Each step by a key starts the measure anew.
     pointer_rest: Option<(i32, i32)>,
     pointer_free: bool,
-    /// Closing has been asked for; further keys and clicks do nothing.
+    /// Closing has been asked for (or the window is hidden, between two openings); further keys and clicks do nothing.
     closing: bool,
+    /// Hidden, between two openings: nothing is drawn, so that nothing of the last one is kept.
+    resting: bool,
     _subs: Vec<gpui_kit::Subscription>,
+}
+
+/// What one opening shows, and where.
+pub struct Opening {
+    pub session: Session,
+    pub layout: Layout,
+    /// The work area of the monitor the switcher opens on.
+    pub work: rf_win::dock::Rect,
+    /// The window that was in front.
+    pub previous: isize,
+    pub dark: bool,
+    pub hooked: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -163,10 +177,8 @@ fn should_dismiss_on_deactivation(hooked: bool, been_active: bool, held_open: bo
 }
 
 impl SwitcherView {
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(session: Session, layout: Layout, work: rf_win::dock::Rect, previous: isize, dark: bool, hooked: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut chord = Chord::new();
-        chord.open_by_command();
+    /// The view of a window that is still hidden: [`begin`](Self::begin) gives it something to show.
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         // losing the activation (the user clicked another window, an app took the foreground) puts the switcher away, once it has
         // been the active window at least once
         let sub = cx.observe_window_activation(window, |this, window, cx| {
@@ -181,37 +193,105 @@ impl SwitcherView {
             cx.defer(|cx| super::close(Closing::Cancelled, cx));
             false
         });
-        let count = session.items().len();
-        let icon_px = layout.large_icon().max(32) as u32;
+        let work = rf_win::dock::Rect::new(0, 0, 1920, 1080);
         let window_handle = window.window_handle();
         SwitcherView {
             hwnd: crate::look::window::hwnd_of(window),
             wid: window_handle.window_id(),
             window_handle,
-            session,
-            layout,
+            session: Session::open(Vec::new(), Scope::AllWindows, false),
+            layout: rf_win::switcher::layout::plan(0, work, 1.0),
             work,
-            chord,
-            dark,
-            previous,
-            pictures: vec![None; count],
+            chord: Chord::new(),
+            dark: true,
+            previous: 0,
+            pictures: Vec::new(),
             thumbs: None,
             popup: None,
             _watch: None,
             _guard: None,
-            hooked,
+            hooked: false,
             moving_until: None,
-            icon_px,
+            icon_px: 32,
             icons: HashMap::new(),
             _tasks: Vec::new(),
             focus: cx.focus_handle(),
             been_active: false,
-            closing: false,
-            hover_selects: cx.try_global::<crate::settings::Settings>().is_some_and(|s| s.dock_switcher_hover_selects),
-            glass: cx.try_global::<crate::settings::Settings>().is_none_or(|s| s.dock_switcher_glass),
-            pointer_rest: rf_win::dock::panel::cursor(),
+            closing: true,
+            resting: true,
+            hover_selects: false,
+            glass: true,
+            pointer_rest: None,
             pointer_free: false,
             _subs: vec![sub],
+        }
+    }
+
+    /// A new opening in this window: everything of the one before is gone, whatever it left behind.
+    pub fn begin(&mut self, o: Opening, cx: &mut Context<Self>) {
+        self.pictures = vec![None; o.session.items().len()];
+        self.icon_px = o.layout.large_icon().max(32) as u32;
+        self.session = o.session;
+        self.layout = o.layout;
+        self.work = o.work;
+        self.previous = o.previous;
+        self.dark = o.dark;
+        self.hooked = o.hooked;
+        self.chord = Chord::new();
+        self.chord.open_by_command();
+        self.thumbs = None;
+        self.popup = None;
+        self._watch = None;
+        self._guard = None;
+        self._tasks.clear();
+        self.moving_until = None;
+        // (the icons that are there already are in the first picture; the others come when the shell has made them)
+        self.icons.clear();
+        for item in self.session.items() {
+            let key = item.icon_key(self.icon_px);
+            if let Some(img) = item.icon_key_is_stable().then(|| cached_icon(&key)).flatten() {
+                self.icons.insert(key, img);
+            }
+        }
+        self.been_active = false;
+        let settings = cx.try_global::<crate::settings::Settings>();
+        self.hover_selects = settings.is_some_and(|s| s.dock_switcher_hover_selects);
+        self.glass = settings.is_none_or(|s| s.dock_switcher_glass);
+        self.pointer_rest = rf_win::dock::panel::cursor();
+        self.pointer_free = false;
+        self.closing = false;
+        self.resting = false;
+        cx.notify();
+    }
+
+    /// The opening is over and the window hidden: it lets go of the windows, their titles and their icons.
+    pub fn rest(&mut self, cx: &mut Context<Self>) {
+        self.teardown(cx);
+        self.closing = true;
+        self.resting = true;
+        self.session = Session::open(Vec::new(), Scope::AllWindows, false);
+        self.pictures.clear();
+        self.icons.clear();
+        self.previous = 0;
+        cx.notify();
+    }
+
+    /// It is being closed, whoever asked: keys, clicks and the look at the foreground do nothing any more.
+    pub fn stop(&mut self) {
+        self.closing = true;
+        self._guard = None;
+    }
+
+    pub fn is_closing(&self) -> bool {
+        self.closing
+    }
+
+    /// The icons of the programs that run now, asked for ahead of the first opening. The window stays hidden.
+    pub fn warm(&mut self, session: Session, layout: Layout, cx: &mut Context<Self>) {
+        if self.resting {
+            self.icon_px = layout.large_icon().max(32) as u32;
+            self.session = session;
+            self.load_icons(cx);
         }
     }
 
@@ -221,6 +301,10 @@ impl SwitcherView {
 
     pub fn hwnd(&self) -> isize {
         self.hwnd
+    }
+
+    pub fn hooked(&self) -> bool {
+        self.hooked
     }
 
     pub fn previous(&self) -> isize {
@@ -559,6 +643,9 @@ fn with_alpha(mut c: Hsla, a: f32) -> Hsla {
 
 impl Render for SwitcherView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.resting {
+            return div().size_full().into_any_element();
+        }
         let theme = if self.dark { ThemePalette::dark() } else { ThemePalette::light() };
         // with the glass off (issue 1874) the plain fill is the whole panel, so it is opaque, not the see-through fallback
         let fill = if self.glass {

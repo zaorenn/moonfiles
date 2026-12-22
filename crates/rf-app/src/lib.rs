@@ -1556,7 +1556,7 @@ pub fn main() {
             }
             // (when no window could be made the process would stay with nothing on the screen and no tray icon: it ends here)
             None if switcher_preview => {
-                if !shell::switcher::open_preview(cx) {
+                if !shell::switcher::run_preview(cx) {
                     cx.quit();
                 }
             }
