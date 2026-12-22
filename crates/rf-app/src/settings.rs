@@ -1412,7 +1412,7 @@ pub struct Settings {
     pub cursor_blur_length: u8,
     /// From what speed on it shows, centimetres a second (nominal: 96 px an inch at 100 % scale).
     pub cursor_blur_speed: u8,
-    /// While the mouse is very fast the real pointer is swapped for an invisible one, so that only the blur shows (the Windhawk mod's
+    /// While the mouse is very fast the real pointer is swapped for an invisible one, so that only the blur shows (the add-on's
     /// way, asked for by the user on 2026-12-13). On with the blur; the blur itself is off by default.
     pub cursor_blur_hide: bool,
     /// Shake to find, as on a Mac: the pointer grows while the mouse is shaken (the user, 2026-12-13: "it gets lost sometimes"). Its

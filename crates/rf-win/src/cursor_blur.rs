@@ -39,11 +39,11 @@ pub struct Params {
     /// How much of the pointer's path the trail follows, in milliseconds (10-150). Time, not frames: counted in frames, the trail
     /// was a fifth as long on the user's 300 Hz screen as on a 60 Hz one.
     pub length: u8,
-    /// From what speed on there is a trail, in centimetres a second (0-200), as the Windhawk mod the look comes from counts it.
+    /// From what speed on there is a trail, in centimetres a second (0-200), as the add-on the look comes from counts it.
     /// Nominal centimetres: Windows' 96 px to the inch at 100 % scale, times the monitor's scale (see [`threshold_px_per_s`]).
     pub min_speed: u8,
-    /// Whether the real pointer is swapped for an invisible one while the mouse is very fast, so that only the blur shows (the Windhawk
-    /// mod's way, which the user asked for on 2026-12-13 after seeing the blur behind a pointer that stays: "other pointers behind it").
+    /// Whether the real pointer is swapped for an invisible one while the mouse is very fast, so that only the blur shows (the add-on
+    /// way, which the user asked for on 2026-12-13 after seeing the blur behind a pointer that stays: "other pointers behind it").
     pub hide: bool,
     /// From what speed on the pointer is hidden, centimetres a second, as `min_speed` (10-120).
     pub hide_speed: u8,
@@ -54,7 +54,7 @@ pub struct Params {
 }
 
 impl Default for Params {
-    /// The Windhawk mod's defaults, the look the user picked: 50 %, 25 ms, about 29 cm/s, and the real pointer hidden above 30 cm/s.
+    /// The defaults of the add-on it comes from, the look the user picked: 50 %, 25 ms, about 29 cm/s, and the real pointer hidden above 30 cm/s.
     /// A short trail of dense copies reads as blur, a long one of fading copies as other pointers following. (35 % was tried, at the
     /// user's word; with the pointer hidden they wanted it "as visible as the mod's", 2026-12-13.)
     fn default() -> Self {
@@ -299,7 +299,7 @@ pub const HEAD_STRENGTH: f32 = 0.95;
 pub const HEAD_SPAN: f32 = 0.35;
 
 /// How much of the opacity a copy `age` (0 at the pointer, 1 at the tail) back gets: 1 - age², nearly all of it behind the pointer and
-/// falling off toward the tail, as the Windhawk mod does (the user, 2026-12-13: "do it the way that add-on does"). A softer head and a
+/// falling off toward the tail, as the add-on does (the user, 2026-12-13: "do it the way that add-on does"). A softer head and a
 /// plain gradient were tried before; with the real pointer hidden while fast, the head of the trail IS the pointer and must be solid.
 pub fn strength_at(age: f32) -> f32 {
     let a = age.clamp(0.0, 1.0);

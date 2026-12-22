@@ -1,6 +1,6 @@
 //! Folder sizes from the index of Everything (voidtools), when it is running and indexes folder sizes
 //! (Everything 1.4: Options › Indexes › "Index folder size"). Asked over Everything 1.4's own IPC (`WM_COPYDATA` to its
-//! `EVERYTHING_TASKBAR_NOTIFICATION` window, query `EVERYTHING_IPC_COPYDATA_QUERY2W`), the way the Windhawk mod "Better file sizes
+//! `EVERYTHING_TASKBAR_NOTIFICATION` window, query `EVERYTHING_IPC_COPYDATA_QUERY2W`), the way the add-on "Better file sizes
 //! in Explorer details" asks for them; Everything 1.5's alpha answers on the same window class with "_(1.5a)" after it.
 //!
 //! One query lists every folder of a parent with its size (`parent:"<dir>" folder:`), so a listing's folders cost one round trip;
