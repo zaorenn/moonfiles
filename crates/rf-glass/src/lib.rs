@@ -427,6 +427,8 @@ pub(crate) fn set_revealing(on: bool) {
 }
 /// Per-process tint opacity override (`0.0..=1.0`, used by the Dock process so Dock opacity works independently of global `hg_tint`).
 static TINT_OPACITY_OVERRIDE: Mutex<Option<f32>> = Mutex::new(None);
+/// Per-process colour of the glass, 0xRRGGBB (the Dock's own colour); `None` is the smoky dark or the white of the tone.
+static TINT_COLOUR_OVERRIDE: Mutex<Option<u32>> = Mutex::new(None);
 /// The setting "freeze the glass while not in front" (see [`set_freeze_when_behind`]).
 static FREEZE_BEHIND: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Other windows of ours (menus, flyouts, the Properties window, the preview pane's host) that asked to stay out of the screen capture.
@@ -832,6 +834,23 @@ pub fn set_tint_opacity_override(opacity: Option<f32>) {
         *cur = next;
     }
     send_if_running(Cmd::LookChanged);
+}
+
+/// Gives this process's glass a colour of its own (0xRRGGBB), or takes it back.
+pub fn set_tint_colour_override(rgb: Option<u32>) {
+    let next = rgb.map(|v| v & 0xFF_FFFF);
+    {
+        let mut cur = TINT_COLOUR_OVERRIDE.lock().unwrap_or_else(|p| p.into_inner());
+        if *cur == next {
+            return;
+        }
+        *cur = next;
+    }
+    send_if_running(Cmd::LookChanged);
+}
+
+pub(crate) fn tint_colour_override() -> Option<u32> {
+    *TINT_COLOUR_OVERRIDE.lock().unwrap_or_else(|p| p.into_inner())
 }
 
 pub(crate) fn tint_opacity_override() -> Option<f32> {

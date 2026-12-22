@@ -144,6 +144,39 @@ pub fn set_plain(on: bool) {
     PLAIN.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// No colour chosen.
+const TINT_UNSET: u32 = u32::MAX;
+static TINT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(TINT_UNSET);
+
+/// The dock's own colour (`Settings::dock_tint`, 0xRRGGBB).
+pub fn tint() -> Option<u32> {
+    let v = TINT.load(std::sync::atomic::Ordering::Relaxed);
+    (v != TINT_UNSET).then_some(v)
+}
+
+/// The islands' fill and this process's glass take the colour.
+pub fn set_tint(rgb: Option<u32>) {
+    TINT.store(rgb.map_or(TINT_UNSET, |v| v & 0xFF_FFFF), std::sync::atomic::Ordering::Relaxed);
+    rf_win::glass::set_tint_colour_override(rgb);
+}
+
+/// Packed `(fill_rgb, border_rgb)` for the solid bar in the dock's own colour: its hairline is a little towards the text.
+pub fn tinted_bar_rgb(rgb: u32) -> (u32, u32) {
+    let to = if wants_light_text(rgb) { 0xFF_FFFF } else { 0 };
+    (rgb, Tint::mix(Tint::new(rgb, 1.0), Tint::new(to, 1.0), 0.14).rgb)
+}
+
+/// Whether light text belongs on this colour.
+pub fn wants_light_text(rgb: u32) -> bool {
+    let ch = |s: u32| ((rgb >> s) & 0xFF) as f32;
+    0.299 * ch(16) + 0.587 * ch(8) + 0.114 * ch(0) < 150.0
+}
+
+/// The tone a dock with a colour of its own always has: what is behind it no longer decides.
+pub fn tint_dark() -> Option<bool> {
+    tint().map(wants_light_text)
+}
+
 const OPACITY_UNSET: u8 = u8::MAX;
 static OPACITY: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(OPACITY_UNSET);
 
@@ -198,6 +231,10 @@ fn fallback_fill_for(dark: bool, glass_available: bool, plain: bool, opacity: Op
 /// The island's own fill, painted while the glass is not running (starting, failed) or "solid background" is on.
 /// Keeps "solid background" fully opaque unless the user explicitly adjusted the opacity slider.
 pub fn fallback_fill(dark: bool) -> Tint {
+    if let Some(rgb) = tint() {
+        let solid = plain() || !crate::settings::glass_available();
+        return Tint::new(rgb, opacity().map_or(if solid { 1.0 } else { 0.8 }, |v| f32::from(v) / 100.0));
+    }
     if follows_app_theme() {
         let plain = !crate::settings::glass_available() || plain();
         let p = app_theme(dark);
@@ -333,6 +370,12 @@ pub fn solid_bar_rgb(p: &crate::theme::Palette) -> (u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dark_colour_takes_light_text_and_a_pale_one_dark_text() {
+        assert!(wants_light_text(0x1A2B3C) && wants_light_text(0xDB3036));
+        assert!(!wants_light_text(0xFBE9A8) && !wants_light_text(0xF4F2EE));
+    }
 
     #[test]
     fn the_fallback_fill_is_the_one_the_design_names() {

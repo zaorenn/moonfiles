@@ -361,6 +361,20 @@ fn a_rim_cap_belongs_to_one_window_and_goes_with_its_glass() {
 }
 
 #[test]
+fn a_colour_of_its_own_takes_the_tint_and_follows_the_opacity() {
+    let near = |a: f32, b: f32| (a - b).abs() < 1e-5;
+    let of = |op| {
+        let mut l = Look::regular(true, &LookParams::DEFAULT);
+        super::engine::apply_tint_colour_override(&mut l, 0xFF8000, op);
+        l.tint
+    };
+    let mid = of(None);
+    assert!(near(mid[0], 1.0) && near(mid[1], 128.0 / 255.0) && near(mid[2], 0.0));
+    assert!(near(mid[3], of(Some(0.5))[3]));
+    assert!(of(Some(0.0))[3] < mid[3] && mid[3] < of(Some(1.0))[3] && of(Some(9.0))[3] < 1.0);
+}
+
+#[test]
 fn tint_opacity_override_clamps_and_anchors_on_shipped_midpoint() {
     let near = |a: f32, b: f32| (a - b).abs() < 1e-6;
     assert_eq!(super::tint_opacity_override(), None);

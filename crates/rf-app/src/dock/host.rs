@@ -126,6 +126,8 @@ pub struct Prefs {
     pub window_titles: bool,
     /// Optional island opacity override (`0..=100`, `None` = shipped defaults).
     pub opacity: Option<u8>,
+    /// The dock's own colour (0xRRGGBB, `None` = neutral glass).
+    pub tint: Option<u32>,
     /// The One bar follows the app's theme ([`follows_app_theme`]): the bar, its islands and the dock's panels take its palette.
     pub app_theme: bool,
     /// ... and that theme has no glass (OLED black, the Solid material, or the Solid backdrop): the islands are a solid fill too.
@@ -171,6 +173,7 @@ impl Prefs {
             opaque: s.dock_opaque || s.dock_performance,
             window_titles: super::thin::titles_wanted(s),
             opacity: s.dock_opacity.map(|v| v.min(100)),
+            tint: rf_win::accent::parse_hex(&s.dock_tint),
             app_theme,
             theme_solid: app_theme
                 && (s.theme == crate::settings::ThemePref::Black
@@ -233,7 +236,7 @@ pub fn changes(old: &Prefs, new: &Prefs) -> Changes {
         autohide: old.autohide != new.autohide,
         opaque: old.effective_plain() != new.effective_plain(),
         magnify: old.magnify != new.magnify,
-        opacity: old.opacity != new.opacity,
+        opacity: old.opacity != new.opacity || old.tint != new.tint,
     }
 }
 
@@ -1184,8 +1187,8 @@ pub(super) fn backdrop_inputs(cx: &App) -> Option<Vec<super::band_backdrop::MonI
     let sys_dark = cx.try_global::<Env>().is_none_or(|e| e.dark);
     // (the One bar following the app's theme takes the theme's tone and fill, not the system's)
     let app_pal = host.prefs.app_theme.then(|| super::look::app_theme(sys_dark));
-    let dark = app_pal.as_ref().map_or(sys_dark, |p| p.dark);
-    let solid_theme = app_pal.as_ref().map(super::look::solid_bar_rgb);
+    let dark = super::look::tint_dark().unwrap_or_else(|| app_pal.as_ref().map_or(sys_dark, |p| p.dark));
+    let solid_theme = super::look::tint().map(super::look::tinted_bar_rgb).or_else(|| app_pal.as_ref().map(super::look::solid_bar_rgb));
     let edge = host.prefs.position;
     let glass_avail = crate::settings::glass_available();
     let use_glass = match style {
@@ -2289,6 +2292,7 @@ fn apply_opacity(cx: &mut App) {
     let op = host.prefs.opacity;
     let plain = host.prefs.opaque;
     super::look::set_opacity(op);
+    super::look::set_tint(host.prefs.tint);
     rf_win::glass::set_tint_opacity_override(op.map(|v| f32::from(v) / 100.0));
     let glasses: Vec<Rc<RefCell<IslandGlass>>> = host.docks.iter().flat_map(|d| d.placed.iter().map(|p| p.glass.clone())).collect();
     cx.spawn(async move |cx| {
@@ -2804,6 +2808,7 @@ pub fn run(messages: Option<UnboundedReceiver<String>>, cx: &mut App) {
     super::look::set_plain(prefs.effective_plain());
     super::thin::set_window_titles(prefs.window_titles);
     super::look::set_opacity(prefs.opacity);
+    super::look::set_tint(prefs.tint);
     rf_win::glass::set_tint_opacity_override(prefs.opacity.map(|v| f32::from(v) / 100.0));
     super::backdrop::set_adaptive(cx.global::<Settings>().dock_adaptive_tone);
     // the published calendar's events (`cal_feed.rs`): the cached copy at once, the network in the background
@@ -3174,7 +3179,7 @@ mod tests {
     }
 
     fn prefs(reserve: bool, city: &str) -> Prefs {
-        Prefs { reserve, maximized_backdrop: Default::default(), backdrop_always: false, hide_maximized: false, position: rf_win::dock::layout::DockEdge::Bottom, city: city.into(), location: false, size: Default::default(), all_monitors: true, apps_where: crate::settings::DockAppsWhere::All, pins_left: false, apps_left: false, left_centre: None, side_tall: false, side_same: true, side_size: 100, status: Default::default(), search: Default::default(), start_main_only: false, autohide: false, opaque: false, window_titles: false, opacity: None, app_theme: false, theme_solid: false, popup_no_glass: false, radius: 24, magnify: crate::settings::DockMagnify::Full }
+        Prefs { reserve, maximized_backdrop: Default::default(), backdrop_always: false, hide_maximized: false, position: rf_win::dock::layout::DockEdge::Bottom, city: city.into(), location: false, size: Default::default(), all_monitors: true, apps_where: crate::settings::DockAppsWhere::All, pins_left: false, apps_left: false, left_centre: None, side_tall: false, side_same: true, side_size: 100, status: Default::default(), search: Default::default(), start_main_only: false, autohide: false, opaque: false, window_titles: false, opacity: None, tint: None, app_theme: false, theme_solid: false, popup_no_glass: false, radius: 24, magnify: crate::settings::DockMagnify::Full }
     }
 
     #[test]

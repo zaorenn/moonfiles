@@ -255,6 +255,14 @@ impl IslandGlass {
             }
             return changed;
         }
+        // (a colour of its own: the text that can be read on it, whatever is behind)
+        if let Some(dark) = super::look::tint_dark() {
+            let changed = self.tone.set_forced(dark, now_ms);
+            if changed {
+                self.send_tint();
+            }
+            return changed;
+        }
         // (the setting is off: the theme decides, as without glass; issue 388)
         if !adaptive() {
             let changed = self.tone.feed(None, now_ms);
@@ -296,7 +304,7 @@ impl IslandGlass {
     pub fn start(&mut self, hwnd: isize, dark: bool, scale: f32, now_ms: u64) {
         self.hwnd = hwnd;
         self.tone = Tone::new(dark);
-        if let Some(forced) = self.backdrop_dark {
+        if let Some(forced) = self.backdrop_dark.or_else(super::look::tint_dark) {
             self.tone.set_forced(forced, now_ms);
         }
         self.scale = scale;

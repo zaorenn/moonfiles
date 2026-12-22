@@ -819,6 +819,15 @@ pub(crate) fn apply_tint_opacity_override(look: &mut Look, dark: bool, op: f32) 
     }
 }
 
+/// The glass in a colour of its own. A colour has to be seen as one, so it lies thicker than the neutral tint: 18 % at opacity 0,
+/// 55 % in the middle, 92 % at 1.
+pub(crate) fn apply_tint_colour_override(look: &mut Look, rgb: u32, op: Option<f32>) {
+    for (i, shift) in [16u32, 8, 0].into_iter().enumerate() {
+        look.tint[i] = ((rgb >> shift) & 0xFF) as f32 / 255.0;
+    }
+    look.tint[3] = 0.18 + op.unwrap_or(0.5).clamp(0.0, 1.0) * 0.74;
+}
+
 unsafe fn draw(gfx: &Gfx, mon: &Monitor, others: &[&Monitor], w: &mut Win) -> Result<Drawn, Fail> {
     let geo = w.geo.ok_or_else(|| Fail::Window("drawn before it was measured".into()))?;
     let mirror = mon.mirror().ok_or_else(|| Fail::Window("no mirror of the monitor".into()))?;
@@ -864,6 +873,9 @@ unsafe fn draw(gfx: &Gfx, mon: &Monitor, others: &[&Monitor], w: &mut Win) -> Re
     let mut look = Look::regular(w.dark, &params).sized(glass_w.min(glass_h) / geo.scale()).rim_capped(super::rim_cap(w.hwnd));
     if let Some(op) = super::tint_opacity_override() {
         apply_tint_opacity_override(&mut look, w.dark, op);
+    }
+    if let Some(rgb) = super::tint_colour_override() {
+        apply_tint_colour_override(&mut look, rgb, super::tint_opacity_override());
     }
     let lenses = w.lenses.draw_list();
     let t0 = Instant::now();

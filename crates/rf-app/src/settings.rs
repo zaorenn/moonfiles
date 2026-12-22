@@ -1845,6 +1845,9 @@ pub struct Settings {
     /// Optional opacity override for the dock islands (`0..=100%`). `None` keeps the shipped defaults (100% opaque in solid mode, default MoonGlass tint in glass mode).
     #[serde(default)]
     pub dock_opacity: Option<u8>,
+    /// A colour of the dock's own ("#1A2B3C"): its glass, its solid fill and the bar behind it. Empty: the neutral glass.
+    #[serde(default)]
+    pub dock_tint: String,
     /// The glass's tone follows what is behind it (on): light glass with dark text over a bright page. Off: the theme alone decides,
     /// glass or not (issue 388: "the dark theme randomly resets to light" over a bright window).
     pub dock_adaptive_tone: bool,
@@ -2454,6 +2457,7 @@ impl Default for Settings {
             dock_reveal_delay: 0,
             dock_opaque: false,
             dock_opacity: None,
+            dock_tint: String::new(),
             dock_adaptive_tone: true,
             dock_icon_shadow: false,
             dock_performance: false,
