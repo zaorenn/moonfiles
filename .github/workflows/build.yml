@@ -52,6 +52,11 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      - name: The tag is the version
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: test "v$(grep -m1 '^version' Cargo.toml | sed 's/[^"]*"\([^"]*\)".*/\1/')" = "$GITHUB_REF_NAME"
+
       - name: Build
         run: cargo build --release -p rf-door -p rf-body -p rf-dialog -p rf-shellguard -p rf-elevate
 
@@ -79,3 +84,19 @@ jobs:
           name: MoonFiles-setup
           path: dist/out/*
           if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [tests, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MoonFiles-setup
+          path: out
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "MoonFiles $GITHUB_REF_NAME" --generate-notes --prerelease
