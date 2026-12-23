@@ -535,7 +535,7 @@ pub fn moon_logo(frames: [Frame; DIAGONALS], k: f32, ink: gpui::Hsla) -> impl In
         .items_center()
         .justify_center()
         .size(px(side))
-        .child(gpui_kit::component::icon::Icon::new(gpui_kit::assets::IconName::Moon).size(px(side * 0.58 * f.scale.clamp(0.5, OVERSHOOT))).text_color(ink))
+        .child(gpui_kit::component::Icon::new(gpui_kit::assets::IconName::Moon).size(px(side * 0.58 * f.scale.clamp(0.5, OVERSHOOT))).text_color(ink))
 }
 
 const MAX_START_ICON_BYTES: u64 = 16 * 1024 * 1024;
