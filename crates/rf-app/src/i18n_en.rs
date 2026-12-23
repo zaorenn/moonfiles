@@ -382,6 +382,8 @@ pub const EN: &[(&str, &str)] = &[
     ("MoonNotes'a gönder", "Send to MoonNotes"),
     ("Telefon", "Phone"),
     ("Telefonu bağla", "Connect a phone"),
+    ("Telefon dokunmatik yüzey ve klavye olsun", "Use the phone as a touchpad and keyboard"),
+    ("Eşleştirdiğiniz telefon bu bilgisayarın imlecini oynatır ve yazı yazar. Kapalıyken yalnızca ortam tuşları, sunum ve kilitleme çalışır.", "The phone you paired moves this PC's pointer and types on it. While this is off, only the media keys, the slides and the lock work."),
     ("Telefonun kamerasıyla okutun; FoolMoon uygulaması açılır ve iki ekranda aynı altı rakamı gösterir. Eşleşince pano iki yönde paylaşılır, telefonun pili Dock'ta, bildirimleri çentikte görünür ve telefon bu bilgisayarın uzaktan kumandası olur.", "Scan it with the phone's camera: the FoolMoon app opens and both screens show the same six digits. Once paired, the clipboard is shared both ways, the phone's battery shows in the Dock and its notifications in the notch, and the phone becomes this PC's remote."),
     ("Rafa ekle	Ctrl+Shift+S", "Add to shelf	Ctrl+Shift+S"),
     ("Rafı göster/gizle", "Show/hide shelf"),

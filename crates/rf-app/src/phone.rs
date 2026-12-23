@@ -1,10 +1,12 @@
 //! Ay Köprüsü, the PC side: what a paired phone tells this PC through Ferry (`rf_nearby::BridgeMsg`), handed to the family.
 //!
 //! * the battery: in the shared `phone.json`, where the dock and the notch read it;
-//! * a notification: the newest twenty in `phone.json`, which the launcher's notch shows (held during a focus session);
+//! * a notification: the newest twenty in `phone.json`, which the launcher's notch shows (held during a focus session) and answers:
+//!   what the notch says back waits in `phone-out.json`, from where Ferry takes it to the phone (`ferry.rs`);
 //! * copied text: this PC's clipboard (and what is copied here goes to the phone: [`follow_clipboard`]);
 //! * a command of the remote control: the media keys, the volume, the slides, locking the PC; nothing else exists;
-//! * "PC'de indir": MoonGet downloads the address into the download folder.
+//! * "PC'de indir": MoonGet downloads the address into the download folder; a page to go on with opens in the browser;
+//! * the phone as a touchpad and keyboard ([`remote`]), only while Settings > Ferry allows it.
 //!
 //! Only from a device the user paired (the crate refuses all others before anything reaches here), on this network, encrypted.
 
@@ -20,23 +22,196 @@ pub const NOTES: usize = 20;
 /// The text last taken from the phone: not sent back to it when the clipboard shows it here.
 static FROM_PHONE: Mutex<String> = Mutex::new(String::new());
 
-/// The shared file with this word in it. Pure.
-pub fn with_word(mut m: serde_json::Map<String, Value>, name: &str, msg: &BridgeMsg, now: u64) -> serde_json::Map<String, Value> {
+/// The apps whose icons are kept (`phone-icons.json`).
+pub const ICONS: usize = 80;
+
+/// The shared file with this word in it, from the device `peer`. Pure.
+pub fn with_word(mut m: serde_json::Map<String, Value>, peer: &str, name: &str, msg: &BridgeMsg, now: u64) -> serde_json::Map<String, Value> {
     m.insert("name".into(), name.into());
     m.insert("at".into(), now.into());
+    let mut notes: Vec<Value> = m.get("notes").and_then(Value::as_array).cloned().unwrap_or_default();
+    let same = |n: &Value, key: &str| !key.is_empty() && n["key"] == key && n["peer"] == peer;
     match msg {
         BridgeMsg::Battery { percent, charging } => {
-            m.insert("battery".into(), json!({ "percent": percent, "charging": charging, "at": now }));
+            let b = json!({ "percent": percent, "charging": charging, "at": now });
+            let mut all = m.get("batteries").and_then(Value::as_object).cloned().unwrap_or_default();
+            all.insert(peer.into(), b.clone());
+            m.insert("batteries".into(), all.into());
+            m.insert("battery".into(), b);
         }
-        BridgeMsg::Notify { app, title, body } => {
-            let mut notes: Vec<Value> = m.get("notes").and_then(Value::as_array).cloned().unwrap_or_default();
-            notes.insert(0, json!({ "app": app, "title": title, "body": body, "at": now }));
+        BridgeMsg::Notify { app, title, body, key, reply, actions, kind } => {
+            // (a chat goes on in the same notification: the newest words take its place)
+            notes.retain(|n| !same(n, key));
+            notes.insert(0, json!({ "peer": peer, "phone": name, "key": key, "app": app, "title": title, "body": body, "reply": reply, "actions": actions, "kind": kind, "at": now }));
             notes.truncate(NOTES);
             m.insert("notes".into(), notes.into());
+        }
+        BridgeMsg::Gone { key } => {
+            notes.retain(|n| !same(n, key));
+            m.insert("notes".into(), notes.into());
+        }
+        BridgeMsg::Media { title, artist, playing } => {
+            let v = if title.is_empty() { Value::Null } else { json!({ "peer": peer, "title": title, "artist": artist, "playing": playing, "at": now }) };
+            m.insert("media".into(), v);
         }
         _ => {}
     }
     m
+}
+
+/// The icons with this one in, the oldest gone when there are more than [`ICONS`]. Pure.
+pub fn with_icon(mut m: serde_json::Map<String, Value>, pkg: &str, data: &str, now: u64) -> serde_json::Map<String, Value> {
+    m.insert(pkg.into(), json!({ "data": data, "at": now }));
+    while m.len() > ICONS {
+        let Some(old) = m.iter().min_by_key(|(_, v)| v["at"].as_u64().unwrap_or(0)).map(|(k, _)| k.clone()) else { break };
+        m.remove(&old);
+    }
+    m
+}
+
+/// Something the notch (or FoolMoon's settings) asks of Ferry, from the shared `phone-out.json`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Wish {
+    /// The answer in `phone.json` names it.
+    pub id: String,
+    /// The device it goes to; empty: every paired phone in reach.
+    pub peer: String,
+    pub what: Want,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Want {
+    Word(BridgeMsg),
+    Files(Vec<String>),
+    /// "on", "everyone", "refresh", "pair", "forget": what the user presses on FoolMoon's device page.
+    Do(String),
+}
+
+/// The wishes waiting in `file`, without those older than [`WISH_LIFE`] (MoonFiles was closed then: an answer an hour late is worse
+/// than none) and without what makes no sense. Pure.
+pub fn wishes(file: &serde_json::Map<String, Value>, now: u64) -> Vec<Wish> {
+    let s = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+    file.get("words")
+        .and_then(Value::as_array)
+        .map(|a| a.as_slice())
+        .unwrap_or_default()
+        .iter()
+        .filter(|w| now.saturating_sub(w["at"].as_u64().unwrap_or(0)) < WISH_LIFE)
+        .filter_map(|w| {
+            let what = if let Some(m) = w.get("msg") {
+                let m: BridgeMsg = serde_json::from_value(m.clone()).ok()?;
+                m.check().ok()?;
+                Want::Word(m)
+            } else if let Some(f) = w.get("files").and_then(Value::as_array) {
+                Want::Files(f.iter().filter_map(|p| p.as_str().map(String::from)).collect())
+            } else {
+                Want::Do(w.get("do")?.as_str()?.to_string())
+            };
+            Some(Wish { id: s(w, "id"), peer: s(w, "peer"), what })
+        })
+        .collect()
+}
+
+/// Whether FoolMoon follows `phone.json` now, and shows on the notch what is asked there.
+pub fn notch_listens() -> bool {
+    std::fs::read(foolmoon_core::shared::path("phone-out.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+        .and_then(|v| v["listens"].as_u64())
+        .is_some_and(|p| rf_win::alive::alive(p as u32))
+}
+
+/// How long a wish is worth granting, ms.
+const WISH_LIFE: u64 = 60_000;
+
+/// How the notch's wishes went: the newest twenty, by their ids. Pure.
+pub fn with_answer(mut m: serde_json::Map<String, Value>, id: &str, error: Option<&str>, now: u64) -> serde_json::Map<String, Value> {
+    let mut list: Vec<Value> = m.get("answers").and_then(Value::as_array).cloned().unwrap_or_default();
+    list.insert(0, json!({ "id": id, "ok": error.is_none(), "error": error, "at": now }));
+    list.truncate(20);
+    m.insert("answers".into(), list.into());
+    m
+}
+
+/// Changes the shared `phone.json`, in the background and in order.
+pub fn keep(change: impl FnOnce(serde_json::Map<String, Value>) -> serde_json::Map<String, Value> + Send + 'static) {
+    keep_in("phone.json", change);
+}
+
+fn keep_in(file: &'static str, change: impl FnOnce(serde_json::Map<String, Value>) -> serde_json::Map<String, Value> + Send + 'static) {
+    type Job = Box<dyn FnOnce() + Send>;
+    static LINE: std::sync::LazyLock<std::sync::mpsc::Sender<Job>> = std::sync::LazyLock::new(|| {
+        let (tx, rx) = std::sync::mpsc::channel::<Job>();
+        let _ = std::thread::Builder::new().name("phone-file".into()).spawn(move || {
+            for job in rx {
+                job();
+            }
+        });
+        tx
+    });
+    let _ = LINE.send(Box::new(move || {
+        let _ = foolmoon_core::shared::update(&foolmoon_core::shared::path(file), |m| {
+            let before = m.clone();
+            *m = change(std::mem::take(m));
+            *m != before
+        });
+    }));
+}
+
+/// What is left of a pixel and of a wheel's unit between two events (a slow finger moves by less than one).
+static REST: Mutex<[f32; 4]> = Mutex::new([0.0; 4]);
+/// The buttons a phone holds down (dragging): let go when it leaves.
+static HELD: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// `v` and what was left over, as whole units; the rest stays in `rest`. Pure.
+pub fn whole(v: f32, rest: &mut f32) -> i32 {
+    let t = v + *rest;
+    let w = t.trunc();
+    *rest = t - w;
+    w as i32
+}
+
+/// The paired phone's touchpad and keyboard, on the crate's own thread (the pointer must not wait for a window being drawn).
+pub fn remote(e: rf_nearby::RemoteEvent) {
+    use rf_nearby::RemoteEvent as E;
+    use rf_win::remote_input as input;
+    match e {
+        E::Move { x, y } => {
+            let mut r = REST.lock().unwrap_or_else(|e| e.into_inner());
+            let (dx, dy) = (whole(x, &mut r[0]), whole(y, &mut r[1]));
+            drop(r);
+            input::move_by(dx, dy);
+        }
+        E::Scroll { x, y } => {
+            let mut r = REST.lock().unwrap_or_else(|e| e.into_inner());
+            let (dx, dy) = (whole(x * 120.0, &mut r[2]), whole(y * 120.0, &mut r[3]));
+            drop(r);
+            input::wheel(dx, dy);
+        }
+        E::Click { button, times } => {
+            for _ in 0..times {
+                input::button(&button, true);
+                input::button(&button, false);
+            }
+        }
+        E::Hold { button, down } => {
+            let mut held = HELD.lock().unwrap_or_else(|e| e.into_inner());
+            held.retain(|b| *b != button);
+            input::button(&button, down);
+            if down {
+                held.push(button);
+            }
+        }
+        E::Text { text } => input::text(&text),
+        E::Key { key } => input::press(&key),
+    }
+}
+
+/// The phone let go of the touchpad (or left the network): no button stays pressed here.
+pub fn remote_over() {
+    for b in std::mem::take(&mut *HELD.lock().unwrap_or_else(|e| e.into_inner())) {
+        rf_win::remote_input::button(&b, false);
+    }
 }
 
 /// The keys a command of the remote control presses (virtual-key codes). Pure.
@@ -55,19 +230,21 @@ pub fn keys_of(command: &str) -> Option<u16> {
     })
 }
 
-/// Takes a word from the paired phone `name` (on the UI thread).
-pub fn take(name: &str, msg: BridgeMsg, cx: &mut App) {
+/// Takes a word from the paired device `peer`, called `name` (on the UI thread).
+pub fn take(peer: &str, name: &str, msg: BridgeMsg, cx: &mut App) {
+    let now = foolmoon_core::shared::now_ms();
     match &msg {
-        BridgeMsg::Battery { .. } | BridgeMsg::Notify { .. } => {
-            let now = foolmoon_core::shared::now_ms();
-            let name = name.to_string();
-            std::thread::spawn(move || {
-                let _ = foolmoon_core::shared::update(&foolmoon_core::shared::path("phone.json"), |m| {
-                    *m = with_word(std::mem::take(m), &name, &msg, now);
-                    true
-                });
-            });
+        BridgeMsg::Battery { .. } | BridgeMsg::Notify { .. } | BridgeMsg::Gone { .. } | BridgeMsg::Media { .. } => {
+            let (peer, name) = (peer.to_string(), name.to_string());
+            keep(move |m| with_word(m, &peer, &name, &msg, now));
         }
+        BridgeMsg::Icon { pkg, data } => {
+            let (pkg, data) = (pkg.clone(), data.clone());
+            keep_in("phone-icons.json", move |m| with_icon(m, &pkg, &data, now));
+        }
+        BridgeMsg::Open { url } => cx.open_url(url),
+        // words to a phone: this is a PC
+        BridgeMsg::Reply { .. } | BridgeMsg::Act { .. } | BridgeMsg::Dismiss { .. } | BridgeMsg::Ring { .. } | BridgeMsg::Player { .. } | BridgeMsg::Here => {}
         BridgeMsg::Clip { text } => {
             *FROM_PHONE.lock().unwrap_or_else(|e| e.into_inner()) = text.clone();
             cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
@@ -150,15 +327,71 @@ mod tests {
     #[test]
     fn the_battery_and_the_newest_notifications_are_kept_for_the_family() {
         let mut m = serde_json::Map::new();
-        m = with_word(m, "Pixel", &BridgeMsg::Battery { percent: 41, charging: true }, 5);
+        let note = |key: String, title: String| BridgeMsg::Notify { app: "WhatsApp".into(), title, body: String::new(), key, reply: true, actions: vec!["Okundu".into()], kind: "chat".into() };
+        m = with_word(m, "p1", "Pixel", &BridgeMsg::Battery { percent: 41, charging: true }, 5);
         for n in 0..(NOTES + 3) {
-            m = with_word(m, "Pixel", &BridgeMsg::Notify { app: "WhatsApp".into(), title: format!("t{n}"), body: String::new() }, 10 + n as u64);
+            m = with_word(m, "p1", "Pixel", &note(format!("k{n}"), format!("t{n}")), 10 + n as u64);
         }
         assert_eq!(m["battery"], json!({ "percent": 41, "charging": true, "at": 5 }));
         let notes = m["notes"].as_array().unwrap();
         assert_eq!(notes.len(), NOTES);
         assert_eq!(notes[0]["title"], format!("t{}", NOTES + 2));
         assert_eq!(m["name"], "Pixel");
+        // the same chat again: one entry, the newest words first
+        let last = format!("k{}", NOTES + 1);
+        m = with_word(m, "p1", "Pixel", &note(last.clone(), "yeni".into()), 99);
+        let notes = m["notes"].as_array().unwrap();
+        assert_eq!((notes.len(), notes[0]["title"].as_str()), (NOTES, Some("yeni")));
+        // read on the phone: gone here; another phone's key of the same name stays
+        m = with_word(m, "p2", "Tablet", &BridgeMsg::Gone { key: last.clone() }, 100);
+        assert_eq!(m["notes"].as_array().unwrap().len(), NOTES);
+        m = with_word(m, "p1", "Pixel", &BridgeMsg::Gone { key: last }, 100);
+        assert_eq!(m["notes"].as_array().unwrap().len(), NOTES - 1);
+        assert_eq!(m["batteries"]["p1"]["percent"], 41);
+        // music: there while it is, gone with an empty title
+        m = with_word(m, "p1", "Pixel", &BridgeMsg::Media { title: "Şarkı".into(), artist: "Biri".into(), playing: true }, 101);
+        assert_eq!(m["media"]["title"], "Şarkı");
+        m = with_word(m, "p1", "Pixel", &BridgeMsg::Media { title: String::new(), artist: String::new(), playing: false }, 102);
+        assert!(m["media"].is_null());
+    }
+
+    #[test]
+    fn the_notchs_wishes_are_taken_while_they_are_fresh_and_make_sense() {
+        let f = json!({ "words": [
+            { "id": "a", "peer": "p1", "at": 100_000, "msg": { "type": "reply", "key": "k", "text": "geliyorum" } },
+            { "id": "old", "peer": "p1", "at": 10_000, "msg": { "type": "ring", "on": true } },
+            { "id": "bad", "peer": "p1", "at": 100_000, "msg": { "type": "reply", "key": "", "text": "x" } },
+            { "id": "f", "peer": "p2", "at": 100_000, "files": ["C:/a.txt"] },
+            { "id": "d", "at": 100_000, "do": "on" },
+        ] });
+        let got = wishes(f.as_object().unwrap(), 110_000);
+        assert_eq!(got.iter().map(|w| w.id.as_str()).collect::<Vec<_>>(), ["a", "f", "d"]);
+        assert_eq!(got[0].what, Want::Word(BridgeMsg::Reply { key: "k".into(), text: "geliyorum".into() }));
+        assert_eq!(got[2], Wish { id: "d".into(), peer: String::new(), what: Want::Do("on".into()) });
+        assert!(wishes(&serde_json::Map::new(), 0).is_empty());
+        let m = with_answer(serde_json::Map::new(), "a", Some("did not answer"), 5);
+        assert_eq!(m["answers"][0], json!({ "id": "a", "ok": false, "error": "did not answer", "at": 5 }));
+    }
+
+    #[test]
+    fn a_slow_finger_still_moves_the_pointer_and_every_known_key_is_pressed() {
+        let mut rest = 0.0;
+        assert_eq!((0..10).map(|_| whole(0.4, &mut rest)).sum::<i32>(), 4);
+        rest = 0.0;
+        assert_eq!((0..10).map(|_| whole(-0.4, &mut rest)).sum::<i32>(), -4);
+        for k in rf_nearby::REMOTE_KEYS {
+            assert!(rf_win::remote_input::vk_of(k).is_some(), "{k}");
+        }
+    }
+
+    #[test]
+    fn the_oldest_icon_goes_when_there_are_too_many() {
+        let mut m = serde_json::Map::new();
+        for n in 0..(ICONS + 2) {
+            m = with_icon(m, &format!("app{n}"), "iVBORw0KGgo", n as u64);
+        }
+        assert_eq!(m.len(), ICONS);
+        assert!(!m.contains_key("app0") && m.contains_key("app5"));
     }
 
     #[test]

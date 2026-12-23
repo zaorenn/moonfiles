@@ -30,10 +30,20 @@ pub enum Purpose {
     /// Ay Köprüsü: one short word between paired devices (a phone and its PC); only from a trusted device, never asked. See
     /// `transfer::bridge_serve`.
     Bridge { msg: BridgeMsg },
+    /// The phone as this PC's touchpad and keyboard: after the answer, [`RemoteEvent`] frames on the control stream until it ends.
+    /// Only from a trusted device, and only while this device's user allows it (`Nearby::set_remote`).
+    Remote,
 }
 
 /// The remote control's commands: what a paired phone may ask its PC to do. Nothing else is ever run.
 pub const COMMANDS: [&str; 9] = ["play_pause", "next", "previous", "volume_up", "volume_down", "mute", "slide_next", "slide_previous", "lock"];
+
+/// What a PC may ask of its paired phone's music.
+pub const PLAYER: [&str; 3] = ["play_pause", "next", "previous"];
+/// What a notification is, when it is more than a line of text.
+const KINDS: [&str; 3] = ["", "chat", "call"];
+/// Buttons of a notification that are passed on.
+pub const MAX_ACTIONS: usize = 4;
 
 /// What paired devices tell each other (Ay Köprüsü).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -44,7 +54,44 @@ pub enum BridgeMsg {
     /// The phone's battery, for the PC's dock.
     Battery { percent: u8, charging: bool },
     /// A notification that came to the phone, for the PC's notch.
-    Notify { app: String, title: String, body: String },
+    Notify {
+        app: String,
+        title: String,
+        body: String,
+        /// What the phone knows it by: an answer, a button or "seen" names it. Empty from an older app: it can only be read.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        key: String,
+        /// It takes a written answer ([`BridgeMsg::Reply`]).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        reply: bool,
+        /// Its buttons' words, in order ([`BridgeMsg::Act`]).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        actions: Vec<String>,
+        /// "chat", "call" (it rings until [`BridgeMsg::Gone`]) or empty.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        kind: String,
+    },
+    /// An app's icon, told once before its first notification: a small PNG or WebP in base64. `pkg` is the app's own name, which
+    /// is also the second part of its notifications' keys (`0|com.whatsapp|…`).
+    Icon { pkg: String, data: String },
+    /// The notification went away on the device it came to: read there, or taken back.
+    Gone { key: String },
+    /// What the phone plays; an empty title: nothing.
+    Media { title: String, artist: String, playing: bool },
+    /// To the phone: writes this answer to the notification.
+    Reply { key: String, text: String },
+    /// To the phone: presses the notification's button.
+    Act { key: String, index: u8 },
+    /// To the phone: the notification was seen here; it goes there too.
+    Dismiss { key: String },
+    /// To the phone: rings it aloud so it can be found (or stops).
+    Ring { on: bool },
+    /// To the phone: one of [`PLAYER`] for what it plays.
+    Player { name: String },
+    /// A page to go on with on the other device.
+    Open { url: String },
+    /// "I am here, at the address this came from": for a network that does not pass the announcements on.
+    Here,
     /// One of [`COMMANDS`].
     Command { name: String },
     /// "PC'de indir": the PC downloads it (MoonGet) instead of the phone.
@@ -59,9 +106,28 @@ impl BridgeMsg {
         match self {
             BridgeMsg::Clip { text } | BridgeMsg::Note { text } if text.trim().is_empty() || text.len() > 64 << 10 => Err("the text is empty or too long"),
             BridgeMsg::Battery { percent, .. } if *percent > 100 => Err("no such battery level"),
-            BridgeMsg::Notify { app, title, body } if app.len() > 100 || title.len() > 400 || body.len() > 4000 || (title.is_empty() && body.is_empty()) => Err("the notification is empty or too long"),
+            BridgeMsg::Notify { app, title, body, key, actions, kind, .. }
+                if app.len() > 100
+                    || title.len() > 400
+                    || body.len() > 4000
+                    || (title.is_empty() && body.is_empty())
+                    || key.len() > MAX_KEY
+                    || actions.len() > MAX_ACTIONS
+                    || actions.iter().any(|a| a.trim().is_empty() || a.len() > 80)
+                    || !KINDS.contains(&kind.as_str()) =>
+            {
+                Err("the notification is empty or too long")
+            }
+            BridgeMsg::Icon { pkg, data } if !is_package(pkg) || data.len() > 24 << 10 || !(data.starts_with("iVBORw0KGgo") || data.starts_with("UklGR")) || !data.bytes().all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b)) => {
+                Err("not an icon")
+            }
+            BridgeMsg::Gone { key } | BridgeMsg::Dismiss { key } | BridgeMsg::Act { key, .. } | BridgeMsg::Reply { key, .. } if key.is_empty() || key.len() > MAX_KEY => Err("which notification?"),
+            BridgeMsg::Act { index, .. } if usize::from(*index) >= MAX_ACTIONS => Err("no such button"),
+            BridgeMsg::Reply { text, .. } if text.trim().is_empty() || text.len() > 8 << 10 => Err("the answer is empty or too long"),
+            BridgeMsg::Media { title, artist, .. } if title.len() > 400 || artist.len() > 400 => Err("the song's name is too long"),
             BridgeMsg::Command { name } if !COMMANDS.contains(&name.as_str()) => Err("unknown command"),
-            BridgeMsg::Download { url } => {
+            BridgeMsg::Player { name } if !PLAYER.contains(&name.as_str()) => Err("unknown command"),
+            BridgeMsg::Download { url } | BridgeMsg::Open { url } => {
                 let l = url.to_ascii_lowercase();
                 if url.len() > 4096 || !(l.starts_with("https://") || l.starts_with("http://")) || url.chars().any(|c| c.is_whitespace() || c.is_control()) {
                     Err("not a web address")
@@ -70,6 +136,50 @@ impl BridgeMsg {
                 }
             }
             _ => Ok(()),
+        }
+    }
+}
+
+fn is_package(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 200 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+}
+
+/// Android's own names for a notification are long (package, tag, user).
+const MAX_KEY: usize = 512;
+
+/// The buttons and keys a remote may press.
+pub const REMOTE_KEYS: [&str; 15] = ["enter", "backspace", "escape", "tab", "space", "left", "right", "up", "down", "home", "end", "page_up", "page_down", "delete", "win"];
+pub const REMOTE_BUTTONS: [&str; 3] = ["left", "right", "middle"];
+
+/// What a phone's touchpad and keyboard say, one frame each.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "e", rename_all = "lowercase")]
+pub enum RemoteEvent {
+    /// The pointer goes this far, in the PC's pixels.
+    Move { x: f32, y: f32 },
+    /// The wheel, in notches (parts of one too); `y` upwards.
+    Scroll { x: f32, y: f32 },
+    /// One of [`REMOTE_BUTTONS`], `times` clicks.
+    Click { button: String, times: u8 },
+    /// Holds or lets go of a button (dragging).
+    Hold { button: String, down: bool },
+    /// Written text.
+    Text { text: String },
+    /// One of [`REMOTE_KEYS`].
+    Key { key: String },
+}
+
+impl RemoteEvent {
+    /// Whether it may be done: finite, small, known. Pure.
+    pub fn ok(&self) -> bool {
+        let small = |v: f32| v.is_finite() && v.abs() <= 4000.0;
+        match self {
+            RemoteEvent::Move { x, y } => small(*x) && small(*y),
+            RemoteEvent::Scroll { x, y } => small(*x) && small(*y) && x.abs() <= 50.0 && y.abs() <= 50.0,
+            RemoteEvent::Click { button, times } => REMOTE_BUTTONS.contains(&button.as_str()) && (1..=3).contains(times),
+            RemoteEvent::Hold { button, .. } => REMOTE_BUTTONS.contains(&button.as_str()),
+            RemoteEvent::Text { text } => !text.is_empty() && text.len() <= 4096,
+            RemoteEvent::Key { key } => REMOTE_KEYS.contains(&key.as_str()),
         }
     }
 }
@@ -139,6 +249,11 @@ pub struct SpeedReport {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PairConfirm {
     pub ok: bool,
+    /// What it is called and what it runs (a device paired by its address was not seen announcing them).
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub os: String,
 }
 
 pub async fn write_frame<T: Serialize>(send: &mut quinn::SendStream, value: &T) -> anyhow::Result<()> {
@@ -149,10 +264,15 @@ pub async fn write_frame<T: Serialize>(send: &mut quinn::SendStream, value: &T) 
 }
 
 pub async fn read_frame<T: for<'de> Deserialize<'de>>(recv: &mut quinn::RecvStream) -> anyhow::Result<T> {
+    read_frame_within(recv, MAX_FRAME).await
+}
+
+/// [`read_frame`], for frames that are never larger than `most`.
+pub async fn read_frame_within<T: for<'de> Deserialize<'de>>(recv: &mut quinn::RecvStream, most: usize) -> anyhow::Result<T> {
     let mut len = [0u8; 4];
     recv.read_exact(&mut len).await?;
     let len = u32::from_be_bytes(len) as usize;
-    anyhow::ensure!(len <= MAX_FRAME, "a frame of {len} bytes is too large");
+    anyhow::ensure!(len <= most, "a frame of {len} bytes is too large");
     // The memory grows with what actually arrives, not with what the peer announced: a peer that announced 64 MiB and sent nothing
     // made the whole 64 MiB be set aside before any trust was checked (a private security report).
     let mut buf = Vec::with_capacity(len.min(READ_STEP));
@@ -213,8 +333,37 @@ mod tests {
         assert!(BridgeMsg::Download { url: "https://a.test/x.iso".into() }.check().is_ok());
         assert!(BridgeMsg::Download { url: "file:///C:/Windows".into() }.check().is_err());
         assert!(BridgeMsg::Download { url: "https://a.test/x y".into() }.check().is_err());
+        let note = |kind: &str, actions: Vec<String>| BridgeMsg::Notify { app: "WhatsApp".into(), title: "Ada".into(), body: "geliyor musun?".into(), key: "0|com.whatsapp|1".into(), reply: true, actions, kind: kind.into() };
+        assert!(note("chat", vec!["Okundu".into()]).check().is_ok());
+        assert!(note("alarm", vec![]).check().is_err());
+        assert!(note("", vec!["a".into(); MAX_ACTIONS + 1]).check().is_err());
+        assert!(BridgeMsg::Reply { key: "k".into(), text: "geliyorum".into() }.check().is_ok());
+        assert!(BridgeMsg::Reply { key: String::new(), text: "geliyorum".into() }.check().is_err());
+        assert!(BridgeMsg::Reply { key: "k".into(), text: " ".into() }.check().is_err());
+        assert!(BridgeMsg::Act { key: "k".into(), index: 9 }.check().is_err());
+        assert!(BridgeMsg::Player { name: "lock".into() }.check().is_err());
+        assert!(BridgeMsg::Open { url: "javascript:alert(1)".into() }.check().is_err());
+        assert!(BridgeMsg::Icon { pkg: "com.whatsapp".into(), data: "iVBORw0KGgoAAAA=".into() }.check().is_ok());
+        assert!(BridgeMsg::Icon { pkg: "com.whatsapp".into(), data: "PHN2Zz4=".into() }.check().is_err(), "a picture that could carry a script");
+        assert!(BridgeMsg::Icon { pkg: "../x".into(), data: "iVBORw0KGgoAAAA=".into() }.check().is_err());
+        // an older app's notification still reads, and is only read
+        let old: BridgeMsg = serde_json::from_str(r#"{"type":"notify","app":"SMS","title":"Kod","body":"1234"}"#).unwrap();
+        assert_eq!(old, BridgeMsg::Notify { app: "SMS".into(), title: "Kod".into(), body: "1234".into(), key: String::new(), reply: false, actions: vec![], kind: String::new() });
+        assert_eq!(serde_json::to_string(&old).unwrap(), r#"{"type":"notify","app":"SMS","title":"Kod","body":"1234"}"#);
         let wire = serde_json::to_string(&Purpose::Bridge { msg: BridgeMsg::Battery { percent: 80, charging: true } }).unwrap();
         assert_eq!(wire, r#"{"kind":"bridge","msg":{"type":"battery","percent":80,"charging":true}}"#);
+    }
+
+    #[test]
+    fn a_remote_only_moves_clicks_and_types() {
+        assert!(RemoteEvent::Move { x: 3.5, y: -2.0 }.ok());
+        assert!(!RemoteEvent::Move { x: f32::NAN, y: 0.0 }.ok());
+        assert!(!RemoteEvent::Scroll { x: 0.0, y: 900.0 }.ok());
+        assert!(RemoteEvent::Click { button: "left".into(), times: 2 }.ok());
+        assert!(!RemoteEvent::Click { button: "left".into(), times: 200 }.ok());
+        assert!(!RemoteEvent::Key { key: "f13".into() }.ok());
+        assert!(!RemoteEvent::Text { text: "x".repeat(5000) }.ok());
+        assert_eq!(serde_json::from_str::<RemoteEvent>(r#"{"e":"key","key":"enter"}"#).unwrap(), RemoteEvent::Key { key: "enter".into() });
     }
 
     #[test]

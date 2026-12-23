@@ -5,9 +5,9 @@
 use std::path::Path;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use rf_nearby::{BridgeMsg, Config, Nearby, NearbyListener, NetStatus, Offer, Peer, SpeedResult, TransferResult, Visibility};
+use rf_nearby::{BridgeMsg, Config, Nearby, NearbyListener, NetStatus, Offer, Peer, RemoteEvent, SpeedResult, TransferResult, Visibility};
 
 #[derive(Debug)]
 enum Ev {
@@ -19,6 +19,8 @@ enum Ev {
     Paired(#[allow(dead_code)] String, bool),
     Bridge(String, BridgeMsg),
     BridgeSent(Option<String>),
+    Remote(RemoteEvent),
+    RemoteOver(Option<String>),
 }
 
 struct Listener(Mutex<Sender<Ev>>);
@@ -50,6 +52,12 @@ impl NearbyListener for Listener {
     fn status(&self, _: NetStatus) {}
     fn bridge(&self, _peer: String, name: String, msg: BridgeMsg) {
         let _ = self.0.lock().unwrap().send(Ev::Bridge(name, msg));
+    }
+    fn remote(&self, _: String, event: RemoteEvent) {
+        let _ = self.0.lock().unwrap().send(Ev::Remote(event));
+    }
+    fn remote_over(&self, _: String, error: Option<String>) {
+        let _ = self.0.lock().unwrap().send(Ev::RemoteOver(error));
     }
     fn bridge_sent(&self, _: u64, _: String, error: Option<String>) {
         let _ = self.0.lock().unwrap().send(Ev::BridgeSent(error));
@@ -377,7 +385,7 @@ fn only_a_paired_device_is_heard_and_only_with_known_words() {
 
     for msg in [
         BridgeMsg::Battery { percent: 64, charging: false },
-        BridgeMsg::Notify { app: "WhatsApp".into(), title: "Ada".into(), body: "geliyor musun?".into() },
+        BridgeMsg::Notify { app: "WhatsApp".into(), title: "Ada".into(), body: "geliyor musun?".into(), key: "0|com.whatsapp|7".into(), reply: true, actions: vec!["Okundu".into()], kind: "chat".into() },
         BridgeMsg::Command { name: "play_pause".into() },
         BridgeMsg::Download { url: "https://a.test/film.mkv".into() },
     ] {
@@ -394,4 +402,105 @@ fn only_a_paired_device_is_heard_and_only_with_known_words() {
     phone.nearby.bridge_to_address(addr(&pc), pc.nearby.id(), BridgeMsg::Command { name: "shutdown".into() }).unwrap();
     let Ev::BridgeSent(Some(e)) = next(&phone.events) else { panic!() };
     assert!(e.contains("unknown command"), "{e}");
+}
+
+/// Pairs two devices with each other (both users say yes).
+fn pair(a: &Device, b: &Device) {
+    b.nearby.set_visibility(Visibility::Everyone);
+    a.nearby.pair_with_address(addr(b), b.nearby.id()).unwrap();
+    let Ev::Code(pa, ca) = next(&a.events) else { panic!() };
+    let Ev::Code(pb, cb) = next(&b.events) else { panic!() };
+    assert_eq!(ca, cb);
+    a.nearby.confirm_pairing(pa, true);
+    b.nearby.confirm_pairing(pb, true);
+    let Ev::Paired(_, true) = next(&a.events) else { panic!() };
+    let Ev::Paired(_, true) = next(&b.events) else { panic!() };
+}
+
+#[test]
+fn paired_devices_find_each_other_again_without_any_announcement() {
+    let (pc, phone) = (device("PC", true), device("Phone", true));
+    pair(&phone, &pc);
+    // each knows the other's name, what it runs and where it is, though nothing was announced (discovery is off here)
+    for (d, other) in [(&pc, "Phone"), (&phone, "PC")] {
+        let p = d.nearby.peers();
+        assert_eq!(p.len(), 1, "{p:?}");
+        assert_eq!((p[0].name.as_str(), p[0].os.as_str(), p[0].trusted), (other, "test", true));
+    }
+    // so a word goes by the device's id alone, both ways
+    phone.nearby.bridge(pc.nearby.id(), BridgeMsg::Media { title: "Şarkı".into(), artist: "Biri".into(), playing: true }).unwrap();
+    assert!(matches!(next(&pc.events), Ev::Bridge(n, BridgeMsg::Media { .. }) if n == "Phone"));
+    assert!(matches!(next(&phone.events), Ev::BridgeSent(None)));
+    pc.nearby.bridge(phone.nearby.id(), BridgeMsg::Reply { key: "k".into(), text: "geliyorum".into() }).unwrap();
+    assert!(matches!(next(&phone.events), Ev::Bridge(_, BridgeMsg::Reply { .. })));
+    assert!(matches!(next(&pc.events), Ev::BridgeSent(None)));
+    // the phone goes: it leaves the PC's list once a word does not reach it
+    let gone = phone.nearby.id();
+    phone.nearby.stop();
+    pc.nearby.bridge(gone, BridgeMsg::Ring { on: true }).unwrap();
+    assert!(matches!(next(&pc.events), Ev::BridgeSent(Some(_))));
+    assert!(pc.nearby.peers().is_empty());
+}
+
+#[test]
+fn a_fresh_look_keeps_the_paired_device_that_answers_and_drops_the_one_that_does_not() {
+    let (pc, phone) = (device("PC", true), device("Phone", true));
+    pair(&phone, &pc);
+    for _ in 0..3 {
+        phone.nearby.refresh();
+        assert_eq!(phone.nearby.peers().len(), 1, "it stays while it is asked");
+    }
+    // it was asked, and it answered
+    std::thread::sleep(Duration::from_secs(1));
+    assert_eq!(phone.nearby.peers().len(), 1);
+    pc.nearby.stop();
+    phone.nearby.refresh();
+    let end = Instant::now() + Duration::from_secs(15);
+    while !phone.nearby.peers().is_empty() {
+        assert!(Instant::now() < end, "a computer that is off is still listed");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+#[test]
+fn a_phone_is_a_touchpad_only_while_the_pc_allows_it() {
+    let (pc, phone) = (device("PC", true), device("Phone", true));
+    let id = pc.nearby.id();
+    let mv = |x: f32| RemoteEvent::Move { x, y: 0.0 };
+    // a stranger is refused, a paired phone too while the switch is off
+    phone.nearby.remote_to_address(addr(&pc), id.clone(), mv(1.0)).unwrap();
+    assert!(matches!(next(&phone.events), Ev::RemoteOver(Some(_))));
+    pair(&phone, &pc);
+    phone.nearby.remote(id.clone(), mv(1.0)).unwrap();
+    assert!(matches!(next(&phone.events), Ev::RemoteOver(Some(e)) if e.contains("off")));
+    // on: everything arrives, in order, and an event out of bounds does not
+    pc.nearby.set_remote(true);
+    for e in [mv(3.0), RemoteEvent::Click { button: "left".into(), times: 1 }, RemoteEvent::Key { key: "f13".into() }, RemoteEvent::Text { text: "ğüş".into() }] {
+        phone.nearby.remote(id.clone(), e).unwrap();
+    }
+    assert!(matches!(next(&pc.events), Ev::Remote(RemoteEvent::Move { x, .. }) if x == 3.0));
+    assert!(matches!(next(&pc.events), Ev::Remote(RemoteEvent::Click { .. })));
+    assert!(matches!(next(&pc.events), Ev::Remote(RemoteEvent::Text { text }) if text == "ğüş"));
+    // turned off while it runs: the next event ends it
+    pc.nearby.set_remote(false);
+    phone.nearby.remote(id.clone(), mv(1.0)).unwrap();
+    assert!(matches!(next(&pc.events), Ev::RemoteOver(_)));
+    assert!(matches!(next(&phone.events), Ev::RemoteOver(Some(_))));
+}
+
+#[test]
+fn a_device_listens_on_the_same_port_after_a_restart() {
+    let state = tempfile::tempdir().unwrap();
+    let start = || {
+        let (tx, rx) = channel();
+        let dir = state.path().to_string_lossy().to_string();
+        let config = Config { name: "PC".into(), os: "test".into(), state_dir: dir.clone(), inbox: dir, auto_accept_trusted: false, port: 0, discovery: false, everyone_minutes: 0, local_only: true };
+        (Nearby::start(config, Arc::new(Listener(Mutex::new(tx)))).unwrap(), rx)
+    };
+    let (a, _rx) = start();
+    let (id, port) = (a.id(), a.port());
+    a.stop();
+    drop(a);
+    let (b, _rx) = start();
+    assert_eq!((b.id(), b.port()), (id, port));
 }

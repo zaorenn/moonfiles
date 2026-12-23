@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape android:shape="oval"><solid android:color="#FFDB3036" /><size android:width="44dp" android:height="44dp" /></shape></item>
+    <item android:drawable="@drawable/ic_hand" android:bottom="11dp" android:left="11dp" android:right="11dp" android:top="11dp" />
+</layer-list>

@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use anyhow::{Context as _, anyhow, bail};
 
-use crate::proto::{self, Answer, BridgeMsg, Done, FileHeader, Hello, Item, Outcome, PairConfirm, Purpose, SpeedReport};
+use crate::proto::{self, Answer, BridgeMsg, Done, FileHeader, Hello, Item, Outcome, PairConfirm, Purpose, RemoteEvent, SpeedReport};
 use crate::{EstimateSource, Inner, Offer, SpeedResult, TransferResult, Visibility};
 
 /// Files sent at once, each on its own stream.
@@ -290,6 +290,7 @@ pub async fn incoming(inner: Arc<Inner>, incoming: quinn::Incoming, before_hello
         Purpose::Pair => pair(&inner, &conn, &mut ctl_send, &mut ctl_recv, &hello.id, &hello.name, &fp, false).await,
         Purpose::Speed => speed_serve(&inner, &conn, &mut ctl_send, &mut ctl_recv, &hello.id, &fp).await,
         Purpose::Bridge { msg } => bridge_serve(&inner, &conn, &mut ctl_send, &hello, &fp, msg).await,
+        Purpose::Remote => remote_serve(&inner, &conn, &mut ctl_send, &mut ctl_recv, &hello, &fp).await,
     }
 }
 
@@ -302,10 +303,105 @@ async fn bridge_serve(inner: &Arc<Inner>, conn: &quinn::Connection, send: &mut q
     proto::write_frame(send, &Answer { accept: reason.is_none(), reason: reason.map(str::to_string), resume: Vec::new() }).await?;
     let _ = send.finish();
     if reason.is_none() {
-        inner.listener.bridge(hello.id.clone(), hello.name.clone(), msg);
+        inner.reached(&hello.id, &hello.name, &hello.os, conn.remote_address());
+        // (that it is here is all it says)
+        if msg != BridgeMsg::Here {
+            inner.listener.bridge(hello.id.clone(), hello.name.clone(), msg);
+        }
     }
     let _ = tokio::time::timeout(Duration::from_secs(2), conn.closed()).await;
     Ok(())
+}
+
+/// The phone as this PC's touchpad: every frame is checked, and at most [`REMOTE_RATE`] a second are heard, so a phone gone wrong
+/// cannot bury the PC in clicks.
+async fn remote_serve(inner: &Arc<Inner>, conn: &quinn::Connection, send: &mut quinn::SendStream, recv: &mut quinn::RecvStream, hello: &Hello, fp: &str) -> anyhow::Result<()> {
+    let reason = if !inner.trusts(fp) {
+        Some("only a paired device may")
+    } else if !inner.remote_allowed() {
+        Some("remote control is off on that device")
+    } else {
+        None
+    };
+    proto::write_frame(send, &Answer { accept: reason.is_none(), reason: reason.map(str::to_string), resume: Vec::new() }).await?;
+    if reason.is_some() {
+        let _ = send.finish();
+        let _ = tokio::time::timeout(Duration::from_secs(2), conn.closed()).await;
+        return Ok(());
+    }
+    inner.reached(&hello.id, &hello.name, &hello.os, conn.remote_address());
+    let (mut second, mut heard) = (std::time::Instant::now(), 0u32);
+    // (the stream ends with an error too: the phone left the network, or its app was closed)
+    while let Ok(event) = proto::read_frame_within::<RemoteEvent>(recv, 16 << 10).await {
+        // turned off, or unpaired, while it ran: it ends here
+        if !inner.remote_allowed() || !inner.trusts(fp) {
+            conn.close(4u32.into(), b"remote control is off");
+            break;
+        }
+        if second.elapsed() >= Duration::from_secs(1) {
+            (second, heard) = (std::time::Instant::now(), 0);
+        }
+        heard += 1;
+        if heard <= REMOTE_RATE && event.ok() {
+            inner.listener.remote(hello.id.clone(), event);
+        }
+    }
+    inner.listener.remote_over(hello.id.clone(), None);
+    Ok(())
+}
+
+/// Remote control events a second at most (a phone's screen gives 120 at best).
+const REMOTE_RATE: u32 = 400;
+
+/// This side's touchpad: opens one connection to the PC and tells it everything that comes on `events`, until the sender goes or
+/// the PC does. Moves that piled up while the network was slow go as one, so the pointer never lags behind the finger.
+pub async fn remote_send(inner: Arc<Inner>, addrs: Vec<SocketAddr>, peer_id: String, mut events: tokio::sync::mpsc::UnboundedReceiver<RemoteEvent>) -> Result<(), String> {
+    let r = async {
+        let conn = connect(&inner, &addrs, &peer_id).await?;
+        let fp = crate::tls::peer_fingerprint(&conn).ok_or_else(|| anyhow!("the device showed no certificate"))?;
+        anyhow::ensure!(crate::identity::id_of(&fp) == peer_id, "another device answered at that address");
+        anyhow::ensure!(inner.trusts(&fp), "the device is not paired");
+        let (mut send, mut recv) = conn.open_bi().await?;
+        let hello = Hello { proto: proto::PROTOCOL, id: inner.me.id.clone(), name: inner.cfg.name.clone(), os: inner.cfg.os.clone(), purpose: Purpose::Remote };
+        proto::write_frame(&mut send, &hello).await?;
+        let answer: Answer = tokio::time::timeout(CONNECT, proto::read_frame(&mut recv)).await.map_err(|_| anyhow!("no answer from the device"))??;
+        if !answer.accept {
+            conn.close(0u32.into(), b"done");
+            bail!("{}", answer.reason.unwrap_or_else(|| "the device declined".into()));
+        }
+        loop {
+            let first = tokio::select! {
+                e = events.recv() => e,
+                why = conn.closed() => bail!("{why}"),
+            };
+            let Some(first) = first else { break };
+            let mut batch = vec![first];
+            while let Ok(e) = events.try_recv() {
+                push_joined(&mut batch, e);
+            }
+            for e in &batch {
+                proto::write_frame(&mut send, e).await?;
+            }
+        }
+        let _ = send.finish();
+        // (what was written last must arrive before the connection goes)
+        let _ = tokio::time::timeout(Duration::from_secs(1), send.stopped()).await;
+        conn.close(0u32.into(), b"done");
+        anyhow::Ok(())
+    }
+    .await;
+    r.map_err(|e| format!("{e:#}"))
+}
+
+/// Adds an event to those waiting: two moves (or two turns of the wheel) in a row become one. Pure.
+fn push_joined(batch: &mut Vec<RemoteEvent>, e: RemoteEvent) {
+    match (batch.last_mut(), &e) {
+        (Some(RemoteEvent::Move { x, y }), RemoteEvent::Move { x: dx, y: dy }) | (Some(RemoteEvent::Scroll { x, y }), RemoteEvent::Scroll { x: dx, y: dy }) => {
+            *x += dx;
+            *y += dy;
+        }
+        _ => batch.push(e),
+    }
 }
 
 /// Tells a paired device one word; `Ok` once it took it.
@@ -325,6 +421,7 @@ pub async fn bridge_send(inner: Arc<Inner>, addrs: Vec<SocketAddr>, peer_id: Str
         if !answer.accept {
             bail!("{}", answer.reason.unwrap_or_else(|| "the device declined".into()));
         }
+        inner.reached(&crate::identity::id_of(&fp), "", "", conn.remote_address());
         anyhow::Ok(())
     }
     .await;
@@ -973,12 +1070,13 @@ async fn pair(
             false
         }
     };
-    proto::write_frame(send, &PairConfirm { ok: mine }).await?;
+    proto::write_frame(send, &PairConfirm { ok: mine, name: inner.cfg.name.clone(), os: inner.cfg.os.clone() }).await?;
     let theirs: PairConfirm = tokio::time::timeout(DECISION, proto::read_frame(recv)).await.map_err(|_| anyhow!("no answer"))??;
     let _ = send.finish();
     let ok = mine && theirs.ok;
     if ok {
-        inner.trust_device(peer_id, peer_name, fp);
+        inner.trust_device(peer_id, if theirs.name.is_empty() { peer_name } else { &theirs.name }, fp);
+        inner.reached(peer_id, &theirs.name, &theirs.os, conn.remote_address());
     }
     let _ = tokio::time::timeout(Duration::from_secs(2), conn.closed()).await;
     inner.listener.paired(peer_id.to_string(), ok);
@@ -988,6 +1086,15 @@ async fn pair(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn moves_that_piled_up_go_as_one_and_a_click_stays_between_them() {
+        let mut b = vec![RemoteEvent::Move { x: 1.0, y: 0.0 }];
+        push_joined(&mut b, RemoteEvent::Move { x: 2.0, y: 3.0 });
+        push_joined(&mut b, RemoteEvent::Click { button: "left".into(), times: 1 });
+        push_joined(&mut b, RemoteEvent::Move { x: 5.0, y: 5.0 });
+        assert_eq!(b, vec![RemoteEvent::Move { x: 3.0, y: 3.0 }, RemoteEvent::Click { button: "left".into(), times: 1 }, RemoteEvent::Move { x: 5.0, y: 5.0 }]);
+    }
 
     #[test]
     fn taken_names_get_a_number_and_folders_keep_their_inside() {

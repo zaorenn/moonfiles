@@ -137,9 +137,32 @@ only from a **trusted** (paired) device, and only when it passes the receiver's 
 | --- | --- | --- | --- |
 | `clip` | `text` | puts it on the clipboard (and sends what is copied on the PC to the phone) | 1 B to 64 KiB |
 | `battery` | `percent`, `charging` | keeps it in the shared `phone.json`; the dock's island tells of plugging and of a low level | 0 to 100 |
-| `notify` | `app`, `title`, `body` | keeps the newest 20 in `phone.json`; the notch shows them as messages, held during a focus session | 100 / 400 / 4000 B |
+| `notify` | `app`, `title`, `body`, `key`, `reply`, `actions`, `kind` | keeps the newest 20 in `phone.json`; the notch shows them as messages, held during a focus session. `key` is the notification's own name on the phone, `reply` whether it takes a written answer, `actions` its buttons, `kind` is `call` while somebody rings | 100 / 400 / 4000 B; four actions |
+| `gone` | `key` | the notification is over on the phone (read, answered, taken back): it goes from the notch | |
+| `icon` | `pkg`, `data` | keeps the picture of one of the phone's apps in `phone-icons.json`; sent before its first notification | a PNG or WebP of at most 24 KiB, as base64 |
+| `media` | `title`, `artist`, `playing` | the notch shows what the phone plays; an empty title says it plays nothing | |
 | `command` | `name` | presses the key: `play_pause`, `next`, `previous`, `volume_up`, `volume_down`, `mute`, `slide_next`, `slide_previous`; `lock` locks the PC | only these nine |
 | `download` | `url` | MoonGet downloads it into the download folder ("PC'de indir") | `http`/`https`, no spaces, 4 KiB |
 | `note` | `text` | a quick note from the phone goes into MoonNotes (through the launcher, source "Telefon") | 1 B to 64 KiB, not only spaces |
+
+The other way, a PC tells its phone (or another PC):
+
+| `type` | Fields | The phone does |
+| --- | --- | --- |
+| `clip` | `text` | puts it on the clipboard |
+| `reply` | `key`, `text` | answers that notification, as its own reply box would |
+| `act` | `key`, `index` | presses the notification's button |
+| `dismiss` | `key` | puts the notification away |
+| `ring` | `on` | rings loudly, silent mode or not, so that it is found; stops with `on: false` or after half a minute |
+| `player` | `name` | `play_pause`, `next` or `previous` for what it plays |
+| `open` | `url` | offers the page (another PC opens it) |
+| `here` | | nothing: says that the sender is on the network now |
+
+### The phone as a remote
+
+A connection with the purpose `remote` stays open and carries one small JSON event per frame, from a paired device to a PC whose
+owner turned "Phone as a remote" on (it is off at first; else the answer is `accept: false`):
+`{"e":"move","x":3,"y":-2}`, `scroll`, `click` and `hold` (with a button), `text`, and `key` (one of a fixed list). At most 400
+events a second are taken; the PC lets go of every held button when the connection ends.
 
 A phone advertises itself with `os` `android` or `ios`; the PC sends its clipboard only to trusted devices of those kinds.

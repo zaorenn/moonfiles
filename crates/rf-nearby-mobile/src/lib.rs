@@ -16,7 +16,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-use rf_nearby::{BridgeMsg, Config, LinkKind, Nearby, NearbyListener, NetStatus, Offer, Peer, SpeedResult, TransferResult, Visibility};
+use rf_nearby::{BridgeMsg, Config, LinkKind, Nearby, NearbyListener, NetStatus, Offer, Peer, RemoteEvent, SpeedResult, TransferResult, Visibility};
 use serde_json::{Value, json};
 
 /// Events kept for the app at most.
@@ -107,6 +107,12 @@ impl NearbyListener for Listener {
     }
     fn bridge(&self, peer: String, name: String, msg: BridgeMsg) {
         self.0.push(json!({ "ev": "bridge", "peer": peer, "name": name, "msg": msg }));
+    }
+    fn remote(&self, peer: String, event: RemoteEvent) {
+        self.0.push(json!({ "ev": "remote", "peer": peer, "event": event }));
+    }
+    fn remote_over(&self, peer: String, error: Option<String>) {
+        self.0.push(json!({ "ev": "remote_over", "peer": peer, "error": error }));
     }
     fn bridge_sent(&self, id: u64, peer: String, error: Option<String>) {
         self.0.push(json!({ "ev": "bridge_sent", "id": id, "peer": peer, "error": error }));
@@ -222,6 +228,25 @@ impl Core {
                 };
                 json!({ "id": id })
             }
+            // the phone as a touchpad and keyboard: one connection, opened by the first event
+            "remote" => {
+                let event: RemoteEvent = serde_json::from_value(req.get("event").cloned().unwrap_or_default()).map_err(|e| format!("not an event: {e}"))?;
+                nb.remote(s("peer")?, event).map(|_| Value::Null).map_err(e)?
+            }
+            "remote_close" => {
+                nb.remote_close(&s("peer")?);
+                Value::Null
+            }
+            // whether paired devices may move this one's pointer and type on it (a computer's side)
+            "allow_remote" => {
+                nb.set_remote(req.get("is").and_then(Value::as_bool).unwrap_or(false));
+                Value::Null
+            }
+            // "I am here" to every paired device (the network changed, or the app came to the front)
+            "hello" => {
+                nb.hello_all();
+                Value::Null
+            }
             "speed" => json!({ "id": nb.measure_speed(s("peer")?).map_err(e)? }),
             other => return Err(format!("no request \"{other}\"")),
         })
@@ -252,6 +277,16 @@ pub fn pair_link(link: &str) -> Option<(String, String, String)> {
     a.parse::<std::net::SocketAddr>().ok()?;
     let id = id.filter(|i| !i.is_empty() && i.len() <= 128 && i.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))?;
     Some((a, id, n.chars().take(64).collect()))
+}
+
+/// The text of a QR code in a picture given as brightness, a byte a pixel and `stride` bytes a row. Pure.
+pub fn read_qr(luma: &[u8], width: usize, height: usize, stride: usize) -> Option<String> {
+    // (the last row may be without its padding)
+    if stride < width || luma.len() < stride.checked_mul(height.checked_sub(1)?)?.checked_add(width)? {
+        return None;
+    }
+    let mut picture = rqrr::PreparedImage::prepare_from_greyscale(width, height, |x, y| luma[y * stride + x]);
+    picture.detect_grids().iter().find_map(|g| g.decode().ok().map(|(_, text)| text))
 }
 
 fn unescape(v: &str) -> Option<String> {
@@ -339,6 +374,26 @@ mod tests {
         assert_eq!(phone.call(&json!({ "do": "fly" }))["ok"], false);
         pc.stop();
         phone.stop();
+    }
+
+    #[test]
+    fn the_pcs_code_is_read_from_a_camera_picture() {
+        let link = "foolmoon://pair?a=192.168.1.20%3A5555&id=abcdef0123456789&n=Masa%20%C3%BCst%C3%BC";
+        let code = qrcode::QrCode::new(link.as_bytes()).unwrap();
+        let (n, colors) = (code.width(), code.to_colors());
+        // four pixels a module, off the middle of a grey picture whose rows are padded, as a camera's are
+        let (w, h, stride, m) = (640usize, 480usize, 704usize, 6usize);
+        let mut luma = vec![150u8; stride * h];
+        for y in 0..n * m + 48 {
+            for x in 0..n * m + 48 {
+                let (cx, cy) = (x.wrapping_sub(24) / m, y.wrapping_sub(24) / m);
+                let dark = x >= 24 && y >= 24 && cx < n && cy < n && colors[cy * n + cx] == qrcode::Color::Dark;
+                luma[(y + 60) * stride + x + 170] = if dark { 40 } else { 225 };
+            }
+        }
+        assert_eq!(read_qr(&luma, w, h, stride).as_deref(), Some(link));
+        assert_eq!(read_qr(&vec![128; stride * h], w, h, stride), None);
+        assert_eq!(read_qr(&[0; 10], w, h, stride), None, "a picture cut short is no picture");
     }
 
     #[test]

@@ -1,0 +1,162 @@
+package com.foolmoon.bridge
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+
+/** What the notch shows now; the first that is so. */
+private sealed class Shown {
+    data object None : Shown()
+    data class Ring(val by: String) : Shown()
+    data class Code(val digits: String, val name: String) : Shown()
+    data class Pairing(val name: String) : Shown()
+    data class Note(val text: String) : Shown()
+}
+
+/** The phone's own notch: short words, a pairing's digits and "found it" come down from the top edge, as on the computer. */
+@Composable
+fun Notch() {
+    val c = LocalContext.current
+    val v = LocalView.current
+    val note by Bridge.note
+    val code by Bridge.code
+    val pairing by Bridge.pairing
+    val ring by Ringer.by
+    LaunchedEffect(note) {
+        if (note != null) {
+            delay(2600)
+            Bridge.note.value = null
+        }
+    }
+    // a computer that never answers must not leave the notch turning for ever
+    LaunchedEffect(pairing, code) {
+        if (pairing != null && code == null) {
+            delay(20_000)
+            Bridge.pairing.value = null
+            c.say(R.string.paired_no)
+        }
+    }
+    val shown = when {
+        ring != null -> Shown.Ring(ring!!)
+        code != null -> Shown.Code(code!!.second, Bridge.devices.firstOrNull { it.id == code!!.first }?.name ?: pairing.orEmpty())
+        pairing != null -> Shown.Pairing(pairing!!)
+        note != null -> Shown.Note(note!!)
+        else -> Shown.None
+    }
+    val asks = shown is Shown.Code || shown is Shown.Ring
+    LaunchedEffect(asks) { if (asks) tick(v, true) }
+    AnimatedVisibility(asks, enter = fadeIn(), exit = fadeOut()) {
+        Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(remember { MutableInteractionSource() }, null) {})
+    }
+    BackHandler(asks) { if (ring != null) Ringer.stop(c) else Bridge.confirm(false) }
+    Box(Modifier.fillMaxSize().statusBarsPadding().padding(8.dp), contentAlignment = Alignment.TopCenter) {
+        AnimatedVisibility(shown !is Shown.None, enter = slideInVertically(spring(0.68f, 380f)) { -it * 2 } + fadeIn(), exit = slideOutVertically(spring(1f, 500f)) { -it * 2 } + fadeOut()) {
+            val shape = RoundedCornerShape(26.dp)
+            Box(Modifier.widthIn(max = 420.dp).clip(shape).background(Color(0xFF0C0909)).border(1.dp, Color(0x24FFFFFF), shape)) {
+                AnimatedContent(
+                    shown,
+                    transitionSpec = { fadeIn(tween(180, 60)) togetherWith fadeOut(tween(90)) using SizeTransform(clip = true) { _, _ -> spring(0.74f, 420f) } },
+                    contentKey = { it::class },
+                    label = "notch",
+                ) { s ->
+                    when (s) {
+                        is Shown.None -> Box(Modifier.size(120.dp, 36.dp))
+                        is Shown.Note -> T(s.text, Modifier.padding(horizontal = 20.dp, vertical = 12.dp), 14.sp, White, FontWeight.Medium, 3, TextAlign.Center)
+                        is Shown.Pairing -> Row(Modifier.padding(horizontal = 18.dp, vertical = 13.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Spin()
+                            Column {
+                                T(str(R.string.pairing_with, s.name), size = 14.sp, color = White, weight = FontWeight.SemiBold, lines = 1)
+                                T(str(R.string.pairing_text), size = 12.5.sp, color = Pale)
+                            }
+                        }
+                        is Shown.Code -> Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            T(str(R.string.same_code, s.name.ifEmpty { "FoolMoon" }), size = 15.sp, color = White, weight = FontWeight.Medium, align = TextAlign.Center)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                s.digits.forEachIndexed { i, d ->
+                                    if (i == 3) Box(Modifier.size(8.dp, 2.dp).background(Pale, RoundedCornerShape(1.dp)))
+                                    Box(Modifier.size(42.dp, 54.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF211A1B)).border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                                        androidx.compose.material3.Text(d.toString(), color = White, fontSize = 27.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Dark(str(R.string.no), Modifier.weight(1f), false) { Bridge.confirm(false) }
+                                Dark(str(R.string.yes_same), Modifier.weight(1.4f), true) { Bridge.confirm(true) }
+                            }
+                        }
+                        is Shown.Ring -> Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Ico("mobile", 40.dp, White, Color(0xFFFF6B66))
+                            T(str(R.string.ringing_text, s.by), size = 16.sp, color = White, weight = FontWeight.Medium, align = TextAlign.Center)
+                            Dark(str(R.string.found), Modifier.fillMaxWidth(), true) { Ringer.stop(c) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val White = Color(0xFFF5EEEE)
+private val Pale = Color(0xFFB4ACAC)
+
+/** A button on the notch's own black. */
+@Composable
+private fun Dark(text: String, modifier: Modifier, strong: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(15.dp)
+    Box(modifier.press(onClick = onClick).clip(shape).background(if (strong) Color(0xFFDB3036) else Color(0xFF241D1E)).border(1.dp, Color(0x24FFFFFF), shape).padding(vertical = 13.dp, horizontal = 12.dp), contentAlignment = Alignment.Center) {
+        T(text, size = 14.5.sp, color = White, weight = FontWeight.SemiBold, align = TextAlign.Center)
+    }
+}
+
+@Composable
+fun Spin(color: Color = Color(0xFFFF6B66)) {
+    val a by rememberInfiniteTransition(label = "spin").animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "spin")
+    Canvas(Modifier.size(20.dp)) { drawArc(color, a, 250f, false, style = Stroke(2.4.dp.toPx(), cap = StrokeCap.Round)) }
+}

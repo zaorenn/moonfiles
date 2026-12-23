@@ -12,8 +12,8 @@ android {
         applicationId = "com.foolmoon.bridge"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         // the Rust core (crates/rf-nearby-mobile, libmoonbridge.so) is built into src/main/jniLibs by build-core.mjs
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
@@ -39,6 +39,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.animation:animation")
 }
 
 // one version of each family in the whole graph (the newer ones Compose's BOM is tested with)

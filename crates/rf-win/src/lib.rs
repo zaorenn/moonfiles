@@ -110,6 +110,8 @@ pub mod preview_host;
 pub mod props;
 pub mod propcols;
 pub mod recycle;
+pub mod alive;
+pub mod remote_input;
 pub mod recycle_settings;
 pub mod search;
 pub mod runcmd;

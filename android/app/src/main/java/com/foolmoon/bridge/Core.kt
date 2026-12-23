@@ -23,4 +23,7 @@ object Core {
 
     /** `{"address","id","name"}` from the PC's QR link, or null. */
     @JvmStatic external fun pairLink(link: String): String?
+
+    /** The text of a QR code in a picture's brightness (a byte a pixel, [stride] bytes a row), or null. */
+    @JvmStatic external fun readQr(luma: ByteArray, width: Int, height: Int, stride: Int): String?
 }

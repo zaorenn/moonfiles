@@ -28,6 +28,8 @@ use crate::theme::{self, Palette};
 const EVERYONE_MINUTES: u32 = 10;
 /// An unanswered question goes away a little after the other side stops waiting (the crate waits three minutes).
 const QUESTION_LIFE: Duration = Duration::from_secs(185);
+/// How long the notch has a question for itself.
+const NOTCH_ASKS: Duration = Duration::from_secs(25);
 const WINDOW_W: f32 = 380.;
 const WINDOW_H: f32 = 176.;
 
@@ -45,8 +47,12 @@ enum Ev {
     /// A click on one of our toasts: its argument (`ferry:yes:<key>`, `ferry:no:<key>`, `ferry:show:<key>`, `ferry:open:<path>`).
     Toast(String),
     Speed(String, SpeedResult),
-    /// Ay Köprüsü: a paired phone said something (`phone.rs`).
-    Bridge(String, rf_nearby::BridgeMsg),
+    /// Ay Köprüsü: a paired device (its id, its name) said something (`phone.rs`).
+    Bridge(String, String, rf_nearby::BridgeMsg),
+    /// A word this PC told was taken, or why not.
+    Told(u64, Option<String>),
+    /// The notch asked for something (`phone-out.json`).
+    Wish(crate::phone::Wish),
 }
 
 struct Listener(mpsc::UnboundedSender<Ev>);
@@ -82,8 +88,17 @@ impl NearbyListener for Listener {
     fn status(&self, status: NetStatus) {
         let _ = self.0.unbounded_send(Ev::Status(status));
     }
-    fn bridge(&self, _peer: String, name: String, msg: rf_nearby::BridgeMsg) {
-        let _ = self.0.unbounded_send(Ev::Bridge(name, msg));
+    fn bridge(&self, peer: String, name: String, msg: rf_nearby::BridgeMsg) {
+        let _ = self.0.unbounded_send(Ev::Bridge(peer, name, msg));
+    }
+    fn bridge_sent(&self, id: u64, _peer: String, error: Option<String>) {
+        let _ = self.0.unbounded_send(Ev::Told(id, error));
+    }
+    fn remote(&self, _peer: String, event: rf_nearby::RemoteEvent) {
+        crate::phone::remote(event);
+    }
+    fn remote_over(&self, _peer: String, _error: Option<String>) {
+        crate::phone::remote_over();
     }
 }
 
@@ -141,6 +156,10 @@ pub struct Ferry {
     /// away (issue 398: pairing again within three minutes, the panel went at the first try's end).
     asked: HashMap<String, u64>,
     next_ask: u64,
+    /// The notch's wishes on their way: the word's (or the transfer's) number here, and the wish's id.
+    wished: HashMap<u64, String>,
+    /// The PC's pairing link as last written into `phone.json`.
+    link: String,
 }
 
 /// Settings > Ferry on screen, in `window`, last drawn at `seen`; `restore` is the visibility to go back to when it goes.
@@ -160,6 +179,7 @@ impl Global for Ferry {}
 /// At start, in the main process only: Ferry follows the settings from here on ([`apply`], called by every settings change).
 pub fn init(cx: &mut App) {
     let (tx, mut rx) = mpsc::unbounded::<Ev>();
+    follow_wishes(tx.clone());
     cx.set_global(Ferry { events: Some(tx), ..Default::default() });
     cx.spawn(async move |cx| {
         while let Some(ev) = rx.next().await {
@@ -199,6 +219,145 @@ pub fn apply(cx: &mut App) {
     {
         n.set_visibility(vis);
     }
+    if let Some(n) = &cx.global::<Ferry>().nearby {
+        n.set_remote(cx.global::<Settings>().ferry_remote);
+    }
+    tell_family(cx);
+}
+
+/// Ferry's state for the family, in `phone.json`: whether it runs, the link its QR code carries, the paired devices and which of
+/// them are here now. Written only when it changed.
+fn tell_family(cx: &mut App) {
+    let s = cx.global::<Settings>();
+    let (name, remote) = (name_of(s), s.ferry_remote);
+    let f = cx.global::<Ferry>();
+    let Some(n) = f.nearby.clone() else {
+        let why = f.problem.clone();
+        crate::phone::keep(move |mut m| {
+            m.insert("ferry".into(), serde_json::json!({ "on": false, "problem": why }));
+            m.remove("devices");
+            m
+        });
+        return;
+    };
+    let here: std::collections::HashSet<String> = f.peers.iter().map(|p| p.id.clone()).collect();
+    let nearby: Vec<serde_json::Value> = f.peers.iter().filter(|p| !p.trusted).map(|p| serde_json::json!({ "id": p.id, "name": p.name, "os": p.os })).collect();
+    let devices: Vec<serde_json::Value> = n
+        .trusted()
+        .iter()
+        .map(|p| {
+            let seen = f.peers.iter().find(|s| s.id == p.id);
+            serde_json::json!({ "id": p.id, "name": p.name, "os": seen.map_or(&p.os, |s| &s.os), "here": here.contains(&p.id) })
+        })
+        .collect();
+    let link = crate::phone::lan_address().map(|ip| crate::phone::pair_link(&std::net::SocketAddr::new(ip, n.port()).to_string(), &n.id(), &name)).unwrap_or_default();
+    let pid = std::process::id();
+    // drawn by whoever shows it: a row of the code is a row of 0s and 1s
+    let qr: Vec<String> = crate::phone::qr_rows(&link).unwrap_or_default().iter().map(|r| r.iter().map(|&d| if d { '1' } else { '0' }).collect()).collect();
+    let asks: Vec<serde_json::Value> = cx
+        .global::<Ferry>()
+        .questions
+        .iter()
+        .map(|q| {
+            let (title, lines, code, no, yes) = texts(q);
+            let kind = if matches!(q, Question::Pair { .. }) { "pair" } else { "offer" };
+            serde_json::json!({ "key": q.key(), "kind": kind, "title": title, "lines": lines, "code": code, "no": no, "yes": yes })
+        })
+        .collect();
+    cx.global_mut::<Ferry>().link = link.clone();
+    crate::phone::keep(move |mut m| {
+        m.insert("ferry".into(), serde_json::json!({ "on": true, "name": name, "link": link, "qr": qr, "asks": asks, "remote": remote, "pid": pid }));
+        m.insert("devices".into(), devices.into());
+        m.insert("nearby".into(), nearby.into());
+        m
+    });
+}
+
+/// Watches `phone-out.json`: what the notch asks for is taken out of it and done here.
+fn follow_wishes(tx: mpsc::UnboundedSender<Ev>) {
+    let look = move || {
+        let path = foolmoon_core::shared::path("phone-out.json");
+        if !path.is_file() {
+            return;
+        }
+        let mut found = Vec::new();
+        let _ = foolmoon_core::shared::update(&path, |m| {
+            found = crate::phone::wishes(m, foolmoon_core::shared::now_ms());
+            m.remove("words").is_some_and(|w| w.as_array().is_some_and(|a| !a.is_empty()))
+        });
+        for w in found {
+            let _ = tx.unbounded_send(Ev::Wish(w));
+        }
+    };
+    look();
+    match foolmoon_core::shared::watch(&["phone-out.json"], move |_| look()) {
+        Ok(w) => std::mem::forget(w),
+        Err(e) => log::warn!("ferry: the notch's words are not followed: {e}"),
+    }
+}
+
+/// Does what the notch asked, and says in `phone.json` how it went (at once when it could not begin, else when the device answered).
+fn grant(w: crate::phone::Wish, cx: &mut App) {
+    use crate::phone::Want;
+    let answer = |id: String, error: Option<String>| crate::phone::keep(move |m| crate::phone::with_answer(m, &id, error.as_deref(), foolmoon_core::shared::now_ms()));
+    if let Want::Do(what) = &w.what {
+        match what.as_str() {
+            "on" => settings::update(cx, |s| s.ferry_enabled = true),
+            "off" => settings::update(cx, |s| s.ferry_enabled = false),
+            "everyone" => settings::update(cx, |s| s.ferry_visibility = FerryVisibility::Everyone),
+            "remote_on" => settings::update(cx, |s| s.ferry_remote = true),
+            "remote_off" => settings::update(cx, |s| s.ferry_remote = false),
+            "refresh" => {
+                if let Some(n) = cx.global::<Ferry>().nearby.clone() {
+                    n.refresh();
+                    n.hello_all();
+                }
+            }
+            "pair" => pair(w.peer.clone(), cx),
+            "forget" => {
+                if let Some(n) = cx.global::<Ferry>().nearby.clone() {
+                    let _ = n.forget(w.peer.clone());
+                    tell_family(cx);
+                }
+            }
+            // a question answered on the notch or on its device page ("yes:pair-…")
+            other => {
+                let Some((yes, key)) = other.split_once(':').filter(|(a, _)| matches!(*a, "yes" | "no")) else { return answer(w.id, Some("unknown".into())) };
+                let Some(q) = cx.global::<Ferry>().questions.iter().find(|q| q.key() == key).cloned() else { return answer(w.id, Some("over".into())) };
+                self::answer(&q, yes == "yes", cx);
+            }
+        }
+        return answer(w.id, None);
+    }
+    let f = cx.global::<Ferry>();
+    let Some(n) = f.nearby.clone() else { return answer(w.id, Some("off".into())) };
+    let to: Vec<Peer> = if w.peer.is_empty() { f.peers.iter().filter(|p| p.trusted && (p.os == "android" || p.os == "ios")).cloned().collect() } else { vec![Peer { id: w.peer.clone(), name: f.peers.iter().find(|p| p.id == w.peer).map(|p| p.name.clone()).unwrap_or_default(), ..Default::default() }] };
+    if to.is_empty() {
+        return answer(w.id, Some("nobody".into()));
+    }
+    for p in to {
+        let sent = match &w.what {
+            Want::Word(m) => n.bridge(p.id.clone(), m.clone()),
+            Want::Files(paths) => n.send(p.id.clone(), paths.clone()),
+            Want::Do(_) => return,
+        };
+        match sent {
+            Ok(id) => {
+                if matches!(w.what, Want::Files(_)) {
+                    track(cx, id, format!("{}: {}", t!("Ferry ile gönderiliyor"), p.name), None);
+                }
+                cx.global_mut::<Ferry>().wished.insert(id, w.id.clone());
+            }
+            Err(e) => answer(w.id.clone(), Some(e.to_string())),
+        }
+    }
+}
+
+/// The device answered a word (or took the files) the notch sent: the notch is told.
+fn granted(id: u64, error: Option<String>, cx: &mut App) {
+    if let Some(wish) = cx.global_mut::<Ferry>().wished.remove(&id) {
+        crate::phone::keep(move |m| crate::phone::with_answer(m, &wish, error.as_deref(), foolmoon_core::shared::now_ms()));
+    }
 }
 
 fn start(w: Started, cx: &mut App) {
@@ -223,6 +382,10 @@ fn start(w: Started, cx: &mut App) {
             f.problem = None;
             watch_link(cx);
             follow_for_phones(cx);
+            // the paired devices that the network does not announce here hear of this PC all the same
+            if let Some(n) = cx.global::<Ferry>().nearby.clone() {
+                n.hello_all();
+            }
         }
         Err(e) => {
             log::warn!("ferry: cannot start: {e}");
@@ -294,6 +457,7 @@ fn on_event(ev: Ev, cx: &mut App) {
     match ev {
         Ev::Peers(peers) => {
             cx.global_mut::<Ferry>().peers = peers;
+            tell_family(cx);
             cx.refresh_windows();
         }
         Ev::Offer(offer) => ask(Question::Offer(offer), cx),
@@ -309,6 +473,7 @@ fn on_event(ev: Ev, cx: &mut App) {
             }
         }
         Ev::Finished(transfer, result) => {
+            granted(transfer, if result.ok { None } else { Some(result.error.clone().unwrap_or_else(|| "cancelled".into())) }, cx);
             let from = cx.global_mut::<Ferry>().incoming.remove(&transfer);
             if let Some(from) = from
                 && result.ok
@@ -320,7 +485,9 @@ fn on_event(ev: Ev, cx: &mut App) {
             }
         }
         Ev::Toast(arg) => on_toast(&arg, cx),
-        Ev::Bridge(name, msg) => crate::phone::take(&name, msg, cx),
+        Ev::Bridge(peer, name, msg) => crate::phone::take(&peer, &name, msg, cx),
+        Ev::Told(id, error) => granted(id, error, cx),
+        Ev::Wish(w) => grant(w, cx),
         Ev::Speed(peer, result) => {
             let f = cx.global_mut::<Ferry>();
             f.measuring.remove(&peer);
@@ -430,10 +597,12 @@ fn failure_text(error: Option<&str>) -> String {
 /// Asks: in a toast with the answers as its buttons (the installed app), else in the window.
 fn ask(q: Question, cx: &mut App) {
     let key = q.key();
-    let toasted = toast_question(&q, cx);
+    // FoolMoon's notch asks it: one question on the screen is enough. Not answered there in a while (a game hides the notch), it is asked here too.
+    let notch = crate::phone::notch_listens();
+    let toasted = notch || toast_question(&q, cx);
     let f = cx.global_mut::<Ferry>();
     f.questions.retain(|x| x.key() != key);
-    f.questions.push(q);
+    f.questions.push(q.clone());
     if toasted {
         f.in_toast.insert(key.clone());
     }
@@ -441,6 +610,20 @@ fn ask(q: Question, cx: &mut App) {
     let this = f.next_ask;
     f.asked.insert(key.clone(), this);
     sync_window(cx);
+    tell_family(cx);
+    if notch {
+        let key = key.clone();
+        cx.spawn(async move |cx| {
+            cx.background_executor().timer(NOTCH_ASKS).await;
+            cx.update(|cx| {
+                if cx.has_global::<Ferry>() && cx.global::<Ferry>().asked.get(&key) == Some(&this) && !toast_question(&q, cx) {
+                    cx.global_mut::<Ferry>().in_toast.remove(&key);
+                    sync_window(cx);
+                }
+            });
+        })
+        .detach();
+    }
     // the other side stops waiting after three minutes: the question goes with it (only this asking of it)
     cx.spawn(async move |cx| {
         cx.background_executor().timer(QUESTION_LIFE).await;
@@ -480,6 +663,7 @@ fn forget_question(key: &str, cx: &mut App) {
         rf_win::toast_post::remove(crate::installer::APP_ID, key);
     }
     sync_window(cx);
+    tell_family(cx);
 }
 
 /// What a question says: its title, its lines, a pairing's code, and its two answers.
@@ -982,6 +1166,15 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         switch("ferry-auto", p, auto, move |_, cx| settings::update(cx, |s| s.ferry_auto_accept_trusted = !auto)),
     ));
 
+    let remote = s.ferry_remote;
+    v.push(card(
+        p,
+        L::MousePointer2,
+        t!("Telefon dokunmatik yüzey ve klavye olsun"),
+        Some(t!("Eşleştirdiğiniz telefon bu bilgisayarın imlecini oynatır ve yazı yazar. Kapalıyken yalnızca ortam tuşları, sunum ve kilitleme çalışır.")),
+        switch("ferry-remote", p, remote, move |_, cx| settings::update(cx, |s| s.ferry_remote = !remote)),
+    ));
+
     // Ay Köprüsü: the phone's camera reads this and opens the FoolMoon app, which asks to pair (the six digits are compared as always)
     if let Some(n) = nearby.as_ref()
         && let Some(ip) = crate::phone::lan_address()
@@ -1183,8 +1376,11 @@ fn measure(peer_id: String, cx: &mut App) {
 /// change only). Read every 30 seconds, off the UI thread: one routing-table look and one interface row.
 fn watch_link(cx: &mut App) {
     cx.spawn(async move |cx| {
+        let mut address = crate::phone::lan_address();
         loop {
-            let link = cx.background_executor().spawn(async { rf_win::network::lan_link() }).await;
+            let (link, now_at) = cx.background_executor().spawn(async { (rf_win::network::lan_link(), crate::phone::lan_address()) }).await;
+            let moved = now_at != address && now_at.is_some();
+            address = now_at;
             let running = cx.update(|cx| {
                 let Some(n) = cx.has_global::<Ferry>().then(|| cx.global::<Ferry>().nearby.clone()).flatten() else { return false };
                 let (kind, mbps) = match link {
@@ -1194,6 +1390,12 @@ fn watch_link(cx: &mut App) {
                     None => (LinkKind::Unknown, 0),
                 };
                 n.set_link(kind, mbps);
+                if moved {
+                    // another network (or it came back): the devices are looked for again, and told where this PC is now
+                    n.refresh();
+                    n.hello_all();
+                    tell_family(cx);
+                }
                 true
             });
             if !running {

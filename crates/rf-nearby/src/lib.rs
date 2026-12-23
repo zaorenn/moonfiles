@@ -21,7 +21,7 @@ mod trust;
 use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// Incoming connections that may wait for their hello at the same time (see the accept loop).
@@ -29,11 +29,14 @@ const MAX_BEFORE_HELLO: usize = 16;
 
 use tokio::sync::oneshot;
 
-pub use proto::{BridgeMsg, COMMANDS};
+pub use proto::{BridgeMsg, COMMANDS, MAX_ACTIONS, PLAYER, REMOTE_BUTTONS, REMOTE_KEYS, RemoteEvent};
 pub use transfer::PART;
 
 /// A speed estimated from the two devices' links is shown this much of what the links' rates give (15% less).
 const LINK_MARGIN: f64 = 0.85;
+
+/// In the state folder: the port this device listened on last.
+const PORT_FILE: &str = "port";
 
 /// Offers waiting for the user at once, from all devices together (one each).
 const MAX_WAITING_OFFERS: usize = 4;
@@ -173,6 +176,14 @@ pub trait NearbyListener: Send + Sync {
     fn bridge(&self, peer: String, name: String, msg: BridgeMsg) {
         let _ = (peer, name, msg);
     }
+    /// A paired phone's touchpad or keyboard says this (only while [`Nearby::set_remote`] allows it; checked, never too many).
+    fn remote(&self, peer: String, event: RemoteEvent) {
+        let _ = (peer, event);
+    }
+    /// A remote control ended: the one [`Nearby::remote`] held (with the reason when it broke), or a phone's on this device.
+    fn remote_over(&self, peer: String, error: Option<String>) {
+        let _ = (peer, error);
+    }
     /// A word told with [`Nearby::bridge`] was taken (`error` is `None`) or not.
     fn bridge_sent(&self, id: u64, peer: String, error: Option<String>) {
         let _ = (id, peer, error);
@@ -205,7 +216,22 @@ impl Nearby {
         let client = tls::client_config(&me).map_err(net)?;
         let endpoint = {
             let _guard = rt.enter();
-            quinn::Endpoint::server(server, SocketAddr::from((if config.local_only { [127, 0, 0, 1] } else { [0, 0, 0, 0] }, config.port))).map_err(|e| NearbyError::Network(e.to_string()))?
+            let ip = if config.local_only { [127, 0, 0, 1] } else { [0, 0, 0, 0] };
+            let listen = |port: u16| quinn::Endpoint::server(server.clone(), SocketAddr::from((ip, port)));
+            // the port of the last run again when it is free: the paired devices know this one by it
+            let kept = dir.join(PORT_FILE);
+            let last = if config.port == 0 { std::fs::read_to_string(&kept).ok().and_then(|p| p.trim().parse::<u16>().ok()).filter(|p| *p >= 1024) } else { None };
+            let ep = match last.and_then(|p| listen(p).ok()) {
+                Some(e) => e,
+                None => listen(config.port).map_err(|e| NearbyError::Network(e.to_string()))?,
+            };
+            if let Ok(a) = ep.local_addr()
+                && config.port == 0
+                && last != Some(a.port())
+            {
+                let _ = std::fs::write(&kept, a.port().to_string());
+            }
+            ep
         };
         let inner = Arc::new(Inner {
             trust: Mutex::new(trust::TrustStore::load(&dir)),
@@ -223,6 +249,9 @@ impl Nearby {
             cancelled: Mutex::new(HashSet::new()),
             next: AtomicU64::new(1),
             discovery: Mutex::new(None),
+            rt: rt.handle().clone(),
+            remote_ok: AtomicBool::new(false),
+            remotes: Mutex::new(HashMap::new()),
             cfg: config,
             me,
             listener,
@@ -308,8 +337,19 @@ impl Nearby {
     /// Looks for the devices again now and announces this one again: the list starts over and fills as they answer (for a device
     /// that came up and was missed). Discovery otherwise runs all the time; nothing to do without it.
     pub fn refresh(&self) {
-        self.inner.peers.lock().unwrap_or_else(|e| e.into_inner()).clear();
+        // the paired ones stay while they are asked: taken away and found again a moment later, a phone's screen said "looking for
+        // the computer" at every look, and in a network that keeps announcements back it never found it again
+        let kept: Vec<String> = {
+            let trust = self.inner.trust.lock().unwrap_or_else(|e| e.into_inner());
+            let mut peers = self.inner.peers.lock().unwrap_or_else(|e| e.into_inner());
+            peers.retain(|id, _| trust.devices().iter().any(|d| d.id == *id));
+            peers.values_mut().for_each(|s| s.by_contact = true);
+            peers.keys().cloned().collect()
+        };
         self.inner.notify_peers();
+        for id in kept {
+            self.inner.clone().ask_here(id);
+        }
         if let Some(d) = self.inner.discovery.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
             && let Err(e) = d.browse_again(Arc::downgrade(&self.inner))
         {
@@ -331,6 +371,7 @@ impl Nearby {
             .map(|d| Peer {
                 id: d.id.clone(),
                 name: d.name.clone(),
+                os: d.os.clone(),
                 trusted: true,
                 estimate_bps: d.speed_bps,
                 estimate_source: match (d.speed_bps, d.speed_measured) {
@@ -445,9 +486,81 @@ impl Nearby {
         let inner = self.inner.clone();
         self.spawn(async move {
             let r = transfer::bridge_send(inner.clone(), addrs, peer_id.clone(), msg).await;
+            if r.is_err() {
+                inner.contact_lost(&peer_id);
+            }
             inner.listener.bridge_sent(id, peer_id, r.err());
         });
         id
+    }
+
+    /// Whether a paired phone may move this device's pointer and type on it. Off until the app says otherwise; turning it off ends
+    /// the one that runs.
+    pub fn set_remote(&self, allowed: bool) {
+        self.inner.remote_ok.store(allowed, Ordering::Relaxed);
+    }
+
+    /// This device as `peer_id`'s touchpad and keyboard: the first event opens the connection, the later ones go over it.
+    /// [`remote_close`](Self::remote_close) ends it.
+    pub fn remote(&self, peer_id: String, event: RemoteEvent) -> Result<(), NearbyError> {
+        let mut held = self.inner.remotes.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, tx)) = held.get(&peer_id)
+            && tx.send(event.clone()).is_ok()
+        {
+            return Ok(());
+        }
+        let addrs = self.inner.addrs_of(&peer_id).ok_or_else(|| NearbyError::UnknownPeer(peer_id.clone()))?;
+        self.open_remote(&mut held, addrs, peer_id, event);
+        Ok(())
+    }
+
+    /// [`remote`](Self::remote) with a device at an address (`host:port`).
+    pub fn remote_to_address(&self, address: String, peer_id: String, event: RemoteEvent) -> Result<(), NearbyError> {
+        let addr: SocketAddr = address.parse().map_err(|_| NearbyError::UnknownPeer(address.clone()))?;
+        let mut held = self.inner.remotes.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, tx)) = held.get(&peer_id)
+            && tx.send(event.clone()).is_ok()
+        {
+            return Ok(());
+        }
+        self.open_remote(&mut held, vec![addr], peer_id, event);
+        Ok(())
+    }
+
+    fn open_remote(&self, held: &mut HashMap<String, RemoteHeld>, addrs: Vec<SocketAddr>, peer_id: String, first: RemoteEvent) {
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        let _ = tx.send(first);
+        let ticket = self.inner.next_id();
+        held.insert(peer_id.clone(), (ticket, tx));
+        let inner = self.inner.clone();
+        self.spawn(async move {
+            let r = transfer::remote_send(inner.clone(), addrs, peer_id.clone(), rx).await;
+            {
+                let mut held = inner.remotes.lock().unwrap_or_else(|e| e.into_inner());
+                // (a newer one with the same device stays)
+                if held.get(&peer_id).is_some_and(|(t, _)| *t == ticket) {
+                    held.remove(&peer_id);
+                }
+            }
+            inner.listener.remote_over(peer_id, r.err());
+        });
+    }
+
+    /// Ends the remote control of `peer_id`, after what was said so far.
+    pub fn remote_close(&self, peer_id: &str) {
+        self.inner.remotes.lock().unwrap_or_else(|e| e.into_inner()).remove(peer_id);
+    }
+
+    /// Tells every paired device that has an address and is not listed now that this one is here (after this device changed its
+    /// network, or in a network that keeps the announcements back). Quiet: a device that is off does not answer, and that is all.
+    pub fn hello_all(&self) {
+        let known: Vec<String> = {
+            let trust = self.inner.trust.lock().unwrap_or_else(|e| e.into_inner());
+            trust.devices().iter().filter(|d| d.address.parse::<SocketAddr>().is_ok()).map(|d| d.id.clone()).collect()
+        };
+        for id in known {
+            self.inner.clone().ask_here(id);
+        }
     }
 
     /// [`pair`](Self::pair) with a device at an address (`host:port`).
@@ -506,6 +619,9 @@ impl Drop for Nearby {
     }
 }
 
+/// A remote control this side holds: which one it is, and where its events go.
+type RemoteHeld = (u64, tokio::sync::mpsc::UnboundedSender<RemoteEvent>);
+
 /// What was seen with a device in this run.
 #[derive(Clone, Copy)]
 pub(crate) struct Known {
@@ -537,6 +653,8 @@ pub(crate) fn crossing_winner(me: &str, peer: &str, outgoing: bool) -> bool {
 
 /// The state the runtime's tasks share.
 pub(crate) struct Inner {
+    /// To start a task from a thread that is not one of the runtime's.
+    rt: tokio::runtime::Handle,
     pub(crate) cfg: Config,
     pub(crate) me: identity::Identity,
     pub(crate) listener: Arc<dyn NearbyListener>,
@@ -564,6 +682,10 @@ pub(crate) struct Inner {
     cancelled: Mutex<HashSet<u64>>,
     next: AtomicU64,
     discovery: Mutex<Option<discovery::Discovery>>,
+    /// [`Nearby::set_remote`].
+    remote_ok: AtomicBool,
+    /// The remote controls this side holds, by device.
+    remotes: Mutex<HashMap<String, RemoteHeld>>,
 }
 
 impl Inner {
@@ -675,11 +797,69 @@ impl Inner {
         self.cancelled.lock().unwrap_or_else(|e| e.into_inner()).contains(&tid)
     }
 
+    /// Where to reach a device: what it announced, else (a paired one) where it was last spoken with.
     pub(crate) fn addrs_of(&self, peer_id: &str) -> Option<Vec<SocketAddr>> {
-        let peers = self.peers.lock().unwrap_or_else(|e| e.into_inner());
-        let s = peers.get(peer_id)?;
         let v6 = self.endpoint.local_addr().is_ok_and(|a| a.is_ipv6());
-        Some(usable_addrs(&s.addrs, s.port, v6))
+        let seen = self.peers.lock().unwrap_or_else(|e| e.into_inner()).get(peer_id).map(|s| usable_addrs(&s.addrs, s.port, v6));
+        if let Some(a) = seen {
+            return Some(a);
+        }
+        let t = self.trust.lock().unwrap_or_else(|e| e.into_inner());
+        let a: SocketAddr = t.devices().iter().find(|d| d.id == peer_id)?.address.parse().ok()?;
+        (v6 || a.is_ipv4()).then(|| vec![a])
+    }
+
+    pub(crate) fn remote_allowed(&self) -> bool {
+        self.remote_ok.load(Ordering::Relaxed)
+    }
+
+    /// A paired device was spoken with at `addr` (its certificate proved it): kept for the next time, and listed when it is not
+    /// announced here.
+    pub(crate) fn reached(&self, id: &str, name: &str, os: &str, addr: SocketAddr) {
+        // (what it did not say this time, it said before)
+        let (name, os) = {
+            let mut t = self.trust.lock().unwrap_or_else(|e| e.into_inner());
+            if let Err(e) = t.set_contact(id, name, os, &addr.to_string()) {
+                log::warn!("nearby: cannot keep where a device is: {e}");
+            }
+            t.devices().iter().find(|d| d.id == id).map(|d| (d.name.clone(), d.os.clone())).unwrap_or_else(|| (name.to_string(), os.to_string()))
+        };
+        let news = {
+            let mut peers = self.peers.lock().unwrap_or_else(|e| e.into_inner());
+            match peers.get(id) {
+                Some(s) if !s.by_contact || (s.addrs == [addr.ip()] && s.port == addr.port()) => false,
+                _ => {
+                    let seen = discovery::Seen {
+                        id: id.to_string(),
+                        name,
+                        os,
+                        proto: proto::PROTOCOL,
+                        vis: "trusted".into(),
+                        addrs: vec![addr.ip()],
+                        port: addr.port(),
+                        link_kind: LinkKind::Unknown,
+                        link_mbps: 0,
+                        by_contact: true,
+                    };
+                    peers.insert(id.to_string(), seen);
+                    true
+                }
+            }
+        };
+        if news {
+            self.notify_peers();
+        }
+    }
+
+    /// A device listed only because it had spoken did not answer: it is not here any more.
+    pub(crate) fn contact_lost(&self, id: &str) {
+        let gone = {
+            let mut peers = self.peers.lock().unwrap_or_else(|e| e.into_inner());
+            peers.get(id).is_some_and(|s| s.by_contact) && peers.remove(id).is_some()
+        };
+        if gone {
+            self.notify_peers();
+        }
     }
 
     pub(crate) fn peer_seen(&self, seen: discovery::Seen) {
@@ -690,10 +870,52 @@ impl Inner {
         self.notify_peers();
     }
 
-    pub(crate) fn peer_gone(&self, id: &str) {
+    pub(crate) fn peer_gone(self: &Arc<Self>, id: &str) {
+        // (a phone that sleeps between two announcements is not gone: a paired device is asked first)
+        let paired = {
+            let trust = self.trust.lock().unwrap_or_else(|e| e.into_inner());
+            trust.devices().iter().any(|d| d.id == id)
+        };
+        if paired && let Some(s) = self.peers.lock().unwrap_or_else(|e| e.into_inner()).get_mut(id) {
+            s.by_contact = true;
+        }
+        if paired {
+            self.clone().ask_here(id.to_string());
+            return;
+        }
         if self.peers.lock().unwrap_or_else(|e| e.into_inner()).remove(id).is_some() {
             self.notify_peers();
         }
+    }
+
+    /// Asks a paired device whether it is here, at every address known for it; twice, since a phone may sleep through the first
+    /// time. One that does not answer leaves the list (when only its earlier word kept it there).
+    pub(crate) fn ask_here(self: Arc<Self>, id: String) {
+        let rt = self.rt.clone();
+        rt.spawn(async move {
+            for again in [true, false] {
+                let mut addrs = self.addrs_of(&id).unwrap_or_default();
+                let last = {
+                    let t = self.trust.lock().unwrap_or_else(|e| e.into_inner());
+                    t.devices().iter().find(|d| d.id == id).and_then(|d| d.address.parse::<SocketAddr>().ok())
+                };
+                if let Some(a) = last
+                    && !addrs.contains(&a)
+                {
+                    addrs.push(a);
+                }
+                if addrs.is_empty() {
+                    break;
+                }
+                if transfer::bridge_send(self.clone(), addrs, id.clone(), BridgeMsg::Here).await.is_ok() {
+                    return;
+                }
+                if again {
+                    tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+                }
+            }
+            self.contact_lost(&id);
+        });
     }
 
     fn peer_list(&self) -> Vec<Peer> {

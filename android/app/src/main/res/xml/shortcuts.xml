@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="clip" android:enabled="true" android:icon="@drawable/sc_clip" android:shortcutShortLabel="@string/send_clip">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.foolmoon.bridge" android:targetClass="com.foolmoon.bridge.ClipActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="remote" android:enabled="true" android:icon="@drawable/sc_remote" android:shortcutShortLabel="@string/tab_remote">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.foolmoon.bridge" android:targetClass="com.foolmoon.bridge.MainActivity">
+            <extra android:name="tab" android:value="remote" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="files" android:enabled="true" android:icon="@drawable/sc_files" android:shortcutShortLabel="@string/tab_files">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.foolmoon.bridge" android:targetClass="com.foolmoon.bridge.MainActivity">
+            <extra android:name="tab" android:value="files" />
+        </intent>
+    </shortcut>
+</shortcuts>

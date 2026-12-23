@@ -1,229 +1,226 @@
 package com.foolmoon.bridge
 
-import android.Manifest
-import android.content.ClipboardManager
-import android.content.ComponentName
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
+import android.os.Handler
+import android.os.Looper
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
-import org.json.JSONObject
+
+enum class Tab(val icon: String, val word: Int) {
+    HOME("moon", R.string.tab_home), REMOTE("hand", R.string.tab_remote), FILES("folder", R.string.tab_files), SETTINGS("tune", R.string.tab_settings)
+}
 
 class MainActivity : ComponentActivity() {
+    private val asked = mutableStateOf<Tab?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
-        Bridge.startService(this)
-        setContent { MoonTheme { Home() } }
-        takeLink(intent)
+        Prefs.open(this)
+        Files.open(this)
+        setContent {
+            MoonTheme {
+                val s = skin
+                LaunchedEffect(s) {
+                    val clear = android.graphics.Color.TRANSPARENT
+                    val bar = if (s.light) SystemBarStyle.light(clear, s.ground.toArgb()) else SystemBarStyle.dark(clear)
+                    enableEdgeToEdge(bar, bar)
+                    if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+                }
+                Shell(asked.value) { asked.value = null }
+            }
+        }
+        take(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Bridge.front = true
+        App.seen.intValue++
+        if (Prefs.wanted.value && !Bridge.on.value) Bridge.start(this) else BridgeService.live?.hello()
+        Bridge.refresh()
+    }
+
+    override fun onStop() {
+        Bridge.front = false
+        Bridge.remoteClose()
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        takeLink(intent)
+        take(intent)
     }
 
-    /** The PC's QR code: pair with the address it carries (the core waits until it runs). */
-    private fun takeLink(intent: Intent?) {
-        val link = intent?.data?.toString() ?: return
-        if (!Core.loaded) return
-        val p = Core.pairLink(link)?.let(::JSONObject) ?: return
-        Thread {
-            repeat(50) {
-                if (Bridge.on.value) {
-                    runOnUiThread { Bridge.pair(p.getString("id"), p.getString("address")) }
-                    return@Thread
-                }
-                Thread.sleep(100)
-            }
-        }.start()
+    /** A page of the app asked for by a shortcut or a notification, or the PC's QR code read by the phone's own camera. */
+    private fun take(i: Intent?) {
+        when (i?.getStringExtra("tab")) {
+            "remote" -> asked.value = Tab.REMOTE
+            "files" -> asked.value = Tab.FILES
+        }
+        val link = i?.data?.toString() ?: return
+        setIntent(Intent())
+        Prefs.wanted.value = true
+        if (!Bridge.on.value) Bridge.start(this)
+        Bridge.pairLink(link, Handler(Looper.getMainLooper()))
     }
+
+    /** A talk is held with the phone in the pocket of the hand: its volume keys turn the slides. */
+    override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
+        if (App.slides && (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            if (e.repeatCount == 0) Bridge.command(if (code == KeyEvent.KEYCODE_VOLUME_UP) "slide_next" else "slide_previous")
+            return true
+        }
+        return super.onKeyDown(code, e)
+    }
+
+    override fun onKeyUp(code: Int, e: KeyEvent): Boolean =
+        if (App.slides && (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN)) true else super.onKeyUp(code, e)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Home() {
-    val context = LocalContext.current
-    val on by Bridge.on
-    val code by Bridge.code
-    val note by Bridge.note
-    val problem by Bridge.problem
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        if (uris.isNotEmpty()) Thread {
-            val ok = Bridge.sendFiles(context, uris)
-            Bridge.note.value = context.getString(if (ok) R.string.sending else R.string.no_pc)
-        }.start()
-    }
-    LaunchedEffect(note) {
-        if (note != null) {
-            delay(2600)
-            Bridge.note.value = null
+private fun Shell(asked: Tab?, taken: () -> Unit) {
+    val s = skin
+    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    var sub by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(asked) {
+        if (asked != null) {
+            sub = ""
+            tab = asked
+            taken()
         }
     }
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(Ink.night)
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.app_name), color = Ink.text, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
-                Quiet(note ?: stringResource(R.string.bridge_text))
-            }
-            Switch(
-                checked = on,
-                onCheckedChange = { if (it) Bridge.startService(context) else Bridge.stopService(context) },
-                colors = SwitchDefaults.colors(checkedTrackColor = Ink.red),
-            )
-        }
-        problem?.let { Plate { Quiet(it) } }
-
-        val pcs = Bridge.devices.filter { it.isComputer }
-        Section(stringResource(R.string.computers)) {
-            if (pcs.isEmpty()) Plate { Quiet(stringResource(R.string.none_yet)) }
-            for (pc in pcs) Plate {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(pc.name, color = Ink.text, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                        Quiet(stringResource(if (pc.trusted) R.string.trusted else R.string.not_trusted))
-                    }
-                    if (!pc.trusted) Pill(stringResource(R.string.pair), strong = true) { Bridge.pair(pc.id) }
+    BackHandler(tab != Tab.HOME && sub.isEmpty()) { tab = Tab.HOME }
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(s.plate, s.ground, s.ground)))) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            AnimatedContent(
+                tab, Modifier.weight(1f).widthIn(max = 640.dp),
+                transitionSpec = {
+                    val way = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                    (slideInHorizontally(spring(0.9f, 420f)) { it / 7 * way } + fadeIn(tween(190, 50))) togetherWith (slideOutHorizontally(tween(150)) { -it / 9 * way } + fadeOut(tween(110)))
+                },
+                label = "tabs",
+            ) {
+                when (it) {
+                    Tab.HOME -> Home({ t -> tab = t }) { sub = "add" }
+                    Tab.REMOTE -> Remote { sub = "add" }
+                    Tab.FILES -> FilesTab { sub = "add" }
+                    Tab.SETTINGS -> SettingsTab({ sub = "add" }) { sub = "apps" }
                 }
+            }
+            AnimatedVisibility(!WindowInsets.isImeVisible, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { Tabs(tab) { tab = it } }
+        }
+        AnimatedContent(
+            sub, transitionSpec = {
+                if (targetState.isNotEmpty()) (slideInHorizontally(spring(0.95f, 460f)) { it } + fadeIn()) togetherWith fadeOut(tween(200))
+                else fadeIn(tween(1)) togetherWith (slideOutHorizontally(tween(220)) { it } + fadeOut(tween(220)))
+            }, label = "sub",
+        ) {
+            when (it) {
+                "add" -> AddComputer { sub = "" }
+                "apps" -> Apps { sub = "" }
+                else -> Box(Modifier)
             }
         }
-
-        if (Bridge.computers().isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Pill(stringResource(R.string.send_clip), Modifier.weight(1f)) {
-                    // (Android lets only the app in front read the clipboard: this button is the way)
-                    val cm = context.getSystemService(ClipboardManager::class.java)
-                    val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-                    Bridge.note.value = context.getString(
-                        when {
-                            text.isBlank() -> R.string.clip_empty
-                            Bridge.clip(Bridge.cut(text, 64 * 1024)) -> R.string.clip_sent
-                            else -> R.string.no_pc
-                        },
-                    )
-                }
-                Pill(stringResource(R.string.send_files), Modifier.weight(1f), strong = true) { pick.launch("*/*") }
-            }
-            Section(stringResource(R.string.quick_note)) {
-                var memo by remember { mutableStateOf("") }
-                Plate {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(
-                            value = memo,
-                            onValueChange = { memo = it },
-                            placeholder = { Quiet(stringResource(R.string.quick_note_hint)) },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Ink.red, unfocusedBorderColor = Ink.edge, cursorColor = Ink.red),
-                            minLines = 2,
-                        )
-                        Pill(stringResource(R.string.quick_note_send), Modifier.fillMaxWidth(), strong = memo.isNotBlank()) {
-                            if (memo.isNotBlank()) {
-                                Bridge.note.value = context.getString(if (Bridge.memo(memo)) R.string.sent else R.string.no_pc)
-                                memo = ""
-                            }
-                        }
-                    }
-                }
-            }
-            Section(stringResource(R.string.remote)) {
-                Plate {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        KeyRow("⏮" to { Bridge.command("previous") }, "⏯" to { Bridge.command("play_pause") }, "⏭" to { Bridge.command("next") })
-                        KeyRow("−" to { Bridge.command("volume_down") }, "∅" to { Bridge.command("mute") }, "+" to { Bridge.command("volume_up") })
-                    }
-                }
-            }
-            Section(stringResource(R.string.slides)) {
-                Plate {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        KeyRow("‹" to { Bridge.command("slide_previous") }, "›" to { Bridge.command("slide_next") })
-                        Pill(stringResource(R.string.lock_pc), Modifier.fillMaxWidth()) { Bridge.command("lock") }
-                    }
-                }
-            }
-        }
-
-        Section(stringResource(R.string.notifications)) {
-            Plate {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Quiet(stringResource(R.string.notifications_text)) }
-                    Spacer(Modifier.padding(6.dp))
-                    if (listening(context)) Quiet(stringResource(R.string.notifications_on))
-                    else Pill(stringResource(R.string.notifications_allow)) {
-                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    }
-                }
-            }
-        }
-    }
-
-    code?.let { (_, digits) ->
-        AlertDialog(
-            onDismissRequest = {},
-            containerColor = Ink.plate,
-            title = { Quiet(stringResource(R.string.same_code)) },
-            text = {
-                Text(
-                    digits.chunked(3).joinToString("  "),
-                    color = Ink.text,
-                    fontSize = 40.sp,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = { Pill(stringResource(R.string.yes_same), strong = true) { Bridge.confirm(true) } },
-            dismissButton = { Pill(stringResource(R.string.no)) { Bridge.confirm(false) } },
-        )
+        Notch()
     }
 }
 
-private fun listening(context: android.content.Context): Boolean {
-    val list = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false
-    val me = ComponentName(context, NotifyListener::class.java).flattenToString()
-    return list.split(':').any { it == me }
+/** The dock: a plate that floats at the lower edge; the light under the open tab slides along. */
+@Composable
+private fun Tabs(at: Tab, onPick: (Tab) -> Unit) {
+    val s = skin
+    val shape = RoundedCornerShape(26.dp)
+    BoxWithConstraints(Modifier.padding(horizontal = 18.dp, vertical = 8.dp).widthIn(max = 460.dp).fillMaxWidth().height(66.dp).clip(shape).background(Brush.verticalGradient(listOf(s.top, s.plate))).border(1.dp, Brush.verticalGradient(listOf(s.shine, s.line)), shape).padding(6.dp)) {
+        val w = maxWidth / Tab.entries.size
+        val x by animateDpAsState(w * at.ordinal, spring(0.72f, 420f), label = "tab")
+        Box(Modifier.offset(x = x).width(w).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(s.sunk).border(1.dp, s.line, RoundedCornerShape(20.dp)))
+        Row(Modifier.fillMaxSize()) {
+            for (t in Tab.entries) {
+                val on = t == at
+                Column(Modifier.weight(1f).fillMaxHeight().press(name = str(t.word), deep = 0.92f) { onPick(t) }, Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                    Ico(t.icon, 22.dp, if (on) s.ink else s.ink3, if (on) s.accInk else s.ink3)
+                    T(str(t.word), size = 11.sp, color = if (on) s.ink else s.ink3, weight = FontWeight.SemiBold, lines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** A tab's page: one column that scrolls. */
+@Composable
+fun Page(content: @Composable ColumnScope.() -> Unit) = Column(
+    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp, 14.dp, 18.dp, 24.dp),
+    verticalArrangement = Arrangement.spacedBy(20.dp), content = content,
+)
+
+/** A page over the tabs, with the way back at its head. */
+@Composable
+fun Sub(title: String, back: () -> Unit, content: @Composable () -> Unit) {
+    BackHandler(onBack = back)
+    val s = skin
+    Column(Modifier.fillMaxSize().background(s.ground).statusBarsPadding().navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.press(name = str(R.string.back), onClick = back).size(44.dp), contentAlignment = Alignment.Center) { Ico("back", 23.dp) }
+            T(title, size = 20.sp, weight = FontWeight.SemiBold, lines = 1)
+        }
+        Box(Modifier.widthIn(max = 640.dp).weight(1f)) { content() }
+    }
 }

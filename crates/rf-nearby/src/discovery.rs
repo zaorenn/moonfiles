@@ -26,6 +26,8 @@ pub struct Seen {
     /// Its network link, as its app said (`link=wifi:866`).
     pub link_kind: LinkKind,
     pub link_mbps: u32,
+    /// Not announced: a paired device that spoke with this one from there (a network that keeps announcements back).
+    pub by_contact: bool,
 }
 
 pub struct Discovery {
@@ -139,6 +141,7 @@ fn parse(info: &ServiceInfo) -> Option<Seen> {
         vis: get("vis").unwrap_or_else(|| "everyone".into()),
         link_kind: link.0,
         link_mbps: link.1,
+        by_contact: false,
         addrs: info.get_addresses().iter().copied().collect(),
         port: info.get_port(),
         id,

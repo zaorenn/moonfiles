@@ -18,6 +18,12 @@ pub struct TrustedDevice {
     /// `speed_bps` came from a speed test (else from a transfer).
     #[serde(default)]
     pub speed_measured: bool,
+    /// What it runs, as it said last ("android", "windows"…).
+    #[serde(default)]
+    pub os: String,
+    /// Where it was last spoken with (`ip:port`): tried when the network does not list it.
+    #[serde(default)]
+    pub address: String,
 }
 
 pub struct TrustStore {
@@ -50,6 +56,19 @@ impl TrustStore {
         self.devices.retain(|d| d.fingerprint != device.fingerprint);
         self.devices.push(device);
         self.save()
+    }
+
+    /// Keeps where a trusted device was spoken with, its name and what it runs. Writes only what changed.
+    pub fn set_contact(&mut self, id: &str, name: &str, os: &str, address: &str) -> std::io::Result<()> {
+        let Some(d) = self.devices.iter_mut().find(|d| d.id == id) else { return Ok(()) };
+        let mut changed = false;
+        for (have, now) in [(&mut d.name, name), (&mut d.os, os), (&mut d.address, address)] {
+            if !now.is_empty() && have != now {
+                *have = now.to_string();
+                changed = true;
+            }
+        }
+        if changed { self.save() } else { Ok(()) }
     }
 
     /// Keeps the speed seen with a trusted device. Nothing for a device that is not trusted.

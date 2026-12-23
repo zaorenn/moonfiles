@@ -2063,6 +2063,8 @@ pub struct Settings {
     pub hd_downloads: String,
     /// Files from a trusted device are taken without asking, into the folder above (on).
     pub ferry_auto_accept_trusted: bool,
+    /// A paired phone may move the pointer and type here (off: only the media keys, the slides and the lock).
+    pub ferry_remote: bool,
 }
 
 /// Settings -> General: closing the window's only tab.
@@ -2538,6 +2540,7 @@ impl Default for Settings {
             ferry_inbox: String::new(),
             hd_downloads: String::new(),
             ferry_auto_accept_trusted: true,
+            ferry_remote: false,
         }
     }
 }
