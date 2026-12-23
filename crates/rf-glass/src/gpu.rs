@@ -964,14 +964,16 @@ pub(super) fn other_monitor_crop(origin: (i32, i32), pad: u32, region: (u32, u32
 /// are those pictures with their top left minus this monitor's, desktop px.
 pub(super) unsafe fn prep_with(r: &Renderer, region: &Region, src: &Source, extra: &[(&Source, (i32, i32))], geo: &Geometry, look: &Look, check: bool) -> Prepared {
     let mut cb = make_cb(geo, look, src.desktop_size(), region, check);
-    mark_source(&mut cb, src);
-    r.pass(&r.ps_crop, &region.rtv[0], region.w, region.h, &src.srv, &cb);
+    // (its own copy: two of the words the crop takes for the source are the look's in the glass pass, and were lost to it)
+    let mut crop = cb;
+    mark_source(&mut crop, src);
+    r.pass(&r.ps_crop, &region.rtv[0], region.w, region.h, &src.srv, &crop);
     if !extra.is_empty() {
         let c = &r.g.ctx;
         for (other, delta) in extra {
             let (ow, oh) = other.desktop_size();
             let Some((reg, [x0, y0, x1, y1])) = other_monitor_crop(geo.origin, region.pad, (region.w, region.h), *delta, (ow, oh)) else { continue };
-            let mut ocb = cb;
+            let mut ocb = crop;
             ocb.reg = [reg[0], reg[1], ow as f32, oh as f32];
             mark_source(&mut ocb, other);
             c.RSSetState(&r.scissor);
