@@ -7,7 +7,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use rf_nearby::{BridgeMsg, Config, Nearby, NearbyListener, NetStatus, Offer, Peer, RemoteEvent, SpeedResult, TransferResult, Visibility};
+use rf_nearby::{BridgeMsg, Config, Nearby, NearbyListener, NetStatus, Offer, Peer, RemoteEvent, RemoteWord, SpeedResult, TransferResult, Visibility};
 
 #[derive(Debug)]
 enum Ev {
@@ -21,6 +21,7 @@ enum Ev {
     BridgeSent(Option<String>),
     Remote(RemoteEvent),
     RemoteOver(Option<String>),
+    Word(RemoteWord),
 }
 
 struct Listener(Mutex<Sender<Ev>>);
@@ -58,6 +59,9 @@ impl NearbyListener for Listener {
     }
     fn remote_over(&self, _: String, error: Option<String>) {
         let _ = self.0.lock().unwrap().send(Ev::RemoteOver(error));
+    }
+    fn remote_word(&self, _: String, word: RemoteWord) {
+        let _ = self.0.lock().unwrap().send(Ev::Word(word));
     }
     fn bridge_sent(&self, _: u64, _: String, error: Option<String>) {
         let _ = self.0.lock().unwrap().send(Ev::BridgeSent(error));
@@ -486,6 +490,52 @@ fn a_phone_is_a_touchpad_only_while_the_pc_allows_it() {
     phone.nearby.remote(id.clone(), mv(1.0)).unwrap();
     assert!(matches!(next(&pc.events), Ev::RemoteOver(_)));
     assert!(matches!(next(&phone.events), Ev::RemoteOver(Some(_))));
+}
+
+#[test]
+fn the_pointer_of_one_pc_goes_into_the_other_and_is_sent_back() {
+    let (desk, lap) = (device("Desk", true), device("Laptop", true));
+    pair(&desk, &lap);
+    let (to, from) = (lap.nearby.id(), desk.nearby.id());
+    lap.nearby.set_remote(true);
+    assert!(!lap.nearby.remote_say(&from, RemoteWord::Here), "nobody is there yet");
+    desk.nearby.remote(to.clone(), RemoteEvent::Enter { side: "left".into(), at: 0.25 }).unwrap();
+    assert!(matches!(next(&lap.events), Ev::Remote(RemoteEvent::Enter { side, at }) if side == "left" && at == 0.25));
+    let t = Instant::now();
+    assert!(lap.nearby.remote_say(&from, RemoteWord::Here));
+    assert!(matches!(next(&desk.events), Ev::Word(RemoteWord::Here)));
+    assert!(t.elapsed() < Duration::from_millis(500));
+    // a key as Windows knows it, and one that is none
+    for vk in [0x41, 0xE7, 0x5B] {
+        desk.nearby.remote(to.clone(), RemoteEvent::Code { vk, scan: 0x1E, ext: vk == 0x5B, down: true }).unwrap();
+    }
+    assert!(matches!(next(&lap.events), Ev::Remote(RemoteEvent::Code { vk: 0x41, .. })));
+    assert!(matches!(next(&lap.events), Ev::Remote(RemoteEvent::Code { vk: 0x5B, ext: true, .. })));
+    // a fast mouse is heard whole
+    for _ in 0..900 {
+        desk.nearby.remote(to.clone(), RemoteEvent::Move { x: 1.0, y: 0.5 }).unwrap();
+    }
+    desk.nearby.remote(to.clone(), RemoteEvent::Click { button: "x1".into(), times: 1 }).unwrap();
+    let mut far = 0.0;
+    loop {
+        match next(&lap.events) {
+            Ev::Remote(RemoteEvent::Move { x, .. }) => far += x,
+            Ev::Remote(RemoteEvent::Click { .. }) => break,
+            _ => panic!("something else came"),
+        }
+    }
+    assert_eq!(far, 900.0);
+    // pushed out again, twice over the same connection
+    for at in [0.5, 0.75] {
+        assert!(lap.nearby.remote_say(&from, RemoteWord::Leave { at }));
+        assert!(matches!(next(&desk.events), Ev::Word(RemoteWord::Leave { at: a }) if a == at));
+    }
+    // a word out of bounds is not heard, and the end is said on both sides
+    assert!(lap.nearby.remote_say(&from, RemoteWord::Leave { at: 7.0 }));
+    desk.nearby.remote_close(&to);
+    assert!(matches!(next(&desk.events), Ev::RemoteOver(None)));
+    assert!(matches!(next(&lap.events), Ev::RemoteOver(None)));
+    assert!(!lap.nearby.remote_say(&from, RemoteWord::Here));
 }
 
 #[test]

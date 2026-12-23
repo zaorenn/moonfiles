@@ -51,6 +51,8 @@ pub const PRIVATE_KEYS: &[&str] = &[
     "dock_calendar_url",
     "ferry_name",
     "ferry_inbox",
+    // (which of the user's own PCs stands where)
+    "ferry_beside",
     // (where the MoonGet add-on saves what browsers hand it: a file must not send later downloads somewhere else)
     "hd_downloads",
     "recent_cleared_ms",
@@ -169,6 +171,7 @@ pub fn apply_import(text: String, dialogs: Option<bool>, take_programs: bool, cx
                 s.dock_calendar_url = old.dock_calendar_url.clone();
                 s.ferry_name = old.ferry_name.clone();
                 s.ferry_inbox = old.ferry_inbox.clone();
+                s.ferry_beside = old.ferry_beside.clone();
                 s.hd_downloads = old.hd_downloads.clone();
                 s.recent_cleared_ms = old.recent_cleared_ms;
                 s.recent_removed = old.recent_removed.clone();

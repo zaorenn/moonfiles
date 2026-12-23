@@ -98,6 +98,9 @@ pub enum BridgeMsg {
     Download { url: String },
     /// A quick note written on the phone: it goes into MoonNotes on the PC.
     Note { text: String },
+    /// Between PCs: "I stand at this side of you" (one of [`SIDES`]; empty: at none any more), so the pointer finds its way in both
+    /// directions after one of them was told.
+    Beside { side: String },
 }
 
 impl BridgeMsg {
@@ -126,6 +129,7 @@ impl BridgeMsg {
             BridgeMsg::Reply { text, .. } if text.trim().is_empty() || text.len() > 8 << 10 => Err("the answer is empty or too long"),
             BridgeMsg::Media { title, artist, .. } if title.len() > 400 || artist.len() > 400 => Err("the song's name is too long"),
             BridgeMsg::Command { name } if !COMMANDS.contains(&name.as_str()) => Err("unknown command"),
+            BridgeMsg::Beside { side } if !side.is_empty() && !SIDES.contains(&side.as_str()) => Err("no such side"),
             BridgeMsg::Player { name } if !PLAYER.contains(&name.as_str()) => Err("unknown command"),
             BridgeMsg::Download { url } | BridgeMsg::Open { url } => {
                 let l = url.to_ascii_lowercase();
@@ -149,9 +153,12 @@ const MAX_KEY: usize = 512;
 
 /// The buttons and keys a remote may press.
 pub const REMOTE_KEYS: [&str; 15] = ["enter", "backspace", "escape", "tab", "space", "left", "right", "up", "down", "home", "end", "page_up", "page_down", "delete", "win"];
-pub const REMOTE_BUTTONS: [&str; 3] = ["left", "right", "middle"];
+/// ("x1", "x2": the two at a mouse's side.)
+pub const REMOTE_BUTTONS: [&str; 5] = ["left", "right", "middle", "x1", "x2"];
+/// The sides of a desktop another one can stand at.
+pub const SIDES: [&str; 4] = ["left", "right", "top", "bottom"];
 
-/// What a phone's touchpad and keyboard say, one frame each.
+/// What a phone's touchpad and keyboard say, or those of the PC beside this one, one frame each.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "e", rename_all = "lowercase")]
 pub enum RemoteEvent {
@@ -167,6 +174,32 @@ pub enum RemoteEvent {
     Text { text: String },
     /// One of [`REMOTE_KEYS`].
     Key { key: String },
+    /// The pointer of the PC beside this one wants to come in at `side` of this desktop, `at` (0 to 1) of the way along it. Answered
+    /// with [`RemoteWord::Here`].
+    Enter { side: String, at: f32 },
+    /// It went home without being sent (the keys for it were pressed there): nothing it held stays pressed.
+    Exit,
+    /// A key of that PC's keyboard as Windows knows it, pressed or let go.
+    Code { vk: u16, scan: u16, #[serde(default)] ext: bool, down: bool },
+}
+
+/// What the controlled device says back over the same connection.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "w", rename_all = "lowercase")]
+pub enum RemoteWord {
+    /// The pointer that asked to come in is in: from now on the mouse and the keyboard are this device's.
+    Here,
+    /// It was pushed out over the side it came in at, `at` (0 to 1) of the way along it.
+    Leave { at: f32 },
+}
+
+impl RemoteWord {
+    pub fn ok(&self) -> bool {
+        match self {
+            RemoteWord::Here => true,
+            RemoteWord::Leave { at } => (0.0..=1.0).contains(at),
+        }
+    }
 }
 
 impl RemoteEvent {
@@ -180,6 +213,10 @@ impl RemoteEvent {
             RemoteEvent::Hold { button, .. } => REMOTE_BUTTONS.contains(&button.as_str()),
             RemoteEvent::Text { text } => !text.is_empty() && text.len() <= 4096,
             RemoteEvent::Key { key } => REMOTE_KEYS.contains(&key.as_str()),
+            RemoteEvent::Enter { side, at } => SIDES.contains(&side.as_str()) && (0.0..=1.0).contains(at),
+            RemoteEvent::Exit => true,
+            // (0xFF is no key, 0xE7 is written text in disguise)
+            RemoteEvent::Code { vk, scan, .. } => (0x08..0xFF).contains(vk) && *vk != 0xE7 && *scan <= 0xFF,
         }
     }
 }

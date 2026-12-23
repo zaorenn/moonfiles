@@ -11,6 +11,8 @@
 - **Search** over all drives from its own index. FoolMoon's launcher asks the same index, so nothing is indexed twice.
 - **Where the space goes.** A map of a drive, and the duplicates on it.
 - **Send to the next PC** over the local network, encrypted, without a cloud.
+- **One mouse and keyboard for two PCs.** With FoolMoon beside it: put the other PC where it stands on your desk, push the pointer over that
+  edge, and it goes on over there with everything you type. Both PCs have to allow it, once.
 - **Your phone beside your PC.** [Moon Bridge](android/README.md), the Android app: its notifications in FoolMoon's notch, answered from there;
   files and the clipboard both ways; the phone as a touchpad, a sound wheel and a slide clicker. Paired once with a code and six digits, encrypted,
   no account.
@@ -59,6 +61,8 @@ Windows için, Rust ile yazılmış, ekran kartıyla çizilen bir dosya yönetic
 - **Arama** bütün sürücülerde, kendi dizininden. FoolMoon'un arama çubuğu da aynı dizine sorar; hiçbir şey iki kez dizinlenmez.
 - **Yer nereye gitti?** Sürücünün haritası ve içindeki kopyalar.
 - **Yandaki bilgisayara gönder**: yerel ağdan, şifreli, bulutsuz.
+- **İki bilgisayara tek fare ve klavye.** Yanında FoolMoon varsa: diğer bilgisayarı masandaki yerine koy, işaretçiyi o kenardan it; yazdığın
+  her şeyle birlikte orada devam eder. İki bilgisayarın da bir kere izin vermesi gerekir.
 - **Telefonun bilgisayarının yanında.** Android uygulaması [Ay Köprüsü](android/README.md): bildirimleri FoolMoon'un çentiğinde görünür, oradan
   cevaplanır; dosyalar ve pano iki yöne gider; telefon dokunmatik yüzey, ses tekerleği ve slayt kumandası olur. Bir kere kod ve altı rakamla
   eşleşir; şifreli, hesapsız.

@@ -2063,8 +2063,11 @@ pub struct Settings {
     pub hd_downloads: String,
     /// Files from a trusted device are taken without asking, into the folder above (on).
     pub ferry_auto_accept_trusted: bool,
-    /// A paired phone may move the pointer and type here (off: only the media keys, the slides and the lock).
+    /// A paired phone, or a paired PC beside this one, may move the pointer and type here (off: only the media keys, the slides and
+    /// the lock).
     pub ferry_remote: bool,
+    /// The paired PCs that stand beside this one: side ("left", "right", "top", "bottom") to device id (`beside.rs`).
+    pub ferry_beside: std::collections::BTreeMap<String, String>,
     /// What is copied here goes to the paired PCs too, as it does to the phones (off: a paired PC may be a friend's).
     pub ferry_clips: bool,
 }
@@ -2543,6 +2546,7 @@ impl Default for Settings {
             hd_downloads: String::new(),
             ferry_auto_accept_trusted: true,
             ferry_remote: false,
+            ferry_beside: Default::default(),
             ferry_clips: false,
         }
     }

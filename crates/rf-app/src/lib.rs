@@ -28,6 +28,7 @@ mod brand;
 mod settings_transfer;
 mod ferry;
 mod phone;
+mod beside;
 mod addons;
 mod family_page;
 mod moonget;

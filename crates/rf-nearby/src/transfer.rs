@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use anyhow::{Context as _, anyhow, bail};
 
-use crate::proto::{self, Answer, BridgeMsg, Done, FileHeader, Hello, Item, Outcome, PairConfirm, Purpose, RemoteEvent, SpeedReport};
+use crate::proto::{self, Answer, BridgeMsg, Done, FileHeader, Hello, Item, Outcome, PairConfirm, Purpose, RemoteEvent, RemoteWord, SpeedReport};
 use crate::{EstimateSource, Inner, Offer, SpeedResult, TransferResult, Visibility};
 
 /// Files sent at once, each on its own stream.
@@ -330,28 +330,55 @@ async fn remote_serve(inner: &Arc<Inner>, conn: &quinn::Connection, send: &mut q
         return Ok(());
     }
     inner.reached(&hello.id, &hello.name, &hello.os, conn.remote_address());
-    let (mut second, mut heard) = (std::time::Instant::now(), 0u32);
-    // (the stream ends with an error too: the phone left the network, or its app was closed)
-    while let Ok(event) = proto::read_frame_within::<RemoteEvent>(recv, 16 << 10).await {
+    let (mut second, mut heard, mut moved) = (std::time::Instant::now(), 0u32, 0u32);
+    // what this side says back (`Nearby::remote_say`)
+    let (say, mut words) = tokio::sync::mpsc::unbounded_channel::<RemoteWord>();
+    let ticket = inner.next_id();
+    inner.guests.lock().unwrap_or_else(|e| e.into_inner()).insert(hello.id.clone(), (ticket, say));
+    loop {
+        // (a frame half read is not dropped for a word that is said meanwhile)
+        let read = proto::read_frame_within::<RemoteEvent>(recv, 16 << 10);
+        tokio::pin!(read);
+        let event = loop {
+            tokio::select! {
+                e = &mut read => break e,
+                Some(w) = words.recv() => {
+                    if proto::write_frame(send, &w).await.is_err() {
+                        break Err(anyhow!("it does not listen any more"));
+                    }
+                }
+            }
+        };
+        // (the stream ends with an error too: the phone left the network, or its app was closed)
+        let Ok(event) = event else { break };
         // turned off, or unpaired, while it ran: it ends here
         if !inner.remote_allowed() || !inner.trusts(fp) {
             conn.close(4u32.into(), b"remote control is off");
             break;
         }
         if second.elapsed() >= Duration::from_secs(1) {
-            (second, heard) = (std::time::Instant::now(), 0);
+            (second, heard, moved) = (std::time::Instant::now(), 0, 0);
         }
-        heard += 1;
-        if heard <= REMOTE_RATE && event.ok() {
+        let many = if let RemoteEvent::Move { .. } = event { (&mut moved, MOVE_RATE) } else { (&mut heard, REMOTE_RATE) };
+        *many.0 += 1;
+        if *many.0 <= many.1 && event.ok() {
             inner.listener.remote(hello.id.clone(), event);
+        }
+    }
+    {
+        let mut guests = inner.guests.lock().unwrap_or_else(|e| e.into_inner());
+        // (it came again meanwhile: the newer one stays)
+        if guests.get(&hello.id).is_some_and(|(t, _)| *t == ticket) {
+            guests.remove(&hello.id);
         }
     }
     inner.listener.remote_over(hello.id.clone(), None);
     Ok(())
 }
 
-/// Remote control events a second at most (a phone's screen gives 120 at best).
+/// Remote control events a second at most; a mouse says where it goes up to a thousand times (a phone's screen gives 120 at best).
 const REMOTE_RATE: u32 = 400;
+const MOVE_RATE: u32 = 2000;
 
 /// This side's touchpad: opens one connection to the PC and tells it everything that comes on `events`, until the sender goes or
 /// the PC does. Moves that piled up while the network was slow go as one, so the pointer never lags behind the finger.
@@ -369,6 +396,16 @@ pub async fn remote_send(inner: Arc<Inner>, addrs: Vec<SocketAddr>, peer_id: Str
             conn.close(0u32.into(), b"done");
             bail!("{}", answer.reason.unwrap_or_else(|| "the device declined".into()));
         }
+        // what it says back goes to the app as it comes
+        let (hears, from) = (inner.clone(), peer_id.clone());
+        let ear = AbortOnDrop(tokio::spawn(async move {
+            while let Ok(w) = proto::read_frame_within::<RemoteWord>(&mut recv, 1 << 10).await {
+                if w.ok() {
+                    hears.listener.remote_word(from.clone(), w);
+                }
+            }
+        }));
+        let _ = &ear;
         loop {
             let first = tokio::select! {
                 e = events.recv() => e,
@@ -391,6 +428,14 @@ pub async fn remote_send(inner: Arc<Inner>, addrs: Vec<SocketAddr>, peer_id: Str
     }
     .await;
     r.map_err(|e| format!("{e:#}"))
+}
+
+/// A task that ends with whoever started it.
+struct AbortOnDrop(tokio::task::JoinHandle<()>);
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
 }
 
 /// Adds an event to those waiting: two moves (or two turns of the wheel) in a row become one. Pure.

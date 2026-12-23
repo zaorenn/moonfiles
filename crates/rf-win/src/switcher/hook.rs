@@ -325,14 +325,16 @@ unsafe extern "system" fn hook_proc(code: i32, wp: windows::Win32::Foundation::W
         // SAFETY: for a WH_KEYBOARD_LL hook with code >= 0, lparam points to a KBDLLHOOKSTRUCT.
         let info = unsafe { &*(lp.0 as *const KBDLLHOOKSTRUCT) };
         let down = matches!(wp.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
+        // (typed on the keyboard of the PC beside this one: the user's own hand, though a program brought it here)
+        let flags = if info.dwExtraInfo == crate::remote_input::TYPED_BESIDE { info.flags.0 & !LLKHF_INJECTED } else { info.flags.0 };
         // (the modifiers are known from the events this hook has seen, including this one: Shift held down while Tab arrives)
         let raw = TRACKER.with(|t| {
             let mut tracker = t.get();
-            let raw = tracker.observe(info.vkCode, info.scanCode, info.flags.0, down);
+            let raw = tracker.observe(info.vkCode, info.scanCode, flags, down);
             t.set(tracker);
             raw
         });
-        note_time(info.vkCode, info.flags.0, down, info.time);
+        note_time(info.vkCode, flags, down, info.time);
         // (HyperIsland's watch for the volume and media keys, which cannot use raw input beside this hook: issue 2918)
         crate::sysstatus::hyperwatch::key_from_hook(raw.vk, raw.down);
         // A callback that sends a key makes the system call this function again, on this thread, while the callback is still running

@@ -6,7 +6,8 @@
 //! * copied text: this PC's clipboard (and what is copied here goes to the phone: [`follow_clipboard`]);
 //! * a command of the remote control: the media keys, the volume, the slides, locking the PC; nothing else exists;
 //! * "PC'de indir": MoonGet downloads the address into the download folder; a page to go on with opens in the browser;
-//! * the phone as a touchpad and keyboard ([`remote`]), only while Settings > Ferry allows it.
+//! * the phone as a touchpad and keyboard, or the mouse and keyboard of a PC beside this one ([`remote`]), only while Settings > Ferry
+//!   allows it.
 //!
 //! Only from a device the user paired (the crate refuses all others before anything reaches here), on this network, encrypted.
 
@@ -171,16 +172,24 @@ pub fn whole(v: f32, rest: &mut f32) -> i32 {
     w as i32
 }
 
-/// The paired phone's touchpad and keyboard, on the crate's own thread (the pointer must not wait for a window being drawn).
-pub fn remote(e: rf_nearby::RemoteEvent) {
+/// The touchpad and keyboard of the paired phone, or the mouse and keyboard of the PC beside this one, on the crate's own thread (the pointer must not wait for a window being drawn).
+pub fn remote(peer: &str, e: rf_nearby::RemoteEvent) {
     use rf_nearby::RemoteEvent as E;
     use rf_win::remote_input as input;
+    if !matches!(e, E::Enter { .. } | E::Exit) && !crate::beside::welcome(peer) {
+        return;
+    }
     match e {
         E::Move { x, y } => {
             let mut r = REST.lock().unwrap_or_else(|e| e.into_inner());
             let (dx, dy) = (whole(x, &mut r[0]), whole(y, &mut r[1]));
             drop(r);
-            input::move_by(dx, dy);
+            let dragging = !HELD.lock().unwrap_or_else(|e| e.into_inner()).is_empty();
+            if crate::beside::moves(peer, (dx, dy), dragging) {
+                input::move_by(dx, dy);
+            } else {
+                remote_over();
+            }
         }
         E::Scroll { x, y } => {
             let mut r = REST.lock().unwrap_or_else(|e| e.into_inner());
@@ -204,11 +213,16 @@ pub fn remote(e: rf_nearby::RemoteEvent) {
         }
         E::Text { text } => input::text(&text),
         E::Key { key } => input::press(&key),
+        E::Enter { side, at } => crate::beside::enter(peer, &side, at),
+        E::Exit => remote_over(),
+        E::Code { vk, scan, ext, down } => crate::beside::code(vk, scan, ext, down),
     }
 }
 
-/// The phone let go of the touchpad (or left the network): no button stays pressed here.
+/// The phone let go of the touchpad, or the other PC's pointer went home (or one of them left the network): no button and no key
+/// stays pressed here.
 pub fn remote_over() {
+    crate::beside::let_go();
     for b in std::mem::take(&mut *HELD.lock().unwrap_or_else(|e| e.into_inner())) {
         rf_win::remote_input::button(&b, false);
     }
@@ -250,6 +264,16 @@ pub fn take(peer: &str, name: &str, msg: BridgeMsg, cx: &mut App) {
             cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
         }
         BridgeMsg::Command { name } => press(name),
+        // the other PC was put beside this one: this one learns where, unless its user has put another there
+        BridgeMsg::Beside { side } => {
+            let all = &cx.global::<crate::settings::Settings>().ferry_beside;
+            if side.is_empty() || all.get(side).is_none_or(|d| d == peer) {
+                let new = crate::beside::placed(all.clone(), peer, side);
+                if new != *all {
+                    crate::settings::update(cx, |s| s.ferry_beside = new);
+                }
+            }
+        }
         BridgeMsg::Note { text } => {
             // into MoonNotes through the launcher, as "Send to MoonNotes" does, with the phone's name as the source
             let (text, name) = (text.clone(), name.to_string());

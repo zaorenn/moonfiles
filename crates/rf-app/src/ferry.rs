@@ -94,11 +94,15 @@ impl NearbyListener for Listener {
     fn bridge_sent(&self, id: u64, _peer: String, error: Option<String>) {
         let _ = self.0.unbounded_send(Ev::Told(id, error));
     }
-    fn remote(&self, _peer: String, event: rf_nearby::RemoteEvent) {
-        crate::phone::remote(event);
+    fn remote(&self, peer: String, event: rf_nearby::RemoteEvent) {
+        crate::phone::remote(&peer, event);
     }
-    fn remote_over(&self, _peer: String, _error: Option<String>) {
+    fn remote_over(&self, peer: String, error: Option<String>) {
+        crate::beside::over(&peer, error.as_deref());
         crate::phone::remote_over();
+    }
+    fn remote_word(&self, peer: String, word: rf_nearby::RemoteWord) {
+        crate::beside::word(&peer, word);
     }
 }
 
@@ -230,8 +234,10 @@ pub fn apply(cx: &mut App) {
 fn tell_family(cx: &mut App) {
     let s = cx.global::<Settings>();
     let (name, remote, clips) = (name_of(s), s.ferry_remote, s.ferry_clips);
+    let beside = s.ferry_beside.clone();
     let f = cx.global::<Ferry>();
     let Some(n) = f.nearby.clone() else {
+        crate::beside::sync(None, Vec::new());
         let why = f.problem.clone();
         crate::phone::keep(move |mut m| {
             m.insert("ferry".into(), serde_json::json!({ "on": false, "problem": why }));
@@ -247,9 +253,17 @@ fn tell_family(cx: &mut App) {
         .iter()
         .map(|p| {
             let seen = f.peers.iter().find(|s| s.id == p.id);
-            serde_json::json!({ "id": p.id, "name": p.name, "os": seen.map_or(&p.os, |s| &s.os), "here": here.contains(&p.id) })
+            serde_json::json!({ "id": p.id, "name": p.name, "os": seen.map_or(&p.os, |s| &s.os), "here": here.contains(&p.id), "side": crate::beside::side_of(&beside, &p.id) })
         })
         .collect();
+    // the PCs beside this one that are here now: the pointer can go there
+    let places = f
+        .peers
+        .iter()
+        .filter(|p| p.trusted && p.os != "android" && p.os != "ios")
+        .filter_map(|p| Some(crate::beside::Place { side: rf_win::cross::Side::of(crate::beside::side_of(&beside, &p.id))?, id: p.id.clone(), name: p.name.clone() }))
+        .collect();
+    crate::beside::sync(Some(n.clone()), places);
     let link = crate::phone::lan_address().map(|ip| crate::phone::pair_link(&std::net::SocketAddr::new(ip, n.port()).to_string(), &n.id(), &name)).unwrap_or_default();
     let pid = std::process::id();
     // drawn by whoever shows it: a row of the code is a row of 0s and 1s
@@ -313,6 +327,20 @@ fn grant(w: crate::phone::Wish, cx: &mut App) {
                 if let Some(n) = cx.global::<Ferry>().nearby.clone() {
                     n.refresh();
                     n.hello_all();
+                }
+            }
+            // a PC is put beside this one ("beside:left"), or away from it ("beside:"); it is told, so its pointer finds the way too
+            side if side.starts_with("beside:") => {
+                let side = &side["beside:".len()..];
+                let new = crate::beside::placed(cx.global::<Settings>().ferry_beside.clone(), &w.peer, side);
+                settings::update(cx, |s| s.ferry_beside = new);
+                let s = cx.global::<Settings>();
+                // (only where this PC lets it in: else its pointer would knock here for nothing)
+                if (s.ferry_remote || side.is_empty())
+                    && let Some(n) = cx.global::<Ferry>().nearby.clone()
+                {
+                    let side = rf_win::cross::Side::of(side).map_or("", |s| s.opposite().name());
+                    let _ = n.bridge(w.peer.clone(), rf_nearby::BridgeMsg::Beside { side: side.into() });
                 }
             }
             "pair" => pair(w.peer.clone(), cx),
@@ -1174,8 +1202,8 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     v.push(card(
         p,
         L::MousePointer2,
-        t!("Telefon dokunmatik yüzey ve klavye olsun"),
-        Some(t!("Eşleştirdiğiniz telefon bu bilgisayarın imlecini oynatır ve yazı yazar. Kapalıyken yalnızca ortam tuşları, sunum ve kilitleme çalışır.")),
+        t!("Cihazlarım bu bilgisayarı kullanabilsin"),
+        Some(t!("Eşleştirdiğiniz telefon dokunmatik yüzey ve klavye olur; yan yana duran bilgisayarınızın faresi ve klavyesi buraya geçer. Kapalıyken yalnızca ortam tuşları, sunum ve kilitleme çalışır.")),
         switch("ferry-remote", p, remote, move |_, cx| settings::update(cx, |s| s.ferry_remote = !remote)),
     ));
 

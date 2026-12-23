@@ -29,7 +29,7 @@ const MAX_BEFORE_HELLO: usize = 16;
 
 use tokio::sync::oneshot;
 
-pub use proto::{BridgeMsg, COMMANDS, MAX_ACTIONS, PLAYER, REMOTE_BUTTONS, REMOTE_KEYS, RemoteEvent};
+pub use proto::{BridgeMsg, COMMANDS, MAX_ACTIONS, PLAYER, REMOTE_BUTTONS, REMOTE_KEYS, RemoteEvent, RemoteWord, SIDES};
 pub use transfer::PART;
 
 /// A speed estimated from the two devices' links is shown this much of what the links' rates give (15% less).
@@ -184,6 +184,10 @@ pub trait NearbyListener: Send + Sync {
     fn remote_over(&self, peer: String, error: Option<String>) {
         let _ = (peer, error);
     }
+    /// What the device this one controls said back ([`Nearby::remote`]).
+    fn remote_word(&self, peer: String, word: RemoteWord) {
+        let _ = (peer, word);
+    }
     /// A word told with [`Nearby::bridge`] was taken (`error` is `None`) or not.
     fn bridge_sent(&self, id: u64, peer: String, error: Option<String>) {
         let _ = (id, peer, error);
@@ -252,6 +256,7 @@ impl Nearby {
             rt: rt.handle().clone(),
             remote_ok: AtomicBool::new(false),
             remotes: Mutex::new(HashMap::new()),
+            guests: Mutex::new(HashMap::new()),
             cfg: config,
             me,
             listener,
@@ -546,6 +551,11 @@ impl Nearby {
         });
     }
 
+    /// Says a word back to `peer_id`, which controls this device now; false when it does not any more.
+    pub fn remote_say(&self, peer_id: &str, word: RemoteWord) -> bool {
+        self.inner.guests.lock().unwrap_or_else(|e| e.into_inner()).get(peer_id).is_some_and(|(_, tx)| tx.send(word).is_ok())
+    }
+
     /// Ends the remote control of `peer_id`, after what was said so far.
     pub fn remote_close(&self, peer_id: &str) {
         self.inner.remotes.lock().unwrap_or_else(|e| e.into_inner()).remove(peer_id);
@@ -686,6 +696,8 @@ pub(crate) struct Inner {
     remote_ok: AtomicBool,
     /// The remote controls this side holds, by device.
     remotes: Mutex<HashMap<String, RemoteHeld>>,
+    /// The devices that control this one now, and where words for them go.
+    guests: Mutex<HashMap<String, (u64, tokio::sync::mpsc::UnboundedSender<RemoteWord>)>>,
 }
 
 impl Inner {

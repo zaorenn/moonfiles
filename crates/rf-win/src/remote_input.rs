@@ -1,9 +1,9 @@
-//! The paired phone as this PC's touchpad and keyboard: what its events press here. Each call is one `SendInput`; a window of a higher
+//! The paired phone as this PC's touchpad and keyboard, or the mouse and keyboard of the PC beside this one: what their events press here. Each call is one `SendInput`; a window of a higher
 //! integrity level does not take it (Windows' own rule), and nothing here works around that.
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MOUSE_EVENT_FLAGS, MOUSEEVENTF_HWHEEL, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
-    MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEINPUT, SendInput, VIRTUAL_KEY,
+    MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEEVENTF_XDOWN, MOUSEEVENTF_XUP, MOUSEINPUT, SendInput, VIRTUAL_KEY,
 };
 
 fn mouse(dx: i32, dy: i32, data: i32, flags: MOUSE_EVENT_FLAGS) -> INPUT {
@@ -62,10 +62,28 @@ pub fn wheel(x: i32, y: i32) {
     send(&v);
 }
 
-/// Presses or lets go of a mouse button ("left", "right", "middle"). With the user's buttons swapped, "left" stays the main one.
+/// What a key of the PC beside this one carries (`dwExtraInfo`), so that the family's own keyboard hooks take it as typed: the
+/// Windows key opens FoolMoon there too, and Alt+Tab its switcher. FoolMoon knows the same number (`winkey.rs`).
+pub const TYPED_BESIDE: usize = 0x464D_4B42;
+
+/// Presses or lets go of a key as another PC's keyboard gave it.
+pub fn code(vk: u16, scan: u16, ext: bool, down: bool) {
+    let mut f = if down { KEYBD_EVENT_FLAGS(0) } else { KEYEVENTF_KEYUP };
+    if ext {
+        f |= KEYEVENTF_EXTENDEDKEY;
+    }
+    let mut k = key(vk, scan, f);
+    k.Anonymous.ki.dwExtraInfo = TYPED_BESIDE;
+    send(&[k]);
+}
+
+/// Presses or lets go of a mouse button ("left", "right", "middle", and "x1" and "x2" at its side). With the user's buttons swapped, "left" stays the main one.
 pub fn button(name: &str, down: bool) {
     use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON};
     let swapped = unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0;
+    if let Some(n) = ["x1", "x2"].iter().position(|x| *x == name) {
+        return send(&[mouse(0, 0, n as i32 + 1, if down { MOUSEEVENTF_XDOWN } else { MOUSEEVENTF_XUP })]);
+    }
     let flags = match (name, swapped, down) {
         ("left", false, true) | ("right", true, true) => MOUSEEVENTF_LEFTDOWN,
         ("left", false, false) | ("right", true, false) => MOUSEEVENTF_LEFTUP,
