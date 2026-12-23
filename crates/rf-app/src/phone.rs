@@ -292,6 +292,49 @@ pub fn goes_to_phone(text: &str) -> bool {
     !text.trim().is_empty() && text.len() <= 64 << 10 && *FROM_PHONE.lock().unwrap_or_else(|e| e.into_inner()) != text
 }
 
+/// Whether the program that copied says it is nobody else's business, as password managers do: such text stays on this PC.
+#[cfg(windows)]
+fn secret() -> bool {
+    use windows::Win32::Foundation::HGLOBAL;
+    use windows::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard, RegisterClipboardFormatW};
+    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+    use windows::core::w;
+    unsafe {
+        let there = |name| {
+            let f = RegisterClipboardFormatW(name);
+            (f != 0 && IsClipboardFormatAvailable(f).is_ok()).then_some(f)
+        };
+        if there(w!("ExcludeClipboardContentFromMonitorProcessing")).is_some() || there(w!("Clipboard Viewer Ignore")).is_some() {
+            return true;
+        }
+        // these two hold a number: 0 is "no"
+        let marks = [there(w!("CanUploadToCloudClipboard")), there(w!("CanIncludeInClipboardHistory"))];
+        if marks == [None, None] {
+            return false;
+        }
+        // (one that cannot be read is taken as "no")
+        if OpenClipboard(None).is_err() {
+            return true;
+        }
+        let no = marks.into_iter().flatten().any(|f| {
+            let Ok(h) = GetClipboardData(f) else { return true };
+            let h = HGLOBAL(h.0);
+            let p = GlobalLock(h) as *const u8;
+            let bytes = if p.is_null() { &[][..] } else { std::slice::from_raw_parts(p, GlobalSize(h)) };
+            let no = says_no(bytes);
+            let _ = GlobalUnlock(h);
+            no
+        });
+        let _ = CloseClipboard();
+        no
+    }
+}
+
+/// The number behind such a mark: 0 is "keep it here", and so is anything that is no number. Pure.
+fn says_no(mark: &[u8]) -> bool {
+    mark.first_chunk::<4>().is_none_or(|b| u32::from_le_bytes(*b) == 0)
+}
+
 /// Watches the clipboard's change count (one cheap call a second, no window and no hook) and calls `copied` on the UI thread when
 /// something new was copied here.
 pub fn follow_clipboard(cx: &mut App, mut copied: impl FnMut(String, &mut App) + 'static) {
@@ -306,6 +349,9 @@ pub fn follow_clipboard(cx: &mut App, mut copied: impl FnMut(String, &mut App) +
                 continue;
             }
             last = now;
+            if secret() {
+                continue;
+            }
             cx.update(|cx| {
                 if let Some(text) = cx.read_from_clipboard().and_then(|c| c.text())
                     && goes_to_phone(&text)
@@ -323,6 +369,12 @@ pub fn follow_clipboard(cx: &mut App, mut copied: impl FnMut(String, &mut App) +
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_a_password_manager_marks_stays_here() {
+        assert!(says_no(&[0, 0, 0, 0]) && says_no(&[]) && says_no(&[1]));
+        assert!(!says_no(&[1, 0, 0, 0]) && !says_no(&[0, 1, 0, 0, 9]));
+    }
 
     #[test]
     fn the_battery_and_the_newest_notifications_are_kept_for_the_family() {

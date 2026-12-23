@@ -229,7 +229,7 @@ pub fn apply(cx: &mut App) {
 /// them are here now. Written only when it changed.
 fn tell_family(cx: &mut App) {
     let s = cx.global::<Settings>();
-    let (name, remote) = (name_of(s), s.ferry_remote);
+    let (name, remote, clips) = (name_of(s), s.ferry_remote, s.ferry_clips);
     let f = cx.global::<Ferry>();
     let Some(n) = f.nearby.clone() else {
         let why = f.problem.clone();
@@ -266,7 +266,7 @@ fn tell_family(cx: &mut App) {
         .collect();
     cx.global_mut::<Ferry>().link = link.clone();
     crate::phone::keep(move |mut m| {
-        m.insert("ferry".into(), serde_json::json!({ "on": true, "name": name, "link": link, "qr": qr, "asks": asks, "remote": remote, "pid": pid }));
+        m.insert("ferry".into(), serde_json::json!({ "on": true, "name": name, "link": link, "qr": qr, "asks": asks, "remote": remote, "clips": clips, "pid": pid }));
         m.insert("devices".into(), devices.into());
         m.insert("nearby".into(), nearby.into());
         m
@@ -307,6 +307,8 @@ fn grant(w: crate::phone::Wish, cx: &mut App) {
             "everyone" => settings::update(cx, |s| s.ferry_visibility = FerryVisibility::Everyone),
             "remote_on" => settings::update(cx, |s| s.ferry_remote = true),
             "remote_off" => settings::update(cx, |s| s.ferry_remote = false),
+            "clips_on" => settings::update(cx, |s| s.ferry_clips = true),
+            "clips_off" => settings::update(cx, |s| s.ferry_clips = false),
             "refresh" => {
                 if let Some(n) = cx.global::<Ferry>().nearby.clone() {
                     n.refresh();
@@ -433,7 +435,8 @@ fn inbox_of(s: &Settings) -> PathBuf {
     dirs::download_dir().or_else(|| dirs::home_dir().map(|h| h.join("Downloads"))).unwrap_or_default()
 }
 
-/// Ay Köprüsü: what is copied on this PC goes to the paired phones that are in reach (once, for as long as MoonFiles runs).
+/// Ay Köprüsü: what is copied on this PC goes to the paired phones that are in reach, and to the paired PCs when the user wants
+/// that (started once, for as long as MoonFiles runs).
 fn follow_for_phones(cx: &mut App) {
     static STARTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if STARTED.swap(true, Ordering::Relaxed) {
@@ -442,7 +445,8 @@ fn follow_for_phones(cx: &mut App) {
     crate::phone::follow_clipboard(cx, |text, cx| {
         let Some(f) = cx.try_global::<Ferry>() else { return };
         let Some(n) = f.nearby.clone() else { return };
-        for p in f.peers.iter().filter(|p| p.trusted && (p.os == "android" || p.os == "ios")) {
+        let pcs = cx.global::<Settings>().ferry_clips;
+        for p in f.peers.iter().filter(|p| p.trusted && (pcs || p.os == "android" || p.os == "ios")) {
             let _ = n.bridge(p.id.clone(), rf_nearby::BridgeMsg::Clip { text: text.clone() });
         }
     });
@@ -1173,6 +1177,15 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         t!("Telefon dokunmatik yüzey ve klavye olsun"),
         Some(t!("Eşleştirdiğiniz telefon bu bilgisayarın imlecini oynatır ve yazı yazar. Kapalıyken yalnızca ortam tuşları, sunum ve kilitleme çalışır.")),
         switch("ferry-remote", p, remote, move |_, cx| settings::update(cx, |s| s.ferry_remote = !remote)),
+    ));
+
+    let clips = s.ferry_clips;
+    v.push(card(
+        p,
+        L::Clipboard,
+        t!("Pano diğer bilgisayarlarımla ortak olsun"),
+        Some(t!("Burada kopyaladığınız metin, eşleştirdiğiniz bilgisayarlarda da yapıştırılabilir. Parola yöneticilerinin gizli işaretlediği metinler hiçbir cihaza gitmez.")),
+        switch("ferry-clips", p, clips, move |_, cx| settings::update(cx, |s| s.ferry_clips = !clips)),
     ));
 
     // Ay Köprüsü: the phone's camera reads this and opens the FoolMoon app, which asks to pair (the six digits are compared as always)

@@ -2065,6 +2065,8 @@ pub struct Settings {
     pub ferry_auto_accept_trusted: bool,
     /// A paired phone may move the pointer and type here (off: only the media keys, the slides and the lock).
     pub ferry_remote: bool,
+    /// What is copied here goes to the paired PCs too, as it does to the phones (off: a paired PC may be a friend's).
+    pub ferry_clips: bool,
 }
 
 /// Settings -> General: closing the window's only tab.
@@ -2541,6 +2543,7 @@ impl Default for Settings {
             hd_downloads: String::new(),
             ferry_auto_accept_trusted: true,
             ferry_remote: false,
+            ferry_clips: false,
         }
     }
 }

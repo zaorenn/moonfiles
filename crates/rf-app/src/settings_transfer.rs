@@ -32,6 +32,7 @@ pub const PROGRAM_KEYS: &[&str] = &[
     "ferry_visibility",
     "ferry_auto_accept_trusted",
     "ferry_remote",
+    "ferry_clips",
 ];
 
 /// What this PC keeps to itself: the history of searches and of the folders open, the sessions, the folders apps' dialogs start in,
@@ -190,6 +191,7 @@ s.recent_hidden = old.recent_hidden.clone();
                     s.ferry_visibility = old.ferry_visibility;
                     s.ferry_auto_accept_trusted = old.ferry_auto_accept_trusted;
                     s.ferry_remote = old.ferry_remote;
+                    s.ferry_clips = old.ferry_clips;
                 }
             });
             true
@@ -237,7 +239,7 @@ mod tests {
             let kept = [format!("s.{k} = old.{k}.clone();"), format!("s.{k} = old.{k};")];
             assert!(kept.iter().any(|l| src.contains(l.as_str())), "{k} is not kept from this PC when the programs are not taken");
         }
-        for k in ["background_image", "dock_start_icon", "ferry_enabled", "ferry_visibility", "ferry_auto_accept_trusted", "ferry_remote"] {
+        for k in ["background_image", "dock_start_icon", "ferry_enabled", "ferry_visibility", "ferry_auto_accept_trusted", "ferry_remote", "ferry_clips"] {
             assert!(PROGRAM_KEYS.contains(&k), "{k}");
         }
         assert!(PRIVATE_KEYS.contains(&"hd_downloads"));
