@@ -37,6 +37,8 @@ object Bridge {
     val problem = mutableStateOf<String?>(null)
     /** Why the touchpad does not answer: "off" (the PC does not allow it) or "gone". */
     val remoteProblem = mutableStateOf<String?>(null)
+    /** The computers' batteries (laptops): percent, charging. */
+    val batteries = androidx.compose.runtime.mutableStateMapOf<String, Pair<Int, Boolean>>()
     /** An app's own screen is in front. */
     @Volatile var front = false
 
@@ -157,7 +159,7 @@ object Bridge {
     }
 
     /** Copies what was shared (content addresses) into the cache and sends it to the chosen computer. Not on the main thread. */
-    fun sendFiles(context: Context, uris: List<Uri>): Boolean {
+    fun sendFiles(context: Context, uris: List<Uri>, photo: Long = 0): Boolean {
         val pc = target() ?: return false
         // (each sending has a folder of its own: a second one must not take the first one's files away)
         val dir = File(context.cacheDir, "send/${System.currentTimeMillis()}-${batch.incrementAndGet()}").apply { mkdirs() }
@@ -181,11 +183,12 @@ object Bridge {
             dir.deleteRecursively()
             return false
         }
-        sending[r.optLong("transfer")] = Sent(dir, if (paths.length() == 1) File(paths.getString(0)).name else context.resources.getQuantityString(R.plurals.n_files, paths.length(), paths.length()), dir.walk().sumOf { if (it.isFile) it.length() else 0 }, pc.name)
+        sending[r.optLong("transfer")] = Sent(dir, if (paths.length() == 1) File(paths.getString(0)).name else context.resources.getQuantityString(R.plurals.n_files, paths.length(), paths.length()), dir.walk().sumOf { if (it.isFile) it.length() else 0 }, pc.name, photo)
         return true
     }
 
-    class Sent(val dir: File, val name: String, val bytes: Long, val to: String)
+    /** [photo]: the number of the last new photo in it, when it went by itself. */
+    class Sent(val dir: File, val name: String, val bytes: Long, val to: String, val photo: Long)
 
     /** What is being sent, by the core's number for it. */
     val sending = java.util.concurrent.ConcurrentHashMap<Long, Sent>()

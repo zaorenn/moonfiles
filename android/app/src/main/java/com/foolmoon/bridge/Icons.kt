@@ -19,6 +19,7 @@ val ICONS: Map<String, List<Line>> = mapOf(
     "prev" to listOf(Line("M18 6v12l-9-6z", filled = true), Line("M6 6v12", width = 2.4f)),
     "vol" to listOf(Line("M4 9h4l5-4v14l-5-4H4z"), Line("M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11", key = true)),
     "mute" to listOf(Line("M4 9h4l5-4v14l-5-4H4z"), Line("M17 9.5l5 5M22 9.5l-5 5", key = true)),
+    "mic" to listOf(Line("M12 3A3 3 0 0 1 15 6V11A3 3 0 0 1 9 11V6A3 3 0 0 1 12 3Z"), Line("M5 11a7 7 0 0 0 14 0M12 18v3", key = true)),
     "keyb" to listOf(Line("M5 5.5H19A2.5 2.5 0 0 1 21.5 8V16A2.5 2.5 0 0 1 19 18.5H5A2.5 2.5 0 0 1 2.5 16V8A2.5 2.5 0 0 1 5 5.5Z"), Line("M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01", width = 2f), Line("M8 14.5h8", key = true)),
     "hand" to listOf(Line("M8 12V6a1.6 1.6 0 0 1 3.2 0v5-6.4a1.6 1.6 0 0 1 3.2 0V11 6.4a1.6 1.6 0 0 1 3.2 0V14a6.5 6.5 0 0 1-6.5 6.5c-2.6 0-4-1.1-5.3-3.2L3.6 14a1.5 1.5 0 0 1 2.5-1.6L8 14.5")),
     "check" to listOf(Line("M5 12.5l4.5 4.5L19 7.5")),

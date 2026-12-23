@@ -29,7 +29,7 @@ const MAX_BEFORE_HELLO: usize = 16;
 
 use tokio::sync::oneshot;
 
-pub use proto::{BridgeMsg, COMMANDS, MAX_ACTIONS, PLAYER, REMOTE_BUTTONS, REMOTE_KEYS, RemoteEvent, RemoteWord, SIDES};
+pub use proto::{BridgeMsg, COLORS, COMMANDS, MAX_ACTIONS, PLAYER, REMOTE_BUTTONS, REMOTE_KEYS, RemoteEvent, RemoteWord, SIDES};
 pub use transfer::PART;
 
 /// A speed estimated from the two devices' links is shown this much of what the links' rates give (15% less).
@@ -491,7 +491,8 @@ impl Nearby {
         let inner = self.inner.clone();
         self.spawn(async move {
             let r = transfer::bridge_send(inner.clone(), addrs, peer_id.clone(), msg).await;
-            if r.is_err() {
+            // (one that says no is there all the same)
+            if r.as_ref().is_err_and(|e| !transfer::is_refusal(e)) {
                 inner.contact_lost(&peer_id);
             }
             inner.listener.bridge_sent(id, peer_id, r.err());

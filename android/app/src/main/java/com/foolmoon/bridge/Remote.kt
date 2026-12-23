@@ -89,6 +89,11 @@ fun Modifier.turned(by: Float) = graphicsLayer { rotationZ = by }
 fun Remote(add: () -> Unit) {
     val pc = Bridge.target()
     var at by rememberSaveable { mutableIntStateOf(0) }
+    // the song on the lock screen leads here
+    LaunchedEffect(App.sound.value) {
+        if (App.sound.value) at = 1
+        App.sound.value = false
+    }
     val v = LocalView.current
     DisposableEffect(Unit) {
         v.keepScreenOn = true
@@ -356,9 +361,19 @@ private fun Media() {
     }
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(22.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Knob(Modifier.weight(1f, false).widthIn(max = 300.dp).fillMaxWidth().aspectRatio(1f), { press(if (it) "volume_up" else "volume_down") }) { press("mute") }
+        val song = Songs.now()
+        AnimatedContent(song, contentKey = { it?.title }, transitionSpec = { fadeIn(tween(220, 60)) togetherWith fadeOut(tween(120)) }, label = "song") { s ->
+            if (s != null) Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+                Cover(s, 60.dp)
+                Column(Modifier.weight(1f)) {
+                    T(s.title, size = 17.sp, weight = FontWeight.SemiBold, lines = 2)
+                    if (s.artist.isNotEmpty()) T(s.artist, size = 14.sp, color = skin.ink2, lines = 1)
+                }
+            } else Box(Modifier.fillMaxWidth())
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Key("prev", str(R.string.previous), Modifier.weight(1f)) { press("previous") }
-            Key("play", str(R.string.play_pause), Modifier.weight(1.5f), size = 28.dp) { press("play_pause") }
+            Key(if (song?.playing == true) "pause" else "play", str(R.string.play_pause), Modifier.weight(1.5f), size = 28.dp) { press("play_pause") }
             Key("next", str(R.string.next), Modifier.weight(1f)) { press("next") }
         }
     }

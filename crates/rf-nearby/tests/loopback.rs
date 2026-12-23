@@ -432,12 +432,22 @@ fn paired_devices_find_each_other_again_without_any_announcement() {
         assert_eq!((p[0].name.as_str(), p[0].os.as_str(), p[0].trusted), (other, "test", true));
     }
     // so a word goes by the device's id alone, both ways
-    phone.nearby.bridge(pc.nearby.id(), BridgeMsg::Media { title: "Şarkı".into(), artist: "Biri".into(), playing: true }).unwrap();
+    phone.nearby.bridge(pc.nearby.id(), BridgeMsg::Media { title: "Şarkı".into(), artist: "Biri".into(), playing: true, cover: String::new() }).unwrap();
     assert!(matches!(next(&pc.events), Ev::Bridge(n, BridgeMsg::Media { .. }) if n == "Phone"));
     assert!(matches!(next(&phone.events), Ev::BridgeSent(None)));
     pc.nearby.bridge(phone.nearby.id(), BridgeMsg::Reply { key: "k".into(), text: "geliyorum".into() }).unwrap();
     assert!(matches!(next(&phone.events), Ev::Bridge(_, BridgeMsg::Reply { .. })));
     assert!(matches!(next(&pc.events), Ev::BridgeSent(None)));
+    // what makes the PC do things waits for its user's leave, as the touchpad does
+    let say = || BridgeMsg::Say { text: "ışığı kıs".into() };
+    pc.nearby.set_remote(false);
+    phone.nearby.bridge(pc.nearby.id(), say()).unwrap();
+    assert!(matches!(next(&phone.events), Ev::BridgeSent(Some(e)) if e.contains("is off")));
+    assert_eq!(phone.nearby.peers().len(), 1, "a PC that says no is still here");
+    pc.nearby.set_remote(true);
+    phone.nearby.bridge(pc.nearby.id(), say()).unwrap();
+    assert!(matches!(next(&pc.events), Ev::Bridge(_, BridgeMsg::Say { .. })));
+    assert!(matches!(next(&phone.events), Ev::BridgeSent(None)));
     // the phone goes: it leaves the PC's list once a word does not reach it
     let gone = phone.nearby.id();
     phone.nearby.stop();

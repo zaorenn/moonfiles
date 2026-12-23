@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
@@ -97,6 +99,15 @@ fun SettingsTab(add: () -> Unit, apps: () -> Unit) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                     Row3("clip", str(R.string.clip_in), str(R.string.clip_in_text)) { Toggle(Prefs.clipIn.value, str(R.string.clip_in)) { Prefs.clipIn.value = it } }
                     Hair()
+                    Row3("image", str(R.string.photos), str(R.string.photos_text)) { PhotoSwitch() }
+                    Hair()
+                    Row3("note", str(R.string.song_on), str(R.string.song_on_text)) {
+                        Toggle(Prefs.song.value, str(R.string.song_on)) {
+                            Prefs.song.value = it
+                            Songs.changed(c)
+                        }
+                    }
+                    Hair()
                     Row3("power", str(R.string.allow_awake), str(if (stays) R.string.awake_yes else R.string.allow_awake_text), if (stays) null else {
                         { open(c, Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${c.packageName}")), Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
                     }) { if (stays) Ico("check", 20.dp, s.ok) else Ico("chevd", 18.dp, s.ink3, modifier = Modifier.turned(-90f)) }
@@ -116,8 +127,8 @@ fun SettingsTab(add: () -> Unit, apps: () -> Unit) {
             }
         }
         Section(str(R.string.look)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                for ((id, name) in listOf("system" to R.string.look_system, "night" to R.string.look_night, "black" to R.string.look_black, "day" to R.string.look_day)) Swatch(id, str(name), Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((id, name) in listOf("pc" to R.string.look_pc, "system" to R.string.look_system, "night" to R.string.look_night, "black" to R.string.look_black, "day" to R.string.look_day)) Swatch(id, str(name), Modifier.weight(1f))
             }
         }
         Section(str(R.string.about)) {
@@ -130,6 +141,22 @@ fun SettingsTab(add: () -> Unit, apps: () -> Unit) {
             }
         }
     }
+}
+
+/** New photos to the computer: Android is asked for the gallery when it is turned on. */
+@Composable
+private fun PhotoSwitch() {
+    val c = LocalContext.current
+    fun set(on: Boolean) {
+        if (on) Photos.begin(c)
+        Prefs.photos.value = on
+        BridgeService.live?.photos()
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        // (Android 14 may give a few chosen pictures only: new ones would not be among them)
+        if (ok && Photos.allowed(c)) set(true) else Bridge.note.value = c.getString(R.string.photos_no)
+    }
+    Toggle(Prefs.photos.value && remember(App.seen.intValue, Prefs.photos.value) { Photos.allowed(c) }, str(R.string.photos)) { if (!it || Photos.allowed(c)) set(it) else ask.launch(Photos.permission) }
 }
 
 /** A paired computer; touched, it can be let go. */
@@ -173,7 +200,7 @@ private fun Swatch(id: String, name: String, modifier: Modifier) {
     val shape = RoundedCornerShape(16.dp)
     Column(modifier.press(name = name) { Prefs.look.value = id }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(Modifier.fillMaxWidth().height(62.dp).clip(shape).border(if (on) 2.dp else 1.dp, if (on) s.acc else s.shine, shape)) {
-            val both = if (id == "system") listOf(skinOf("night", true), skinOf("day", false)) else listOf(skinOf(id, true))
+            val both = if (id == "system") listOf(skinOf("night", true), skinOf("day", false)) else listOf(skinOf(id, androidx.compose.foundation.isSystemInDarkTheme()))
             for (k in both) Box(Modifier.weight(1f).fillMaxHeight().background(k.ground).padding(8.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.fillMaxWidth().height(17.dp).clip(RoundedCornerShape(6.dp)).background(Brush.verticalGradient(listOf(k.top, k.plate))).border(1.dp, k.shine, RoundedCornerShape(6.dp)))

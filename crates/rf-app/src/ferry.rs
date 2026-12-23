@@ -287,6 +287,36 @@ fn tell_family(cx: &mut App) {
     });
 }
 
+/// One word to one paired device; how it went is not waited for.
+pub(crate) fn say(peer: &str, msg: rf_nearby::BridgeMsg, cx: &App) {
+    if let Some(n) = cx.try_global::<Ferry>().and_then(|f| f.nearby.clone()) {
+        let _ = n.bridge(peer.to_string(), msg);
+    }
+}
+
+/// How FoolMoon looks, to the paired phones that are here (`only`: to these of them), so that the phone's app wears the same.
+pub(crate) fn tell_look(only: Option<&[String]>, cx: &App) {
+    let Some(f) = cx.try_global::<Ferry>() else { return };
+    let to: Vec<&Peer> = f.peers.iter().filter(|p| is_phone(p) && only.is_none_or(|o| o.contains(&p.id))).collect();
+    if to.is_empty() {
+        return;
+    }
+    let theme = foolmoon_core::shared::read(&foolmoon_core::shared::path("theme.json"));
+    let Some(look) = theme.and_then(|t: serde_json::Value| crate::phone::look(&t)) else { return };
+    // (the file is written for other reasons too: the same look is told only to a phone that has just come)
+    static TOLD: std::sync::Mutex<Option<rf_nearby::BridgeMsg>> = std::sync::Mutex::new(None);
+    if TOLD.lock().unwrap_or_else(|e| e.into_inner()).replace(look.clone()).as_ref() == Some(&look) && only.is_none() {
+        return;
+    }
+    for p in to {
+        say(&p.id, look.clone(), cx);
+    }
+}
+
+fn is_phone(p: &Peer) -> bool {
+    p.trusted && (p.os == "android" || p.os == "ios")
+}
+
 /// Watches `phone-out.json`: what the notch asks for is taken out of it and done here.
 fn follow_wishes(tx: mpsc::UnboundedSender<Ev>) {
     let look = move || {
@@ -361,7 +391,7 @@ fn grant(w: crate::phone::Wish, cx: &mut App) {
     }
     let f = cx.global::<Ferry>();
     let Some(n) = f.nearby.clone() else { return answer(w.id, Some("off".into())) };
-    let to: Vec<Peer> = if w.peer.is_empty() { f.peers.iter().filter(|p| p.trusted && (p.os == "android" || p.os == "ios")).cloned().collect() } else { vec![Peer { id: w.peer.clone(), name: f.peers.iter().find(|p| p.id == w.peer).map(|p| p.name.clone()).unwrap_or_default(), ..Default::default() }] };
+    let to: Vec<Peer> = if w.peer.is_empty() { f.peers.iter().filter(|p| is_phone(p)).cloned().collect() } else { vec![Peer { id: w.peer.clone(), name: f.peers.iter().find(|p| p.id == w.peer).map(|p| p.name.clone()).unwrap_or_default(), ..Default::default() }] };
     if to.is_empty() {
         return answer(w.id, Some("nobody".into()));
     }
@@ -474,7 +504,7 @@ fn follow_for_phones(cx: &mut App) {
         let Some(f) = cx.try_global::<Ferry>() else { return };
         let Some(n) = f.nearby.clone() else { return };
         let pcs = cx.global::<Settings>().ferry_clips;
-        for p in f.peers.iter().filter(|p| p.trusted && (pcs || p.os == "android" || p.os == "ios")) {
+        for p in f.peers.iter().filter(|p| is_phone(p) || (pcs && p.trusted)) {
             let _ = n.bridge(p.id.clone(), rf_nearby::BridgeMsg::Clip { text: text.clone() });
         }
     });
@@ -488,8 +518,14 @@ pub(crate) fn running(cx: &App) -> bool {
 fn on_event(ev: Ev, cx: &mut App) {
     match ev {
         Ev::Peers(peers) => {
-            cx.global_mut::<Ferry>().peers = peers;
+            let f = cx.global_mut::<Ferry>();
+            let had: Vec<String> = f.peers.iter().filter(|p| is_phone(p)).map(|p| p.id.clone()).collect();
+            let new: Vec<String> = peers.iter().filter(|p| is_phone(p) && !had.contains(&p.id)).map(|p| p.id.clone()).collect();
+            f.peers = peers;
             tell_family(cx);
+            if !new.is_empty() {
+                tell_look(Some(&new), cx);
+            }
             cx.refresh_windows();
         }
         Ev::Offer(offer) => ask(Question::Offer(offer), cx),

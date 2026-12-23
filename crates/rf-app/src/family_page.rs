@@ -6,7 +6,7 @@ use gpui_kit::*;
 
 use crate::addons;
 use crate::settings::{self, Settings};
-use crate::settings_view::{button, card, section, sw, switch};
+use crate::settings_view::{button, card, section, switch};
 use crate::t;
 use crate::theme::Palette;
 

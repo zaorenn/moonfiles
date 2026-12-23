@@ -258,7 +258,9 @@ class NotifyListener : NotificationListenerService() {
     }
 
     /** The one that plays, else the first one that could. */
-    private fun follow(all: List<MediaController>) {
+    private fun follow(there: List<MediaController>) {
+        // (the computer's own music is among them, shown here by Songs: it does not go back there)
+        val all = there.filter { it.packageName != packageName }
         val c = all.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: all.firstOrNull { it.metadata != null }
         if (c?.sessionToken != following?.sessionToken) {
             following?.unregisterCallback(changes)
@@ -290,6 +292,20 @@ class NotifyListener : NotificationListenerService() {
         val artist = (d?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: d?.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE)).orEmpty()
         return JSONObject().put("type", "media").put("title", Bridge.cut(title, 400)).put("artist", Bridge.cut(artist, 400))
             .put("playing", title.isNotEmpty() && c?.playbackState?.state == PlaybackState.STATE_PLAYING)
+            .put("cover", if (title.isEmpty()) "" else cover(d))
+    }
+
+    /** The song's picture, small, for the notch. */
+    private fun cover(d: MediaMetadata?): String = try {
+        val b = d?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: d?.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: d?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        if (b == null) "" else {
+            val k = 160f / maxOf(b.width, b.height, 160)
+            val o = ByteArrayOutputStream()
+            Bitmap.createScaledBitmap(b, maxOf(1, (b.width * k).toInt()), maxOf(1, (b.height * k).toInt()), true).compress(Bitmap.CompressFormat.JPEG, 82, o)
+            Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP).takeIf { it.length <= 48 * 1024 }.orEmpty()
+        }
+    } catch (_: Exception) {
+        ""
     }
 
     fun player(name: String) {

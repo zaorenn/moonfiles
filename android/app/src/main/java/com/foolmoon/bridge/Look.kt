@@ -8,6 +8,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,6 +57,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -69,9 +72,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.json.JSONObject
 
 /** The colours of FoolMoon's own materials (moonstone by night, paper by day), and a black one for screens that light each dot. */
-class Skin(
+data class Skin(
     val light: Boolean,
     val ground: Color,
     val top: Color,
@@ -86,7 +90,12 @@ class Skin(
     /** The accent as text on the ground. */
     val accInk: Color,
     val ok: Color,
-)
+    /** What is written on the accent. */
+    val onAcc: Color = Color.White,
+) {
+    /** A key that matters: the accent, lit from above. */
+    val fill get() = Brush.verticalGradient(listOf(lerp(acc, Color.White, 0.13f), lerp(acc, Color.Black, 0.1f)))
+}
 
 private val NIGHT = Skin(
     false, Color(0xFF1A1615), Color(0xFF302B2A), Color(0xFF262120), Color(0xFF161111), Color(0xFFF5EEEE), Color(0xFFBCB5B5), Color(0xFF928B8A),
@@ -104,7 +113,24 @@ private val DAY = Skin(
 val LocalSkin = staticCompositionLocalOf { NIGHT }
 val skin: Skin @Composable get() = LocalSkin.current
 
+/** The computer's colours as FoolMoon there names them (a word of kind "look"); null when none came yet or it is not whole. */
+fun skinOfPc(look: String): Skin? = try {
+    val o = JSONObject(look)
+    val m = o.getJSONObject("colors")
+    // "#rrggbb" or "#rrggbbaa"
+    fun c(k: String): Color = m.getString(k).drop(1).let { h -> Color((if (h.length == 8) h.substring(6).toLong(16) else 0xFF).shl(24) or h.substring(0, 6).toLong(16)) }
+    val light = o.getBoolean("light")
+    val raise = c("raise")
+    Skin(
+        light, c("canvas"), lerp(raise, Color.White, if (light) 0.4f else 0.05f), raise, c("sunk"), c("ink1"), c("ink2"), c("ink3"), c("line"), c("rim"),
+        c("accent"), c("accentInk"), c("ok"), c("onAccent"),
+    )
+} catch (_: Exception) {
+    null
+}
+
 fun skinOf(name: String, dark: Boolean): Skin = when (name) {
+    "pc" -> skinOfPc(Prefs.pcLook.value) ?: skinOf("system", dark)
     "night" -> NIGHT
     "black" -> BLACK
     "day" -> DAY
@@ -113,7 +139,10 @@ fun skinOf(name: String, dark: Boolean): Skin = when (name) {
 
 @Composable
 fun MoonTheme(content: @Composable () -> Unit) {
-    val s = skinOf(Prefs.look.value, isSystemInDarkTheme())
+    val dark = isSystemInDarkTheme()
+    val look = Prefs.look.value
+    val came = Prefs.pcLook.value
+    val s = turning(remember(look, came, dark) { skinOf(look, dark) })
     CompositionLocalProvider(LocalSkin provides s) {
         MaterialTheme(
             colorScheme = if (s.light) lightColorScheme(background = s.ground, surface = s.plate, primary = s.acc, onBackground = s.ink, onSurface = s.ink)
@@ -121,6 +150,14 @@ fun MoonTheme(content: @Composable () -> Unit) {
             content = content,
         )
     }
+}
+
+/** One look goes over into the next, colour by colour, as on the computer. */
+@Composable
+private fun turning(to: Skin): Skin {
+    @Composable
+    fun c(v: Color) = animateColorAsState(v, tween(420), label = "look").value
+    return Skin(to.light, c(to.ground), c(to.top), c(to.plate), c(to.sunk), c(to.ink), c(to.ink2), c(to.ink3), c(to.line), c(to.shine), c(to.acc), c(to.accInk), c(to.ok), c(to.onAcc))
 }
 
 // ---- icons
@@ -215,12 +252,12 @@ fun Btn(text: String, modifier: Modifier = Modifier, icon: String? = null, stron
     val shape = RoundedCornerShape(16.dp)
     Row(
         modifier.press(enabled, onClick = onClick).clip(shape)
-            .background(if (strong) Brush.verticalGradient(listOf(Color(0xFFE8474A), Color(0xFFC9252C))) else Brush.verticalGradient(listOf(s.top, s.plate)))
+            .background(if (strong) s.fill else Brush.verticalGradient(listOf(s.top, s.plate)))
             .border(1.dp, if (strong) Color(0x40FFFFFF) else s.shine, shape).padding(horizontal = 16.dp, vertical = 13.dp),
         horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val c = if (strong) Color.White else s.ink
+        val c = if (strong) s.onAcc else s.ink
         if (icon != null) Ico(icon, 19.dp, c, if (strong) c else s.accInk)
         T(text, size = 14.5.sp, color = c, weight = FontWeight.SemiBold, lines = 2, align = TextAlign.Center)
     }
@@ -250,7 +287,7 @@ fun Toggle(on: Boolean, name: String = "", onChange: (Boolean) -> Unit) {
     Box(
         Modifier.semantics { contentDescription = name }.press { onChange(!on) }.size(48.dp, 30.dp).clip(CircleShape).background(back).border(1.dp, if (on) Color(0x33FFFFFF) else s.line, CircleShape),
         contentAlignment = Alignment.CenterStart,
-    ) { Box(Modifier.offset(x = x).size(24.dp).background(if (on) Color.White else s.ink3, CircleShape)) }
+    ) { Box(Modifier.offset(x = x).size(24.dp).background(if (on) s.onAcc else s.ink3, CircleShape)) }
 }
 
 /** A row of a list: an icon, a word, a line under it, and what stands at its end. */
@@ -302,12 +339,12 @@ fun Pick(words: List<String>, at: Int, modifier: Modifier = Modifier, icons: Lis
 }
 
 @Composable
-fun Field(value: String, hint: String, modifier: Modifier = Modifier, lines: Int = 1, options: KeyboardOptions = KeyboardOptions.Default, onChange: (String) -> Unit) {
+fun Field(value: String, hint: String, modifier: Modifier = Modifier, lines: Int = 1, options: KeyboardOptions = KeyboardOptions.Default, actions: KeyboardActions = KeyboardActions.Default, max: Int = 8, onChange: (String) -> Unit) {
     val s = skin
     BasicTextField(
         value, onChange, modifier.fillMaxWidth().well(16.dp).padding(horizontal = 14.dp, vertical = 13.dp),
         textStyle = TextStyle(color = s.ink, fontSize = 15.sp, lineHeight = 21.sp),
-        cursorBrush = SolidColor(s.acc), minLines = lines, maxLines = 8, keyboardOptions = options,
+        cursorBrush = SolidColor(s.acc), minLines = lines, maxLines = max, keyboardOptions = options, keyboardActions = actions,
         decorationBox = { inner ->
             Box {
                 if (value.isEmpty()) T(hint, color = s.ink3)
@@ -323,7 +360,7 @@ fun Bar(part: Float, modifier: Modifier = Modifier) {
     val s = skin
     val p by animateFloatAsState(part, spring(1f, 120f), label = "bar")
     Box(modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(s.sunk)) {
-        Box(Modifier.fillMaxWidth(p.coerceIn(0f, 1f)).fillMaxHeight().background(Brush.horizontalGradient(listOf(Color(0xFFC9252C), Color(0xFFFF6A5E))), CircleShape))
+        Box(Modifier.fillMaxWidth(p.coerceIn(0f, 1f)).fillMaxHeight().background(Brush.horizontalGradient(listOf(lerp(s.acc, Color.Black, 0.1f), lerp(s.acc, Color.White, 0.25f))), CircleShape))
     }
 }
 

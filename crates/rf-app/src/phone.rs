@@ -5,6 +5,9 @@
 //!   what the notch says back waits in `phone-out.json`, from where Ferry takes it to the phone (`ferry.rs`);
 //! * copied text: this PC's clipboard (and what is copied here goes to the phone: [`follow_clipboard`]);
 //! * a command of the remote control: the media keys, the volume, the slides, locking the PC; nothing else exists;
+//! * a sentence for MoonAgent, and the answer to what it asks: kept in `phone.json` for FoolMoon, which does them; like the touchpad,
+//!   only while Settings > Ferry allows it (the crate looks at that);
+//! * how this PC looks goes to the phone, which wears the same colours ([`look`]);
 //! * "PC'de indir": MoonGet downloads the address into the download folder; a page to go on with opens in the browser;
 //! * the phone as a touchpad and keyboard, or the mouse and keyboard of a PC beside this one ([`remote`]), only while Settings > Ferry
 //!   allows it.
@@ -51,9 +54,24 @@ pub fn with_word(mut m: serde_json::Map<String, Value>, peer: &str, name: &str, 
             notes.retain(|n| !same(n, key));
             m.insert("notes".into(), notes.into());
         }
-        BridgeMsg::Media { title, artist, playing } => {
-            let v = if title.is_empty() { Value::Null } else { json!({ "peer": peer, "title": title, "artist": artist, "playing": playing, "at": now }) };
+        BridgeMsg::Media { title, artist, playing, cover } => {
+            let v = if title.is_empty() { Value::Null } else { json!({ "peer": peer, "title": title, "artist": artist, "playing": playing, "cover": cover, "at": now }) };
             m.insert("media".into(), v);
+        }
+        BridgeMsg::Say { .. } | BridgeMsg::Allow { .. } => {
+            let mut said: Vec<Value> = m.get("said").and_then(Value::as_array).cloned().unwrap_or_default();
+            // (two in one millisecond are still two)
+            let at = said.first().and_then(|s| s["at"].as_u64()).map_or(now, |last| now.max(last + 1));
+            said.insert(
+                0,
+                match msg {
+                    BridgeMsg::Say { text } => json!({ "peer": peer, "phone": name, "at": at, "text": text }),
+                    BridgeMsg::Allow { key, yes } => json!({ "peer": peer, "phone": name, "at": at, "key": key, "yes": yes }),
+                    _ => return m,
+                },
+            );
+            said.truncate(10);
+            m.insert("said".into(), said.into());
         }
         _ => {}
     }
@@ -68,6 +86,14 @@ pub fn with_icon(mut m: serde_json::Map<String, Value>, pkg: &str, data: &str, n
         m.remove(&old);
     }
     m
+}
+
+/// FoolMoon's look as the shared `theme.json` has it, for the phone to wear. Pure.
+pub fn look(theme: &Value) -> Option<BridgeMsg> {
+    let t = &theme["tokens"];
+    let colors: std::collections::BTreeMap<String, String> = rf_nearby::COLORS.iter().filter_map(|k| Some((k.to_string(), t[k].as_str()?.to_string()))).collect();
+    let m = BridgeMsg::Look { light: t["light"].as_bool()?, colors };
+    m.check().is_ok().then_some(m)
 }
 
 /// Something the notch (or FoolMoon's settings) asks of Ferry, from the shared `phone-out.json`.
@@ -250,7 +276,20 @@ pub fn take(peer: &str, name: &str, msg: BridgeMsg, cx: &mut App) {
     match &msg {
         BridgeMsg::Battery { .. } | BridgeMsg::Notify { .. } | BridgeMsg::Gone { .. } | BridgeMsg::Media { .. } => {
             let (peer, name) = (peer.to_string(), name.to_string());
+            // (its app may have just started again: it learns how this PC looks)
+            if matches!(msg, BridgeMsg::Battery { .. }) {
+                crate::ferry::tell_look(Some(std::slice::from_ref(&peer)), cx);
+            }
             keep(move |m| with_word(m, &peer, &name, &msg, now));
+        }
+        BridgeMsg::Say { .. } | BridgeMsg::Allow { .. } => {
+            if notch_listens() {
+                let (peer, name) = (peer.to_string(), name.to_string());
+                keep(move |m| with_word(m, &peer, &name, &msg, now));
+            } else {
+                // MoonAgent lives in FoolMoon: the phone need not wait for an answer that cannot come
+                crate::ferry::say(peer, BridgeMsg::Tell { key: String::new(), title: crate::t!("FoolMoon bu bilgisayarda çalışmıyor").to_string(), body: String::new(), kind: "answer".into() }, cx);
+            }
         }
         BridgeMsg::Icon { pkg, data } => {
             let (pkg, data) = (pkg.clone(), data.clone());
@@ -258,7 +297,7 @@ pub fn take(peer: &str, name: &str, msg: BridgeMsg, cx: &mut App) {
         }
         BridgeMsg::Open { url } => cx.open_url(url),
         // words to a phone: this is a PC
-        BridgeMsg::Reply { .. } | BridgeMsg::Act { .. } | BridgeMsg::Dismiss { .. } | BridgeMsg::Ring { .. } | BridgeMsg::Player { .. } | BridgeMsg::Here => {}
+        BridgeMsg::Reply { .. } | BridgeMsg::Act { .. } | BridgeMsg::Dismiss { .. } | BridgeMsg::Ring { .. } | BridgeMsg::Player { .. } | BridgeMsg::Look { .. } | BridgeMsg::Tell { .. } | BridgeMsg::Here => {}
         BridgeMsg::Clip { text } => {
             *FROM_PHONE.lock().unwrap_or_else(|e| e.into_inner()) = text.clone();
             cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
@@ -425,10 +464,22 @@ mod tests {
         assert_eq!(m["notes"].as_array().unwrap().len(), NOTES - 1);
         assert_eq!(m["batteries"]["p1"]["percent"], 41);
         // music: there while it is, gone with an empty title
-        m = with_word(m, "p1", "Pixel", &BridgeMsg::Media { title: "Şarkı".into(), artist: "Biri".into(), playing: true }, 101);
-        assert_eq!(m["media"]["title"], "Şarkı");
-        m = with_word(m, "p1", "Pixel", &BridgeMsg::Media { title: String::new(), artist: String::new(), playing: false }, 102);
+        m = with_word(m, "p1", "Pixel", &BridgeMsg::Media { title: "Şarkı".into(), artist: "Biri".into(), playing: true, cover: "/9j/4AAQ".into() }, 101);
+        assert_eq!((m["media"]["title"].as_str(), m["media"]["cover"].as_str()), (Some("Şarkı"), Some("/9j/4AAQ")));
+        m = with_word(m, "p1", "Pixel", &BridgeMsg::Media { title: String::new(), artist: String::new(), playing: false, cover: String::new() }, 102);
         assert!(m["media"].is_null());
+        // what is said to MoonAgent waits for FoolMoon, each once, the newest first
+        m = with_word(m, "p1", "Pixel", &BridgeMsg::Say { text: "10 dakikalık sayaç kur".into() }, 200);
+        m = with_word(m, "p1", "Pixel", &BridgeMsg::Allow { key: "moon-3".into(), yes: true }, 200);
+        assert_eq!(m["said"], json!([{ "peer": "p1", "phone": "Pixel", "at": 201, "key": "moon-3", "yes": true }, { "peer": "p1", "phone": "Pixel", "at": 200, "text": "10 dakikalık sayaç kur" }]));
+    }
+
+    #[test]
+    fn the_phone_wears_the_look_only_when_it_is_whole() {
+        let t = json!({ "tokens": { "light": false, "accent": "#db3036", "ink1": "#ffffff", "hi": "#ffffffc9", "warn": 5 } });
+        let Some(BridgeMsg::Look { light, colors }) = look(&t) else { panic!() };
+        assert_eq!((light, colors.len(), colors["accent"].as_str()), (false, 2, "#db3036"));
+        assert!(look(&json!({})).is_none() && look(&json!({ "tokens": { "light": true, "accent": "url(x)" } })).is_none());
     }
 
     #[test]

@@ -27,11 +27,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -57,6 +61,7 @@ private sealed class Shown {
     data class Ring(val by: String) : Shown()
     data class Code(val digits: String, val name: String) : Shown()
     data class Pairing(val name: String) : Shown()
+    data class Asks(val a: Ask) : Shown()
     data class Note(val text: String) : Shown()
 }
 
@@ -87,15 +92,16 @@ fun Notch() {
         ring != null -> Shown.Ring(ring!!)
         code != null -> Shown.Code(code!!.second, Bridge.devices.firstOrNull { it.id == code!!.first }?.name ?: pairing.orEmpty())
         pairing != null -> Shown.Pairing(pairing!!)
+        News.asks.isNotEmpty() -> Shown.Asks(News.asks.first())
         note != null -> Shown.Note(note!!)
         else -> Shown.None
     }
-    val asks = shown is Shown.Code || shown is Shown.Ring
+    val asks = shown is Shown.Code || shown is Shown.Ring || shown is Shown.Asks
     LaunchedEffect(asks) { if (asks) tick(v, true) }
     AnimatedVisibility(asks, enter = fadeIn(), exit = fadeOut()) {
         Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(remember { MutableInteractionSource() }, null) {})
     }
-    BackHandler(asks) { if (ring != null) Ringer.stop(c) else Bridge.confirm(false) }
+    BackHandler(asks) { if (ring != null) Ringer.stop(c) else if (shown is Shown.Asks) News.allow(c, shown.a, false) else Bridge.confirm(false) }
     Box(Modifier.fillMaxSize().statusBarsPadding().padding(8.dp), contentAlignment = Alignment.TopCenter) {
         AnimatedVisibility(shown !is Shown.None, enter = slideInVertically(spring(0.68f, 380f)) { -it * 2 } + fadeIn(), exit = slideOutVertically(spring(1f, 500f)) { -it * 2 } + fadeOut()) {
             val shape = RoundedCornerShape(26.dp)
@@ -131,6 +137,18 @@ fun Notch() {
                                 Dark(str(R.string.yes_same), Modifier.weight(1.4f), true) { Bridge.confirm(true) }
                             }
                         }
+                        is Shown.Asks -> Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            T(str(R.string.asks_from, s.a.from), size = 12.5.sp, color = Pale, weight = FontWeight.Medium)
+                            T(s.a.title, size = 16.sp, color = White, weight = FontWeight.SemiBold)
+                            // the whole of it: a harmful second line must not hide behind the first
+                            if (s.a.body.isNotBlank()) Box(Modifier.fillMaxWidth().heightIn(max = 260.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF211A1B)).verticalScroll(rememberScrollState()).padding(12.dp)) {
+                                T(s.a.body, size = 13.sp, color = Pale)
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Dark(str(R.string.deny), Modifier.weight(1f), false) { News.allow(c, s.a, false) }
+                                Dark(str(R.string.allow), Modifier.weight(1.4f), true) { News.allow(c, s.a, true) }
+                            }
+                        }
                         is Shown.Ring -> Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             Ico("mobile", 40.dp, White, Color(0xFFFF6B66))
                             T(str(R.string.ringing_text, s.by), size = 16.sp, color = White, weight = FontWeight.Medium, align = TextAlign.Center)
@@ -150,8 +168,8 @@ private val Pale = Color(0xFFB4ACAC)
 @Composable
 private fun Dark(text: String, modifier: Modifier, strong: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(15.dp)
-    Box(modifier.press(onClick = onClick).clip(shape).background(if (strong) Color(0xFFDB3036) else Color(0xFF241D1E)).border(1.dp, Color(0x24FFFFFF), shape).padding(vertical = 13.dp, horizontal = 12.dp), contentAlignment = Alignment.Center) {
-        T(text, size = 14.5.sp, color = White, weight = FontWeight.SemiBold, align = TextAlign.Center)
+    Box(modifier.press(onClick = onClick).clip(shape).background(if (strong) skin.fill else SolidColor(Color(0xFF241D1E))).border(1.dp, Color(0x24FFFFFF), shape).padding(vertical = 13.dp, horizontal = 12.dp), contentAlignment = Alignment.Center) {
+        T(text, size = 14.5.sp, color = if (strong) skin.onAcc else White, weight = FontWeight.SemiBold, align = TextAlign.Center)
     }
 }
 

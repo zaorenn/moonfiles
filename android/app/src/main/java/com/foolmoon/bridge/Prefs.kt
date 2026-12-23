@@ -18,8 +18,15 @@ object Prefs {
     lateinit var media: Flag
     lateinit var natural: Flag
     lateinit var haptics: Flag
-    /** "system", "night", "black" or "day". */
+    /** The computer's music among the phone's own players. */
+    lateinit var song: Flag
+    /** New photos go to the computer by themselves; [photoMark]: the last one that went. */
+    lateinit var photos: Flag
+    lateinit var photoMark: Word
+    /** "pc" (as the computer looks), "system", "night", "black" or "day". */
     lateinit var look: Word
+    /** The computer's look as it last came. */
+    lateinit var pcLook: Word
     /** The computer the remote and the files go to, when there is more than one. */
     lateinit var target: Word
     /** Apps whose notifications stay on the phone: package names, one a line. */
@@ -37,7 +44,11 @@ object Prefs {
         media = Flag("media", true)
         natural = Flag("natural", true)
         haptics = Flag("haptics", true)
-        look = Word("look", "system")
+        song = Flag("song", true)
+        photos = Flag("photos", false)
+        photoMark = Word("photo_mark", "")
+        look = Word("look", "pc")
+        pcLook = Word("pc_look", "")
         target = Word("target", "")
         muted = Word("muted", "")
         speed = Number("speed", 100)

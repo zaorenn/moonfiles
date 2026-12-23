@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             MoonTheme {
                 val s = skin
-                LaunchedEffect(s) {
+                LaunchedEffect(s.light) {
                     val clear = android.graphics.Color.TRANSPARENT
                     val bar = if (s.light) SystemBarStyle.light(clear, s.ground.toArgb()) else SystemBarStyle.dark(clear)
                     enableEdgeToEdge(bar, bar)
@@ -113,6 +113,11 @@ class MainActivity : ComponentActivity() {
         when (i?.getStringExtra("tab")) {
             "remote" -> asked.value = Tab.REMOTE
             "files" -> asked.value = Tab.FILES
+            "sound" -> {
+                App.sound.value = true
+                asked.value = Tab.REMOTE
+            }
+            "talk" -> App.talk.value = true
         }
         val link = i?.data?.toString() ?: return
         setIntent(Intent())
@@ -147,6 +152,13 @@ private fun Shell(asked: Tab?, taken: () -> Unit) {
             taken()
         }
     }
+    val talk by App.talk
+    LaunchedEffect(talk) {
+        if (talk) {
+            App.talk.value = false
+            sub = "talk"
+        }
+    }
     BackHandler(tab != Tab.HOME && sub.isEmpty()) { tab = Tab.HOME }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(s.plate, s.ground, s.ground)))) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -159,7 +171,7 @@ private fun Shell(asked: Tab?, taken: () -> Unit) {
                 label = "tabs",
             ) {
                 when (it) {
-                    Tab.HOME -> Home({ t -> tab = t }) { sub = "add" }
+                    Tab.HOME -> Home({ t -> tab = t }, { sub = "talk" }) { sub = "add" }
                     Tab.REMOTE -> Remote { sub = "add" }
                     Tab.FILES -> FilesTab { sub = "add" }
                     Tab.SETTINGS -> SettingsTab({ sub = "add" }) { sub = "apps" }
@@ -176,6 +188,7 @@ private fun Shell(asked: Tab?, taken: () -> Unit) {
             when (it) {
                 "add" -> AddComputer { sub = "" }
                 "apps" -> Apps { sub = "" }
+                "talk" -> TalkPage { sub = "" }
                 else -> Box(Modifier)
             }
         }

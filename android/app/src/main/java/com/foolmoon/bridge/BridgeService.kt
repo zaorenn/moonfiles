@@ -121,6 +121,14 @@ class BridgeService : Service() {
         Bridge.refresh()
         hello()
         Shortcuts.changed(this)
+        photos()
+    }
+
+    /** Watches for new photos while the user wants that. */
+    fun photos() {
+        val want = Prefs.photos.value && Photos.allowed(this)
+        val live = Photos.live
+        if (want && live == null) Photos(this) else if (!want) live?.close()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_STICKY
@@ -135,8 +143,12 @@ class BridgeService : Service() {
         }
         main.removeCallbacksAndMessages(null)
         Ringer.stop(this)
+        Photos.live?.close()
         if (Bridge.on.value) Core.stop()
         Bridge.on.value = false
+        Songs.left(this, emptySet())
+        Bridge.batteries.clear()
+        for (a in News.asks.toList()) News.over(this, a.key)
         Bridge.devices.clear()
         Bridge.transfers.clear()
         Bridge.code.value = null
@@ -200,8 +212,11 @@ class BridgeService : Service() {
                 else Bridge.sending[id]?.let { Bridge.transfers += Transfer(id, it.name, true, v.optLong("done"), v.optLong("total")) }
             }
             "finished" -> finished(v)
-            "bridge" -> word(v.optString("name"), v.getJSONObject("msg"))
-            "bridge_sent" -> if (!v.isNull("error")) Bridge.refresh()
+            "bridge" -> word(v.optString("peer"), v.optString("name"), v.getJSONObject("msg"))
+            "bridge_sent" -> if (!v.isNull("error")) {
+                Talk.sent(this, v.optLong("id"), v.optString("error"))
+                Bridge.refresh()
+            }
             "remote_over" -> Bridge.remoteProblem.value = v.optString("error").let {
                 when {
                     v.isNull("error") -> null
@@ -220,6 +235,12 @@ class BridgeService : Service() {
         for (pc in now) if (pc.id !in had) {
             tellBattery(pc.id)
             NotifyListener.live?.greet(pc.id)
+            Photos.live?.soon()
+        }
+        val here = now.map { it.id }.toSet()
+        if (here != had) {
+            Bridge.batteries.keys.retainAll(here)
+            Songs.left(this, here)
         }
         val name = Bridge.target()?.name
         if (name != shownFor) {
@@ -241,6 +262,10 @@ class BridgeService : Service() {
         val now = System.currentTimeMillis()
         if (sent != null) {
             if (ok) Files.add(Item(sent.name, sent.bytes, now, sent.to, true, ""))
+            if (ok && sent.photo > 0) {
+                Prefs.photoMark.value = sent.photo.toString()
+                Photos.live?.soon()
+            }
             Bridge.note.value = getString(if (ok) R.string.sent else if (v.optBoolean("cancelled")) R.string.cancelled else R.string.not_sent)
             Thread { sent.dir.deleteRecursively() }.start()
             return
@@ -265,7 +290,7 @@ class BridgeService : Service() {
     }
 
     /** One word from a paired computer. */
-    private fun word(from: String, m: JSONObject) {
+    private fun word(peer: String, from: String, m: JSONObject) {
         when (m.optString("type")) {
             "clip" -> if (Prefs.clipIn.value) {
                 Bridge.takeClip(this, m.optString("text"))
@@ -278,6 +303,11 @@ class BridgeService : Service() {
             "ring" -> if (m.optBoolean("on")) Ringer.start(this, from) else Ringer.stop(this)
             "open" -> open(m.optString("url"), from)
             "here" -> Bridge.refresh()
+            "look" -> if (peer == Bridge.target()?.id || Prefs.pcLook.value.isEmpty()) Prefs.pcLook.value = m.toString()
+            "media" -> Songs.take(this, peer, m)
+            "battery" -> Bridge.batteries[peer] = m.optInt("percent") to m.optBoolean("charging")
+            "tell" -> News.take(this, peer, from, m)
+            "gone" -> News.over(this, m.optString("key"))
         }
     }
 
@@ -361,6 +391,8 @@ class BridgeService : Service() {
             val nm = c.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(NotificationChannel("bridge", c.getString(R.string.ch_bridge), NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) })
             nm.createNotificationChannel(NotificationChannel("come", c.getString(R.string.ch_come), NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel("news", c.getString(R.string.ch_news), NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel("song", c.getString(R.string.ch_song), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
             nm.createNotificationChannel(NotificationChannel("ring", c.getString(R.string.ch_ring), NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null) })
         }
 

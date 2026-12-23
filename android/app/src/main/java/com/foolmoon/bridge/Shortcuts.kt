@@ -103,7 +103,9 @@ class RemoteWidget : AppWidgetProvider() {
     companion object {
         fun view(c: Context): RemoteViews {
             val v = RemoteViews(c.packageName, R.layout.widget)
-            v.setTextViewText(R.id.w_name, (if (Bridge.on.value) Bridge.target()?.name else null) ?: c.getString(R.string.none_here))
+            val song = if (Bridge.on.value) Songs.now()?.takeIf { it.playing } else null
+            v.setTextViewText(R.id.w_name, song?.let { listOf(it.title, it.artist).filter(String::isNotEmpty).joinToString(" · ") } ?: (if (Bridge.on.value) Bridge.target()?.name else null) ?: c.getString(R.string.none_here))
+            v.setImageViewResource(R.id.w_play, if (song != null) R.drawable.ic_pause else R.drawable.ic_play)
             fun press(id: Int, name: String, n: Int) = v.setOnClickPendingIntent(
                 id,
                 PendingIntent.getBroadcast(c, n, Intent(c, PressReceiver::class.java).putExtra("name", name), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
@@ -125,6 +127,7 @@ class RemoteWidget : AppWidgetProvider() {
 class PressReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val name = i.getStringExtra("name") ?: return
+        if (name == Songs.HIDE) return Songs.hide()
         if (!Bridge.on.value || !Bridge.command(name)) Toast.makeText(c, R.string.no_pc, Toast.LENGTH_SHORT).show()
     }
 }

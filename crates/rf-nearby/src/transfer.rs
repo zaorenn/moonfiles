@@ -296,10 +296,25 @@ pub async fn incoming(inner: Arc<Inner>, incoming: quinn::Incoming, before_hello
 
 // --------------------------------------------------------------------------------------------------------------------- Ay Köprüsü
 
+/// (These words are part of the protocol: the other side knows them.)
+const NOT_PAIRED: &str = "only a paired device may";
+const REMOTE_OFF: &str = "remote control is off on that device";
+
+/// The device answered, and the answer was no.
+pub fn is_refusal(error: &str) -> bool {
+    error.contains(NOT_PAIRED) || error.contains(REMOTE_OFF)
+}
+
 /// A word from a paired device: taken only from a trusted one and only when [`BridgeMsg::check`] allows it, then told to the app;
 /// nothing is asked and nothing is written here.
 async fn bridge_serve(inner: &Arc<Inner>, conn: &quinn::Connection, send: &mut quinn::SendStream, hello: &Hello, fp: &str, msg: BridgeMsg) -> anyhow::Result<()> {
-    let reason = if !inner.trusts(fp) { Some("only a paired device may") } else { msg.check().err() };
+    let reason = if !inner.trusts(fp) {
+        Some(NOT_PAIRED)
+    } else if msg.steers() && !inner.remote_allowed() {
+        Some(REMOTE_OFF)
+    } else {
+        msg.check().err()
+    };
     proto::write_frame(send, &Answer { accept: reason.is_none(), reason: reason.map(str::to_string), resume: Vec::new() }).await?;
     let _ = send.finish();
     if reason.is_none() {
@@ -317,9 +332,9 @@ async fn bridge_serve(inner: &Arc<Inner>, conn: &quinn::Connection, send: &mut q
 /// cannot bury the PC in clicks.
 async fn remote_serve(inner: &Arc<Inner>, conn: &quinn::Connection, send: &mut quinn::SendStream, recv: &mut quinn::RecvStream, hello: &Hello, fp: &str) -> anyhow::Result<()> {
     let reason = if !inner.trusts(fp) {
-        Some("only a paired device may")
+        Some(NOT_PAIRED)
     } else if !inner.remote_allowed() {
-        Some("remote control is off on that device")
+        Some(REMOTE_OFF)
     } else {
         None
     };

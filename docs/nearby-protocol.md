@@ -140,7 +140,9 @@ only from a **trusted** (paired) device, and only when it passes the receiver's 
 | `notify` | `app`, `title`, `body`, `key`, `reply`, `actions`, `kind` | keeps the newest 20 in `phone.json`; the notch shows them as messages, held during a focus session. `key` is the notification's own name on the phone, `reply` whether it takes a written answer, `actions` its buttons, `kind` is `call` while somebody rings | 100 / 400 / 4000 B; four actions |
 | `gone` | `key` | the notification is over on the phone (read, answered, taken back): it goes from the notch | |
 | `icon` | `pkg`, `data` | keeps the picture of one of the phone's apps in `phone-icons.json`; sent before its first notification | a PNG or WebP of at most 24 KiB, as base64 |
-| `media` | `title`, `artist`, `playing` | the notch shows what the phone plays; an empty title says it plays nothing | |
+| `media` | `title`, `artist`, `playing`, `cover` | the notch shows what the phone plays; an empty title says it plays nothing | `cover` a JPEG of at most 48 KiB, as base64, or nothing |
+| `say` | `text` | MoonAgent does it and answers with `tell` | 1 B to 4000 B; only while "Phone as a remote" is on, else `accept: false` |
+| `allow` | `key`, `yes` | the answer to a `tell` that asks | as `say` |
 | `command` | `name` | presses the key: `play_pause`, `next`, `previous`, `volume_up`, `volume_down`, `mute`, `slide_next`, `slide_previous`; `lock` locks the PC | only these nine |
 | `download` | `url` | MoonGet downloads it into the download folder ("PC'de indir") | `http`/`https`, no spaces, 4 KiB |
 | `note` | `text` | a quick note from the phone goes into MoonNotes (through the launcher, source "Telefon") | 1 B to 64 KiB, not only spaces |
@@ -156,6 +158,10 @@ The other way, a PC tells its phone (or another PC):
 | `ring` | `on` | rings loudly, silent mode or not, so that it is found; stops with `on: false` or after half a minute |
 | `player` | `name` | `play_pause`, `next` or `previous` for what it plays |
 | `open` | `url` | offers the page (another PC opens it) |
+| `look` | `light`, `colors` | wears the PC's colours (`#rrggbb` or `#rrggbbaa`, by the names of FoolMoon's theme) |
+| `media` | `title`, `artist`, `playing`, `cover` | shows what the PC plays; its buttons are `command`s |
+| `battery` | `percent`, `charging` | shows a laptop's battery |
+| `tell` | `key`, `title`, `body`, `kind` | a notification: `timer`, `download`, `agent`, `call`, `answer` (to a `say`) or `ask`, which has two buttons until `gone` names its key |
 | `here` | | nothing: says that the sender is on the network now |
 
 ### The phone as a remote

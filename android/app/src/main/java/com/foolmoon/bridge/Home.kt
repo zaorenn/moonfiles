@@ -53,7 +53,7 @@ import androidx.compose.ui.unit.sp
 
 /** The state in one look, the four things done most, one field that knows what was written in it. */
 @Composable
-fun Home(go: (Tab) -> Unit, add: () -> Unit) {
+fun Home(go: (Tab) -> Unit, talk: () -> Unit, add: () -> Unit) {
     val c = LocalContext.current
     val on by Bridge.on
     val pc = Bridge.target()
@@ -80,7 +80,7 @@ fun Home(go: (Tab) -> Unit, add: () -> Unit) {
             val under = when {
                 moving != null -> str(if (moving.out) R.string.going else R.string.coming, moving.name)
                 !on -> str(R.string.state_off_text)
-                pc != null -> str(R.string.state_joined_text)
+                pc != null -> Bridge.batteries[pc.id]?.let { (p, c) -> str(if (c) R.string.state_battery_charging else R.string.state_battery, p) } ?: str(R.string.state_joined_text)
                 known.isEmpty() -> str(R.string.state_first_text)
                 else -> str(R.string.state_looking_text, known.first().name)
             }
@@ -104,6 +104,8 @@ fun Home(go: (Tab) -> Unit, add: () -> Unit) {
             }
         }
         if (pc != null) {
+            MoonLine(talk)
+            AnimatedContent(Songs.now(), contentKey = { it == null }, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "song") { if (it != null) SongCard(it) else Box(Modifier.fillMaxWidth()) }
             Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Key("clip", str(R.string.send_clip), Modifier.weight(1f).fillMaxHeight(), true) { c.say(Bridge.sendClip(c)) }
                 Key("folder", str(R.string.send_files), Modifier.weight(1f).fillMaxHeight(), true) { sending("*/*") }
@@ -252,6 +254,9 @@ fun sendAll(c: Context, uris: List<Uri>) {
 object App {
     /** Counted up when the app comes to the front: permissions may have changed. */
     val seen = mutableIntStateOf(0)
+    /** The conversation with Moon was asked for from outside; and the remote's page of sound. */
+    val talk = mutableStateOf(false)
+    val sound = mutableStateOf(false)
     /** The slides' screen is open: the volume keys turn them. */
     @Volatile var slides = false
 }

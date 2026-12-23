@@ -12,8 +12,8 @@ android {
         applicationId = "com.foolmoon.bridge"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         // the Rust core (crates/rf-nearby-mobile, libmoonbridge.so) is built into src/main/jniLibs by build-core.mjs
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }

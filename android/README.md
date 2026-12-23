@@ -9,7 +9,11 @@ The phone's side of FoolMoon: the phone and the PC side by side, over the home n
 | **Clipboard** | Both ways: from the app, a quick-settings tile or the home-screen widget. |
 | **Remote** | Touchpad (two fingers scroll, a long press drags), keyboard, sound wheel, and a slide clicker with a timer that also listens to the volume keys. The PC allows it first, in FoolMoon ▸ Settings ▸ Devices. |
 | **Find it** | The PC makes the phone ring, silent mode or not. |
-| **What plays** | The phone's music shows in the notch and is paused or skipped from there. |
+| **What plays** | The phone's music shows in the notch with its cover, and the PC's on the phone and its lock screen; each is paused or skipped from the other. |
+| **Tell Moon** | Write or say what the PC should do; Moon does it there and answers here. If it needs your leave, it asks on the phone. |
+| **News** | While nobody is at the PC: a timer that rang, a download that came, a call you missed, a task Moon finished. |
+| **New photos** | Photos and screenshots go to the PC by themselves on Wi-Fi, if you turn that on. Older ones stay. |
+| **Look** | The app wears the PC's own colours and changes with them; or night, black and day. |
 
 ## Connecting
 

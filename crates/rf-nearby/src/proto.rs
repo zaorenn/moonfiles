@@ -2,6 +2,8 @@
 //! opens one bidirectional "control" stream and speaks first; messages on it are frames: a 4-byte big-endian length and that many
 //! bytes of JSON. File bytes go on unidirectional streams, one per file, each starting with a `FileHeader` frame.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 pub const PROTOCOL: u32 = 1;
@@ -42,6 +44,10 @@ pub const COMMANDS: [&str; 9] = ["play_pause", "next", "previous", "volume_up", 
 pub const PLAYER: [&str; 3] = ["play_pause", "next", "previous"];
 /// What a notification is, when it is more than a line of text.
 const KINDS: [&str; 3] = ["", "chat", "call"];
+/// What a word of [`BridgeMsg::Tell`] is about.
+pub const NEWS: [&str; 7] = ["", "timer", "download", "agent", "call", "ask", "answer"];
+/// The colours of a look that go to the phone, as FoolMoon's shared theme calls them.
+pub const COLORS: [&str; 14] = ["canvas", "stone", "raise", "sunk", "float", "ink1", "ink2", "ink3", "line", "rim", "accent", "accentInk", "onAccent", "ok"];
 /// Buttons of a notification that are passed on.
 pub const MAX_ACTIONS: usize = 4;
 
@@ -76,8 +82,15 @@ pub enum BridgeMsg {
     Icon { pkg: String, data: String },
     /// The notification went away on the device it came to: read there, or taken back.
     Gone { key: String },
-    /// What the phone plays; an empty title: nothing.
-    Media { title: String, artist: String, playing: bool },
+    /// What the phone plays, or to the phone: what the PC plays; an empty title: nothing.
+    Media {
+        title: String,
+        artist: String,
+        playing: bool,
+        /// Its cover, a small JPEG in base64; empty from an older app and for a song without one.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        cover: String,
+    },
     /// To the phone: writes this answer to the notification.
     Reply { key: String, text: String },
     /// To the phone: presses the notification's button.
@@ -101,9 +114,23 @@ pub enum BridgeMsg {
     /// Between PCs: "I stand at this side of you" (one of [`SIDES`]; empty: at none any more), so the pointer finds its way in both
     /// directions after one of them was told.
     Beside { side: String },
+    /// To the phone: how this PC looks now, for the phone to wear the same: colours ("#rrggbb", "#rrggbbaa") by [`COLORS`].
+    Look { light: bool, colors: BTreeMap<String, String> },
+    /// To the phone: something there that its user may be waiting for ([`NEWS`]). "ask" waits for [`BridgeMsg::Allow`] until
+    /// [`BridgeMsg::Gone`] names its key.
+    Tell { key: String, title: String, body: String, kind: String },
+    /// From the phone: said to MoonAgent on the PC. Like the touchpad, only where the PC's user allows it.
+    Say { text: String },
+    /// From the phone: the answer to a [`BridgeMsg::Tell`] that asks. Allowed as [`BridgeMsg::Say`] is.
+    Allow { key: String, yes: bool },
 }
 
 impl BridgeMsg {
+    /// Whether it makes this device do things, as its touchpad and keyboard do: taken only while the user allows that.
+    pub fn steers(&self) -> bool {
+        matches!(self, BridgeMsg::Say { .. } | BridgeMsg::Allow { .. })
+    }
+
     /// Whether it may be taken: sizes kept small, only the known commands, only web addresses. Pure.
     pub fn check(&self) -> Result<(), &'static str> {
         match self {
@@ -121,13 +148,18 @@ impl BridgeMsg {
             {
                 Err("the notification is empty or too long")
             }
-            BridgeMsg::Icon { pkg, data } if !is_package(pkg) || data.len() > 24 << 10 || !(data.starts_with("iVBORw0KGgo") || data.starts_with("UklGR")) || !data.bytes().all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b)) => {
+            BridgeMsg::Icon { pkg, data } if !is_package(pkg) || data.len() > 24 << 10 || !(data.starts_with("iVBORw0KGgo") || data.starts_with("UklGR")) || !is_base64(data) => {
                 Err("not an icon")
             }
             BridgeMsg::Gone { key } | BridgeMsg::Dismiss { key } | BridgeMsg::Act { key, .. } | BridgeMsg::Reply { key, .. } if key.is_empty() || key.len() > MAX_KEY => Err("which notification?"),
             BridgeMsg::Act { index, .. } if usize::from(*index) >= MAX_ACTIONS => Err("no such button"),
             BridgeMsg::Reply { text, .. } if text.trim().is_empty() || text.len() > 8 << 10 => Err("the answer is empty or too long"),
             BridgeMsg::Media { title, artist, .. } if title.len() > 400 || artist.len() > 400 => Err("the song's name is too long"),
+            BridgeMsg::Media { cover, .. } if !cover.is_empty() && (cover.len() > 48 << 10 || !cover.starts_with("/9j/") || !is_base64(cover)) => Err("not a cover"),
+            BridgeMsg::Look { colors, .. } if colors.iter().any(|(k, v)| !COLORS.contains(&k.as_str()) || !is_color(v)) => Err("not a look"),
+            BridgeMsg::Tell { key, title, body, kind } if key.len() > MAX_KEY || title.trim().is_empty() || title.len() > 400 || body.len() > 4000 || !NEWS.contains(&kind.as_str()) => Err("the news is empty or too long"),
+            BridgeMsg::Say { text } if text.trim().is_empty() || text.len() > 4000 => Err("the text is empty or too long"),
+            BridgeMsg::Allow { key, .. } if key.is_empty() || key.len() > MAX_KEY => Err("which question?"),
             BridgeMsg::Command { name } if !COMMANDS.contains(&name.as_str()) => Err("unknown command"),
             BridgeMsg::Beside { side } if !side.is_empty() && !SIDES.contains(&side.as_str()) => Err("no such side"),
             BridgeMsg::Player { name } if !PLAYER.contains(&name.as_str()) => Err("unknown command"),
@@ -142,6 +174,15 @@ impl BridgeMsg {
             _ => Ok(()),
         }
     }
+}
+
+fn is_base64(s: &str) -> bool {
+    s.bytes().all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b))
+}
+
+/// "#db3036" or "#db303624".
+fn is_color(s: &str) -> bool {
+    s.strip_prefix('#').is_some_and(|h| matches!(h.len(), 6 | 8) && h.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 fn is_package(s: &str) -> bool {
@@ -382,6 +423,17 @@ mod tests {
         assert!(BridgeMsg::Open { url: "javascript:alert(1)".into() }.check().is_err());
         assert!(BridgeMsg::Icon { pkg: "com.whatsapp".into(), data: "iVBORw0KGgoAAAA=".into() }.check().is_ok());
         assert!(BridgeMsg::Icon { pkg: "com.whatsapp".into(), data: "PHN2Zz4=".into() }.check().is_err(), "a picture that could carry a script");
+        // a look is colours by the names both sides know, a cover is a JPEG
+        let look = |k: &str, v: &str| BridgeMsg::Look { light: true, colors: [(k.to_string(), v.to_string())].into() };
+        assert!(look("accent", "#db3036").check().is_ok() && look("line", "#201c1b1a").check().is_ok());
+        assert!(look("accent", "red").check().is_err() && look("script", "#db3036").check().is_err() && look("accent", "#db303").check().is_err());
+        let song = |cover: &str| BridgeMsg::Media { title: "Şarkı".into(), artist: String::new(), playing: true, cover: cover.into() };
+        assert!(song("").check().is_ok() && song("/9j/4AAQ").check().is_ok() && song("iVBORw0KGgo").check().is_err() && song("/9j/<b>").check().is_err());
+        // (an older app says nothing of a cover)
+        assert_eq!(serde_json::from_str::<BridgeMsg>(r#"{"type":"media","title":"Şarkı","artist":"","playing":true}"#).unwrap(), song(""));
+        let tell = |kind: &str, title: &str| BridgeMsg::Tell { key: "k".into(), title: title.into(), body: String::new(), kind: kind.into() };
+        assert!(tell("ask", "Dosya silinsin mi?").check().is_ok() && tell("evil", "x").check().is_err() && tell("", " ").check().is_err());
+        assert!(BridgeMsg::Say { text: "10 dakikalık sayaç kur".into() }.steers() && BridgeMsg::Allow { key: "k".into(), yes: true }.steers() && !tell("", "x").steers());
         assert!(BridgeMsg::Icon { pkg: "../x".into(), data: "iVBORw0KGgoAAAA=".into() }.check().is_err());
         // an older app's notification still reads, and is only read
         let old: BridgeMsg = serde_json::from_str(r#"{"type":"notify","app":"SMS","title":"Kod","body":"1234"}"#).unwrap();

@@ -3507,5 +3507,6 @@ pub const EN: &[(&str, &str)] = &[
     ("FoolMoon indirir, denetler ve kurar", "FoolMoon downloads, checks and installs it"),
     ("Güncelleme var", "Update available"),
     ("FoolMoon'un Uygulamalar sayfasını aç", "Open FoolMoon's Apps page"),
+    ("FoolMoon bu bilgisayarda çalışmıyor", "FoolMoon is not running on this PC"),
 ];
 
