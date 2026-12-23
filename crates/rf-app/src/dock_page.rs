@@ -496,6 +496,26 @@ pub(crate) fn entries() -> Vec<Entry> {
             Control::Pick(|s| s.dock_left_centre_space, |s, v| s.dock_left_centre_space = v, left_centre_space_choices),
         ),
         e(
+            "dock-right-centre",
+            "dock_right_centre",
+            General,
+            dock,
+            L::PanelLeft,
+            t!("Tepsi ve saat de ortada"),
+            Some(t!("Tepsi ile saat uygulamaların hemen yanında durur; üç ada tek grup olarak ortalanır. Dock altta, Başlat ve arama ortadayken geçerlidir.")),
+            Control::Switch(|s| s.dock_right_centre, |s, v| s.dock_right_centre = v),
+        ),
+        e(
+            "dock-float",
+            "dock_float",
+            General,
+            dock,
+            L::MoveHorizontal,
+            t!("Ekran kenarından uzaklık"),
+            Some(t!("Adaların ekranın kenarından ne kadar yukarıda yüzeceği.")),
+            Control::Pick(|s| s.dock_float, |s, v| s.dock_float = v, float_choices),
+        ),
+        e(
             "dock-labels",
             "dock_labels",
             General,
@@ -574,6 +594,46 @@ pub(crate) fn entries() -> Vec<Entry> {
             t!("Köşe yuvarlaklığı"),
             Some(t!("Dock'un adalarının köşeleri.")),
             Control::Pick(|s| s.dock_corner_radius, |s, v| s.dock_corner_radius = v, radius_choices),
+        ),
+        e(
+            "dock-rim",
+            "dock_rim",
+            General,
+            dock,
+            L::Sparkles,
+            t!("Kenar ışığı"),
+            Some(t!("Her adanın çevresindeki parlak çizginin gücü.")),
+            Control::Pick(|s| s.dock_rim, |s, v| s.dock_rim = v, rim_choices),
+        ),
+        e(
+            "dock-icon-style",
+            "dock_icon_style",
+            General,
+            dock,
+            L::LayoutGrid,
+            t!("Simge tarzı"),
+            Some(t!("Uygulama simgeleri: kendi renkleriyle, vurgu renginde ince çizgilerle ya da renksiz.")),
+            Control::Pick(|s| s.dock_icon_style as u8, |s, v| s.dock_icon_style = ICON_STYLES[usize::from(v).min(2)].0, icon_style_choices),
+        ),
+        e(
+            "dock-running-mark",
+            "dock_running_mark",
+            General,
+            dock,
+            L::Activity,
+            t!("Çalışan uygulama işareti"),
+            Some(t!("Açık uygulamaların simgesinin altındaki işaret.")),
+            Control::Pick(|s| s.dock_running_mark as u8, |s, v| s.dock_running_mark = RUNNING_MARKS[usize::from(v).min(2)], running_mark_choices),
+        ),
+        e(
+            "dock-handle",
+            "dock_handle",
+            General,
+            dock,
+            L::Square,
+            t!("Üstte tutamak çizgisi"),
+            Some(t!("Ortadaki adanın üstünde ince, açık renk bir çizgi durur.")),
+            Control::Switch(|s| s.dock_handle, |s, v| s.dock_handle = v),
         ),
         e(
             "dock-preview-size",
@@ -1189,6 +1249,27 @@ fn left_centre_space_choices() -> Vec<(u8, String)> {
     v
 }
 
+fn float_choices() -> Vec<(u8, String)> {
+    [0u8, 4, 8, 12, 16, 24, 32].into_iter().map(|n| (n, format!("{n} px"))).collect()
+}
+
+fn rim_choices() -> Vec<(u8, String)> {
+    [0u8, 25, 50, 75, 100].into_iter().map(|n| (n, format!("%{n}"))).collect()
+}
+
+const ICON_STYLES: [(crate::settings::DockIconStyle, fn() -> &'static str); 3] = {
+    use crate::settings::DockIconStyle::*;
+    [(Own, || t!("Kendi renkleri")), (Line, || t!("İnce çizgi")), (Mono, || t!("Renksiz çizgi"))]
+};
+fn icon_style_choices() -> Vec<(u8, String)> {
+    ICON_STYLES.iter().map(|(s, name)| (*s as u8, name().to_string())).collect()
+}
+
+const RUNNING_MARKS: [crate::settings::DockRunningMark; 3] = [crate::settings::DockRunningMark::Dot, crate::settings::DockRunningMark::Bar, crate::settings::DockRunningMark::None];
+fn running_mark_choices() -> Vec<(u8, String)> {
+    vec![(0, t!("Nokta").into()), (1, t!("Çubuk").into()), (2, t!("Yok").into())]
+}
+
 fn preview_choices() -> Vec<(u8, String)> {
     vec![(80, t!("Küçük").into()), (100, t!("Orta boy").into()), (130, t!("Büyük").into()), (160, t!("Çok büyük").into())]
 }
@@ -1470,9 +1551,8 @@ mod tests {
                 // its own at the end of the right island's section, `dock/status_card.rs`, added by `page` above)
                 // (`dock_cc_hidden` is on this page too: what our control centre shows, a card of its own: `dock/cc_card.rs`)
                 // (`dock_side_same`, `dock_side_size` live in the side-islands size card right under `dock_size`: `dock/side_card.rs`)
-                // (`dock_tint` and the six from `dock_right_centre` on are chosen in FoolMoon's settings, where the dock's looks are, and
-                // written to the file from there)
-                let own_cards = ["dock_tint", "dock_right_centre", "dock_float", "dock_rim", "dock_icon_style", "dock_running_mark", "dock_handle", "dock_weather_location", "dock_status_order", "dock_status_hidden", "dock_cc_hidden", "dock_side_same", "dock_side_size"];
+                // (`dock_tint` is chosen in FoolMoon's settings, which has a colour picker, and written to the file from there)
+                let own_cards = ["dock_tint", "dock_weather_location", "dock_status_order", "dock_status_hidden", "dock_cc_hidden", "dock_side_same", "dock_side_size"];
                 let ours = (name.starts_with("dock_") || name.starts_with("shell_")) && name != "shell_submenu" && !overrides.contains(&name) && !own_cards.contains(&name) && name != "dock_one_switch" && name != "dock_hide_places";
                 (ours && rest.contains(':') && !rest.contains('(')).then(|| name.to_string())
             })
@@ -1541,7 +1621,7 @@ mod tests {
         assert_eq!(secs, Section::ALL.to_vec(), "an empty section would be a heading with nothing under it");
         // the sections hold what the page promises
         let ids = |sec: Section| g.iter().find(|(s, _)| *s == sec).map(|(_, v)| v.iter().map(|e| e.field).collect::<Vec<_>>()).unwrap();
-        assert_eq!(ids(Section::General), ["dock_enabled", "dock_reserve", "dock_backdrop_always", "dock_maximized_backdrop", "dock_backdrop_hide_maximized", "dock_bar_app_theme", "shell_taskbar_fully_hidden", "dock_minimize_flight", "dock_position", "dock_size", "dock_side_tall", "dock_autohide", "dock_autohide_windows", "dock_autohide_delay", "dock_autohide_slide", "dock_reveal_delay", "dock_fullscreen_ignored_apps", "dock_opaque", "dock_opacity", "dock_adaptive_tone", "dock_icon_shadow", "dock_performance", "dock_show_desktop", "dock_gap_menu", "dock_moontask", "dock_tray_compact", "dock_pins_left", "dock_apps_left", "dock_left_centre", "dock_left_centre_space", "dock_labels", "dock_tray_two_rows", "dock_tray_all_icons", "dock_all_monitors", "dock_magnify", "dock_lively", "dock_lock_icons", "dock_corner_radius", "dock_preview_size", "dock_scroll_volume", "dock_switcher_hover_selects", "dock_switcher_glass", "dock_start_grow"]);
+        assert_eq!(ids(Section::General), ["dock_enabled", "dock_reserve", "dock_backdrop_always", "dock_maximized_backdrop", "dock_backdrop_hide_maximized", "dock_bar_app_theme", "shell_taskbar_fully_hidden", "dock_minimize_flight", "dock_position", "dock_size", "dock_side_tall", "dock_autohide", "dock_autohide_windows", "dock_autohide_delay", "dock_autohide_slide", "dock_reveal_delay", "dock_fullscreen_ignored_apps", "dock_opaque", "dock_opacity", "dock_adaptive_tone", "dock_icon_shadow", "dock_performance", "dock_show_desktop", "dock_gap_menu", "dock_moontask", "dock_tray_compact", "dock_pins_left", "dock_apps_left", "dock_left_centre", "dock_left_centre_space", "dock_right_centre", "dock_float", "dock_labels", "dock_tray_two_rows", "dock_tray_all_icons", "dock_all_monitors", "dock_magnify", "dock_lively", "dock_lock_icons", "dock_corner_radius", "dock_rim", "dock_icon_style", "dock_running_mark", "dock_handle", "dock_preview_size", "dock_scroll_volume", "dock_switcher_hover_selects", "dock_switcher_glass", "dock_start_grow"]);
         assert_eq!(ids(Section::Left), ["dock_own_start", "dock_start_icon", "dock_start_main_only", "dock_start_app_overview", "dock_start_recommended", "dock_search", "dock_search_hypersearch", "dock_win_search", "dock_weather_city"]);
         assert_eq!(ids(Section::Middle), ["dock_hyperisland", "dock_hover_previews", "dock_preview_middle_close", "dock_app_menu", "dock_thin_when_maximized", "dock_keep_thin_on_hover", "dock_compact_when_thin", "dock_window_titles", "dock_apps_where", "dock_hide_recycle_bin", "dock_hide_downloads", "dock_show_task_manager", "dock_running_divider", "dock_app_badges", "dock_ignored_apps"]);
         assert_eq!(ids(Section::Right), ["dock_own_control_centre", "dock_volume_preview_sound", "dock_volume_mixer", "dock_own_calendar", "dock_calendar_url", "dock_own_notifications", "dock_battery_level", "dock_clock_seconds", "dock_language_hint"]);

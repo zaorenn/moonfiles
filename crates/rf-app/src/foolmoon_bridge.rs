@@ -255,6 +255,8 @@ pub fn start() {
 }
 
 enum News {
+    /// MoonFiles' settings file was written (by this process as well).
+    Settings,
     Look,
     Apps,
     System,
@@ -280,6 +282,11 @@ pub fn init(main: bool, cx: &mut App) {
             _ => News::Apps,
         });
     });
+    // the bar's settings are the launcher's too, and both write MoonFiles' own file: this process took no notice of what the launcher
+    // had changed, showed the old values, and started a bar again that had been switched off there
+    let said = tx.clone();
+    let own = main.then(crate::settings::path).flatten().and_then(|p| p.parent().map(std::path::Path::to_path_buf));
+    let settings = own.map(|dir| shared::watch_in(&dir, &["settings.toml"], move |_| drop(said.unbounded_send(News::Settings))));
     crate::installer::read_note();
     MAIN.store(main, Ordering::Relaxed);
     if main {
@@ -289,7 +296,7 @@ pub fn init(main: bool, cx: &mut App) {
     }
     cx.spawn(async move |cx| {
         use futures::StreamExt as _;
-        let _watch = watch;
+        let _watch = (watch, settings);
         while let Some(news) = rx.next().await {
             let _ = cx.update(|cx| match news {
                 News::Look => {
@@ -299,6 +306,7 @@ pub fn init(main: bool, cx: &mut App) {
                     // (Ferry runs in the file manager itself only: elsewhere nothing is sent)
                     crate::ferry::tell_look(None, cx);
                 }
+                News::Settings => crate::settings::follow_others(cx),
                 News::Apps => {
                     crate::addons::forget();
                     if crate::installer::read_note() {

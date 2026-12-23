@@ -3439,6 +3439,41 @@ pub fn look_changed(cx: &mut App) {
     cx.refresh_windows();
 }
 
+/// The settings file was written. By another program (the launcher's page of the bar): what it holds now is taken over, and every window
+/// drawn anew. What this process changed itself and has not saved yet is saved first, so neither undoes the other.
+pub fn follow_others(cx: &mut App) {
+    let mine = cx.global::<Settings>().clone();
+    cx.spawn(async move |cx| {
+        let (was, fresh) = cx
+            .background_executor()
+            .spawn(async move {
+                let was = toml::Table::try_from(&mine).ok();
+                mine.save();
+                // (a file that is gone is not "everything as it came": the next save writes it again)
+                let fresh = path().filter(|p| p.is_file()).and_then(|_| Settings::load_followed()).filter(|(_, file)| taken_from_others(was.as_ref(), file));
+                (was, fresh)
+            })
+            .await;
+        let Some((new, file)) = fresh else { return };
+        cx.update(|cx| {
+            // changed here in the meantime: that is saved in a moment, the file changes again, and this comes round once more
+            if toml::Table::try_from(cx.global::<Settings>()).ok() != was {
+                return;
+            }
+            Settings::follow_file(file);
+            cx.set_global(new);
+            crate::ferry::apply(cx);
+            look_changed(cx);
+        });
+    })
+    .detach();
+}
+
+/// Whether the file holds anything other than what this process has. Pure.
+fn taken_from_others(mine: Option<&toml::Table>, file: &toml::Table) -> bool {
+    mine != Some(file)
+}
+
 /// Like [`update`] for a control that changes on every step of a drag (a slider): the change is applied and drawn at once, the file is
 /// written once the changes have settled (the pane resize does the same), so a drag is not hundreds of writes.
 pub fn update_live(cx: &mut App, f: impl FnOnce(&mut Settings)) {
@@ -3472,6 +3507,23 @@ pub fn update_live(cx: &mut App, f: impl FnOnce(&mut Settings)) {
 
 #[cfg(test)]
 mod tests {
+    /// The launcher switches the bar off in the file: this process sees that it is another state than its own, and its own next save
+    /// does not switch the bar on again.
+    #[test]
+    fn what_the_launcher_writes_is_seen_and_not_undone() {
+        let mine = super::Settings::parse_lenient("dock_enabled = true\ndock_one_switch = true\n").unwrap();
+        let mine = toml::Table::try_from(&mine).unwrap();
+        assert!(!super::taken_from_others(Some(&mine), &mine.clone()), "its own save is no news");
+        let mut file = mine.clone();
+        file.insert("dock_enabled".into(), false.into());
+        assert!(super::taken_from_others(Some(&mine), &file));
+        // having taken it over, one more change here is the only thing it writes
+        let mut then = file.clone();
+        then.insert("dock_handle".into(), true.into());
+        let c = crate::settings_merge::changes(&file, &then);
+        assert_eq!(c.iter().map(|c| c.path.join(".")).collect::<Vec<_>>(), ["dock_handle"]);
+    }
+
     #[test]
     fn hypersearch_file_result_limit_defaults_and_survives_save_and_load() {
         let mut settings = super::Settings::parse_lenient("quick_search = true\n").unwrap();
