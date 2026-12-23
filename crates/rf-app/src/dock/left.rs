@@ -439,7 +439,7 @@ impl LeftIsland {
         self.custom_icon_key = (trimmed.to_string(), key_px);
         self.custom_icon_gen = self.custom_icon_gen.wrapping_add(1);
         let seq = self.custom_icon_gen;
-        if trimmed.is_empty() {
+        if trimmed.is_empty() || trimmed == start_button::MOON {
             self.custom_icon = None;
             return;
         }
@@ -526,6 +526,9 @@ impl Render for LeftIsland {
                 .detach();
             }
             start_button::custom_logo(img.clone(), frames, k, scale_factor).into_any_element()
+        } else if start_icon_path.trim() == start_button::MOON {
+            let accent = cx.try_global::<super::look::Env>().map_or(0x0078D4, |e| e.accent);
+            start_button::moon_logo(frames, k, super::look::line_ink(pal, accent)).into_any_element()
         } else {
             start_button::logo(frames, k, scale_factor, pal.mix, crate::seasonal::on_dock(cx)).into_any_element()
         };

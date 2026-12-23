@@ -373,7 +373,7 @@ pub enum DockIconStyle {
     Own,
     /// Thin line drawings in the accent colour for what is known; the others in grey.
     Line,
-    /// Their own pictures without their colours.
+    /// The same line drawings without a colour; the others in grey.
     Mono,
 }
 

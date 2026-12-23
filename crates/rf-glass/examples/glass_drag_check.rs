@@ -85,7 +85,7 @@ mod win {
             let pane = make(WS_EX_NOREDIRECTIONBITMAP, home, top, PW, 300);
             let _ = ShowWindow(pane, SW_SHOWNOACTIVATE);
             let k = pane.0 as isize;
-            rf_glass::set_material(Some(k), Some(Material { sigma: 1., saturate: 1., gain: 1., lift: 0., tint: [0.; 3], density: 0., refract: 0., fringe: 0., reflect: 0., angle: 315. }));
+            rf_glass::set_material(Some(k), Some(Material { sigma: 1., saturate: 1., gain: 1., lift: 0., tint: [0.; 3], density: 0., refract: 0., fringe: 0., reflect: 0., angle: 315., round: 12. }));
             assert!(rf_glass::attach_with(k, GlassOptions::window(true)), "no glass here");
             let t = Instant::now();
             while rf_glass::state(k) != GlassState::Running && t.elapsed() < Duration::from_secs(8) {

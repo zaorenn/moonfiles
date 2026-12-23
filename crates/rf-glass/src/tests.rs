@@ -544,7 +544,7 @@ fn the_bent_band_follows_the_true_corner() {
     let src = picture(sw, sh, |x, _| [x.saturating_sub(80).min(255) as u8, 0, 60]);
     let rect = (100, 60, 320u32, 280u32);
     // the rim the numbers below were worked out for (the shipped look's rim may be tuned without touching this test)
-    let rim = Look { depth: 1.188, max_bezel: 30.629, ..bare_optics() };
+    let rim = Look { depth: 1.188, max_bezel: 30.629, round: 0.0, ..bare_optics() };
     let flat = Look { depth: 0.0, ..rim };
     for warp in drivers() {
         let bent = render_with(&src, sw, sh, rect, 8.0, &rim, warp).expect("render");
@@ -559,6 +559,32 @@ fn the_bent_band_follows_the_true_corner() {
         // sideways at all. The smooth direction does: depth 10.5 px -> 4.7 px along (0.45, 0.89) = 2.1 px to the right.
         let side = px(&bent, rect.2, 20, 10)[2] as i32 - px(&straight, rect.2, 20, 10)[2] as i32;
         assert!((1..=4).contains(&side), "beside the diagonal the bend moves the picture {side} px sideways (warp {warp})");
+    }
+}
+
+/// The bent band turns a window's corner in the look's own curve. On the diagonal, where the band's inner end was a right angle, the
+/// picture is still bent; half way along the edges nothing changes, and neither does the outline.
+#[test]
+fn the_bent_band_turns_the_corner_round() {
+    if !can_draw() {
+        return;
+    }
+    let (sw, sh) = (640u32, 400u32);
+    let src = picture(sw, sh, |x, _| [x.saturating_sub(80).min(255) as u8, 0, 60]);
+    let rect = (100, 60, 320u32, 280u32);
+    let sharp = Look { depth: 1.6, max_bezel: 30.0, round: 0.0, ..bare_optics() };
+    for warp in drivers() {
+        let draw = |look: &Look| render_with(&src, sw, sh, rect, 8.0, look, warp).expect("render");
+        let (flat, right, round, rounder) = (draw(&Look { depth: 0.0, ..sharp }), draw(&sharp), draw(&Look { round: 12.0, ..sharp }), draw(&Look { round: 24.0, ..sharp }));
+        let bend = |out: &[u8], x: u32, y: u32| px(out, rect.2, x, y)[2] as i32 - px(&flat, rect.2, x, y)[2] as i32;
+        let (a, b, c) = (bend(&right, 20, 20), bend(&round, 20, 20), bend(&rounder, 20, 20));
+        assert!(a < b && b < c, "20 px into the corner the bend is {a}, {b}, {c} px at 0, 12 and 24 px of roundness (warp {warp})");
+        for (x, y) in [(6, rect.3 / 2), (20, rect.3 / 2), (rect.2 / 2, 6), (rect.2 / 2, rect.3 / 2)] {
+            assert!((bend(&right, x, y) - bend(&rounder, x, y)).abs() <= 1, "away from the corners nothing moves ({x}, {y}, warp {warp})");
+        }
+        for i in 0..12 {
+            assert_eq!(px(&right, rect.2, i, i)[3], px(&rounder, rect.2, i, i)[3], "the outline stays (warp {warp})");
+        }
     }
 }
 

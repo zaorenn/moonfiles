@@ -314,6 +314,20 @@ pub fn gathered(i: Islands, work: Rect, scale: f32) -> Islands {
     Islands { left: to(i.left, start), middle, right: to(i.right, middle.right + gap) }
 }
 
+/// The right island `gap` design units after the apps, the two centred together; the left one keeps its corner. Left as they are when
+/// the two would come too near to it, or stick out of the screen's margin.
+pub fn tray_beside(i: Islands, work: Rect, gap: f32, scale: f32) -> Islands {
+    let gap = px(gap, scale);
+    let pair = i.middle.width() + gap + i.right.width();
+    let start = work.left + (work.width() - pair) / 2;
+    if start < i.left.right + px(MIN_GAP, scale) || start + pair > work.right - px(MARGIN_SIDE, scale) {
+        return i;
+    }
+    let to = |r: Rect, x: i32| Rect::from_xywh(x, r.top, r.width(), r.height());
+    let middle = to(i.middle, start);
+    Islands { left: i.left, middle, right: to(i.right, middle.right + gap) }
+}
+
 /// An island's window and the glass inside it, device px, screen coordinates. The window is bigger than the glass: the margin holds the
 /// shadow and, for the middle island, what grows out of the glass and the room for it to widen. The margin is transparent and lets
 /// the pointer through (see `hit`).
@@ -449,6 +463,18 @@ mod tests {
         let small = Rect::from_xywh(0, 0, 900, 700);
         let apart = islands_sized_on_edge(small, 1.25, 1.25, W, false, DockEdge::Bottom, false, Some(12.0));
         assert_eq!(gathered(apart, small, 1.25), apart);
+    }
+
+    #[test]
+    fn the_tray_alone_can_stand_beside_the_apps() {
+        let work = Rect::from_xywh(0, 0, 2560, 1400);
+        let apart = islands_sized_on_edge(work, 1.0, 1.0, Widths { left: 60.0, middle: 500.0, right: 280.0 }, true, DockEdge::Bottom, false, None);
+        let i = tray_beside(apart, work, 12.0, 1.0);
+        assert_eq!((i.left, i.right.left - i.middle.right), (apart.left, 12));
+        assert!(((i.middle.left - work.left) - (work.right - i.right.right)).abs() <= 1, "{i:?}");
+        let small = Rect::from_xywh(0, 0, 900, 700);
+        let apart = islands_sized_on_edge(small, 1.0, 1.0, W, false, DockEdge::Bottom, false, None);
+        assert_eq!(tray_beside(apart, small, 12.0, 1.0), apart);
     }
 
     #[test]

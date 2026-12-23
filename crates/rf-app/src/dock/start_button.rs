@@ -520,6 +520,24 @@ pub fn logo(frames: [Frame; DIAGONALS], k: f32, scale_factor: f32, light: f32, s
     div().relative().flex_none().size(logical(side as f32)).children(squares).children(caps)
 }
 
+/// What `dock_start_icon` holds for the crescent instead of a picture's path.
+pub const MOON: &str = "moon";
+
+/// The crescent, a line drawing like the apps beside it, moved by the same press and hover as the four squares.
+pub fn moon_logo(frames: [Frame; DIAGONALS], k: f32, ink: gpui::Hsla) -> impl IntoElement {
+    let side = super::plan::LOGO * k;
+    let f = frames[0];
+    let mut ink = ink;
+    ink.l += (1.0 - ink.l) * 0.35 * f.glow;
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(side))
+        .child(gpui_kit::component::icon::Icon::new(gpui_kit::assets::IconName::Moon).size(px(side * 0.58 * f.scale.clamp(0.5, OVERSHOOT))).text_color(ink))
+}
+
 const MAX_START_ICON_BYTES: u64 = 16 * 1024 * 1024;
 // 120 frames of 256 x 256 RGBA is about 31 MB held at most (240 would be 63 MB for one small icon)
 const MAX_ANIMATED_FRAMES: usize = 120;

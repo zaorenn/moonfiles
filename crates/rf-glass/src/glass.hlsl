@@ -38,6 +38,7 @@ cbuffer CB : register(b0)
                     // zw: extra shift of the outline only (test placement)
     float4 uOpt;    // x: 1 = the corners are not cut out here (the whole rectangle is covered; a window's corners are cut by the system)
                     // z: PSGlass: share of the dimming (or lifting) and of the tint left out at the very edge, where no words stand
+                    // w: PSGlass: how round the bent band turns the corner at its inner end, CSS px (0: at a right angle); the outline keeps its own
                     // y: share of the frost left at the very edge (it grows to the whole frost across the rim): less frost, more visible bending
     float4 uLensA;  // x: number of lenses (0: the lens loop does not run)  y: frost sigma CSS px  z: zoom  w: thickness (share of the rim width)
     float4 uLensB;  // x: rim width max CSS px  y: rim width as a share of the lens's short side  z: brightness  w: highlight line gain
@@ -360,10 +361,16 @@ float4 PSGlass(float4 pos : SV_Position) : SV_Target
     // rounder outline showed inside the window and the wedge between the two read the backdrop from one far place.)
     // The rim light's DIRECTION (which side is lit) also comes from the smooth normal: with the outline's own, a light from one corner
     // showed a faint 45 degree line in the corners it does not face.
-    float rO = min(max(r, B), min(h.x, h.y));
+    // THE INNER CORNER. Lines of equal depth to an outline of radius r turn at a right angle everywhere deeper than r, and with a window's
+    // 8 px that is most of the band: every bent line in it met its neighbour in a sharp corner. So the depth passes, across the band, from
+    // the true outline's to that of a box round enough to have the radius uOpt.w where the band ends (its radius less the band's width).
+    // At the outline the two are one (the weight is 0 there), so no second outline shows; away from the corners they are the same number.
+    float hs = min(h.x, h.y);
+    float rO = min(max(r, B + uOpt.w), hs);
     float2 n, nTrue;
-    ShapeDist(p, h, rO, n);
+    float dRound = -ShapeDist(p, h, rO, n);
     float D = -ShapeDist(p, h, r, nTrue);           // depth into the glass, CSS px
+    if (uOpt.w > 0.0) D = lerp(D, dRound, smoothstep(0.0, B, D));
     float2 nE;                                      // outline: coverage, rim light and shadow use the outline's own centre (uSub.zw, zero in normal use); its normal is not used
     float2 pE = (pw - uSub.zw) / s;
     float DE = -ShapeDist(pE, h, r, nE);

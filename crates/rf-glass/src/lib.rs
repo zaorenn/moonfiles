@@ -357,11 +357,14 @@ pub struct Material {
     pub reflect: f32,
     /// Where the light comes from, degrees round like a clock (315 is the upper left).
     pub angle: f32,
+    /// How round the look's corners are, px: what is bent at the edge turns the corner in this curve. A window's own outline is cut by
+    /// Windows, which goes no further than 8 px.
+    pub round: f32,
 }
 
 impl Material {
     fn sound(&self) -> bool {
-        [self.sigma, self.saturate, self.gain, self.lift, self.density, self.refract, self.fringe, self.reflect, self.angle].iter().chain(&self.tint).all(|v| v.is_finite())
+        [self.sigma, self.saturate, self.gain, self.lift, self.density, self.refract, self.fringe, self.reflect, self.angle, self.round].iter().chain(&self.tint).all(|v| v.is_finite())
     }
 }
 

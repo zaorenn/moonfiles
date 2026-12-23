@@ -1865,11 +1865,11 @@ impl Render for MiddleIsland {
                     let under = shadow_o.zip(self.icon_srcs.get(ix).and_then(|k| k.as_ref())).and_then(|(o, (key, _))| Some((self.levels.get(key)?.shadow(drawn_px)?, o)));
                     // (the chosen style: a line drawing for what has one, grey for the rest)
                     let style = look::icon_style();
-                    let line = (style == crate::settings::DockIconStyle::Line).then(|| line_of(item)).flatten();
                     let grey = style != crate::settings::DockIconStyle::Own;
+                    let line = grey.then(|| line_of(item)).flatten();
                     let picture: AnyElement = match shown {
                         _ if line.is_some() => {
-                            let ink: gpui::Hsla = gpui::rgb(env.accent).into();
+                            let ink = look::line_ink(pal, env.accent);
                             div().size_full().flex().items_center().justify_center().children(line.map(|l| Icon::new(l).size(u(w * 0.62)).text_color(ink))).into_any_element()
                         }
                         Some(img) if grey => gpui_kit::img(img).grayscale(true).size_full().into_any_element(),

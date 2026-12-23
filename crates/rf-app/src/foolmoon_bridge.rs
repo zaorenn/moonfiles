@@ -129,7 +129,7 @@ pub fn wear_glass() {
     let own = worn.map(|w| {
         let g = w.look.glass;
         let c = |shift: u32| ((g.tint.0 >> shift) & 255) as f32 / 255.;
-        rf_win::glass::Material { sigma: g.sigma as f32, saturate: g.saturate as f32, gain: g.gain as f32, lift: g.lift as f32, tint: [c(24), c(16), c(8)], density: g.density as f32, refract: g.refract as f32, fringe: g.fringe as f32, reflect: g.reflect as f32, angle: g.angle as f32 }
+        rf_win::glass::Material { sigma: g.sigma as f32, saturate: g.saturate as f32, gain: g.gain as f32, lift: g.lift as f32, tint: [c(24), c(16), c(8)], density: g.density as f32, refract: g.refract as f32, fringe: g.fringe as f32, reflect: g.reflect as f32, angle: g.angle as f32, round: (w.look.finish.radius * 1.5).clamp(8., 24.) as f32 }
     });
     rf_win::glass::set_material(None, own);
 }

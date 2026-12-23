@@ -57,6 +57,8 @@ pub(super) struct Look {
     pub rim_frost: f32,
     /// How much of the dimming and the tint is left out at the very edge (0: none): the rim shows what it bends in its own light.
     pub rim_open: f32,
+    /// How round the bent band turns the corners at its inner end, CSS px; 0 leaves it a right angle. The outline is not touched.
+    pub round: f32,
     /// The look of the lenses (selection pills) drawn on top of this glass.
     pub lens: LensLook,
 }
@@ -182,6 +184,7 @@ impl Look {
             shade: 0.05 * m.reflect.clamp(0.0, 1.0),
             light: m.angle - 90.0,
             rim_open: 0.5,
+            round: m.round.clamp(0.0, 64.0),
             ..Look::regular(dark, &LookParams::DEFAULT)
         }
     }
@@ -227,6 +230,7 @@ impl Look {
             light: -135.0,
             rim_frost: 0.12,
             rim_open: 0.0,
+            round: 12.0,
             lens: LensLook::regular(dark, tint_alpha),
         }
     }
@@ -384,7 +388,7 @@ fn make_cb(g: &Geometry, look: &Look, src: (u32, u32), region: &Region, check: b
         // x: non-finite check, y: debug 0, z: region pad, w: smooth sampling (never the point mode)
         ext: [check as u8 as f32, 0.0, pad as f32, 0.0],
         sub: [sub[0], sub[1], 0.0, 0.0],
-        opt: [(!(g.cut_corners || g.shape.is_some())) as u8 as f32, look.rim_frost, look.rim_open, 0.0],
+        opt: [(!(g.cut_corners || g.shape.is_some())) as u8 as f32, look.rim_frost, look.rim_open, look.round],
         rim_edge: [1.0; 4],
         clip: [-1.0; 4],
         effect: [1.0, 0.0, 0.0, 0.0],

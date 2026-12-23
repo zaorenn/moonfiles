@@ -1085,7 +1085,7 @@ fn row(p: &Palette, s: &Settings, e: &Entry, slider: Option<AnyElement>) -> AnyE
         Control::Calendar(get, _) => Some(if get(s).trim().is_empty() { t!("Ayarlanmadı: takvimde etkinlik gösterilmez") } else { t!("Ayarlandı: etkinlikleri saatin panelinde") }.to_string()),
         Control::StartIcon(get, _) => {
             let p = get(s).trim();
-            if p.is_empty() {
+            if p.is_empty() || p == crate::dock::start_button::MOON {
                 e.desc.map(str::to_string)
             } else {
                 let name = std::path::Path::new(p).file_name().and_then(|n| n.to_str()).unwrap_or(p);

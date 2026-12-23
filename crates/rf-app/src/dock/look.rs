@@ -259,6 +259,18 @@ pub fn rim(pal: Palette) -> Option<Hsla> {
     (v > 0.0).then(|| Tint::mix(Tint::new(0xFFFFFF, 0.42 * v), Tint::new(0xFFFFFF, 0.9 * v), pal.mix).hsla())
 }
 
+/// The ink of the line drawings: the accent colour, or the dock's own words' when they are to be without one.
+pub fn line_ink(pal: Palette, accent: u32) -> Hsla {
+    match icon_style() {
+        DockIconStyle::Mono => {
+            let mut c = pal.text().hsla();
+            c.a *= 0.9;
+            c
+        }
+        _ => rgb(accent).into(),
+    }
+}
+
 /// The line drawing for a known program, by what its identity says it is (`DockApp::key`: an application id or a program's path, in
 /// lower case).
 pub fn line_icon(key: &str) -> Option<L> {
@@ -267,12 +279,24 @@ pub fn line_icon(key: &str) -> Option<L> {
     let is = |names: &[&str]| names.iter().any(|n| name == *n || key.contains(&format!("app.{n}")));
     Some(match () {
         _ if is(&["moonfiles", "explorer"]) || key == "microsoft.windows.explorer" => L::Folder,
-        _ if is(&["moonbrowser", "msedge", "chrome", "firefox", "brave", "opera", "vivaldi"]) => L::Globe,
+        _ if is(&["moonbrowser", "msedge", "chrome", "firefox", "brave", "opera", "vivaldi", "zen", "arc", "librewolf", "waterfox", "floorp"]) || key == "c8a7fe9ac4b8f560" => L::Globe,
         _ if is(&["moonnotes", "notepad", "onenote"]) => L::NotebookPen,
         _ if is(&["moonterm", "windowsterminal", "wt", "cmd", "powershell", "pwsh"]) || key.starts_with("microsoft.windowsterminal") => L::SquareTerminal,
         _ if is(&["moontask", "taskmgr"]) => L::Gauge,
         _ if is(&["moonget"]) => L::Download,
         _ if is(&["foolmoon"]) => L::Moon,
+        _ if is(&["outlook", "olk", "thunderbird"]) || key.starts_with("microsoft.outlookforwindows") => L::Mail,
+        _ if is(&["discord", "whatsapp", "telegram", "slack", "signal", "ms-teams"]) || key.starts_with("com.squirrel.discord") || key.contains("whatsappdesktop") => L::MessageCircle,
+        _ if is(&["spotify", "foobar2000", "itunes"]) || key.starts_with("spotifyab.") => L::Music,
+        _ if is(&["steam", "epicgameslauncher", "playnite"]) || key.starts_with("valve.steam") => L::Gamepad2,
+        _ if is(&["code", "cursor", "devenv", "idea64", "rider64", "zed"]) || key.starts_with("microsoft.visualstudio") => L::Code,
+        _ if is(&["afterfx", "adobe premiere pro", "resolve", "obs64", "capcut"]) => L::Clapperboard,
+        _ if is(&["photoshop", "krita", "gimp", "mspaint", "clipstudiopaint", "illustrator"]) => L::Palette,
+        _ if is(&["vlc", "mpv", "mpc-hc64"]) => L::Play,
+        _ if is(&["yt-dlp-gui", "qbittorrent"]) || key == "com.imsyy.yt-dlp-gui" => L::CloudDownload,
+        _ if is(&["winword", "soffice", "acrobat", "notepad++"]) => L::FileText,
+        _ if is(&["systemsettings"]) || key.starts_with("windows.immersivecontrolpanel") => L::Settings,
+        _ if key.starts_with("microsoft.windowsstore") => L::Store,
         _ => return None,
     })
 }
@@ -445,6 +469,9 @@ mod tests {
             ("app.moonnotes", Some(L::NotebookPen)),
             ("microsoft.windowsterminal_8wekyb3d8bbwe!app", Some(L::SquareTerminal)),
             ("msedge", Some(L::Globe)),
+            (r"c:\users\u\appdata\local\programs\zen browser\zen.exe", Some(L::Globe)),
+            ("microsoft.outlookforwindows_8wekyb3d8bbwe!microsoft.outlookforwindows", Some(L::Mail)),
+            (r"c:\program files\adobe\adobe after effects 2026\support files\afterfx.exe", Some(L::Clapperboard)),
             (r"d:\chrome\game.exe", None),
         ] {
             assert_eq!(line_icon(key).map(|l| l as u32), want.map(|l| l as u32), "{key}");

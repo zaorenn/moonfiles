@@ -106,8 +106,8 @@ pub struct Prefs {
     pub apps_left: bool,
     /// The bottom dock's left island right before the apps, the two centred together, with the space between them (issue 971).
     pub left_centre: Option<u8>,
-    /// The right island beside them, all three centred as one group.
-    pub right_centre: bool,
+    /// The right island this far beside the apps: with `left_centre` all three stand centred as one group, each in its own glass.
+    pub right_centre: Option<u8>,
     /// How far the islands float from the edge, and the line over the middle one: both are room the band keeps.
     pub float: (u8, bool),
     /// What the views only draw: the rim, the icons' style and the running mark.
@@ -169,7 +169,7 @@ impl Prefs {
             pins_left: s.dock_pins_left,
             apps_left: s.dock_apps_left,
             left_centre: s.dock_left_centre.then_some(s.dock_left_centre_space),
-            right_centre: s.dock_right_centre,
+            right_centre: s.dock_right_centre.then_some(s.dock_left_centre_space),
             float: (s.dock_float, s.dock_handle),
             drawn: (s.dock_rim, s.dock_icon_style, s.dock_running_mark),
             side_tall: s.dock_side_tall,
@@ -536,8 +536,11 @@ fn geo_for(mon: &MonitorInfo, area: Rect, widths: Widths, size: f32, side_size: 
     let unit = rf_win::dock::size::unit(scale, size);
     let side_unit = rf_win::dock::size::unit(scale, side_size);
     let islands = layout::islands_sized_on_edge(area, unit, side_unit, widths, side_tall || edge == DockEdge::Right, edge, apps_left, left_centre.map(f32::from));
-    let together = prefs.right_centre && left_centre.is_some() && !apps_left && edge == DockEdge::Bottom;
-    let islands = if together { layout::gathered(islands, area, unit) } else { islands };
+    let islands = match prefs.right_centre.filter(|_| !apps_left && edge == DockEdge::Bottom) {
+        Some(_) if left_centre.is_some() => layout::gathered(islands, area, unit),
+        Some(gap) => layout::tray_beside(islands, area, f32::from(gap), unit),
+        None => islands,
+    };
     Geo {
         scale,
         unit,
@@ -2493,6 +2496,7 @@ fn apply_reloaded(fresh: Option<Settings>, stamp: Option<SystemTime>, cx: &mut A
     }
     fresh.apply_side_effects();
     let new = Prefs::of(&fresh);
+    let start_icon = cx.try_global::<Settings>().is_some_and(|s| s.dock_start_icon != fresh.dock_start_icon);
     cx.set_global(fresh);
     // the accent the user chose for MoonFiles is the dock's too: its colours are read again when it changed
     if let Some(env) = cx.try_global::<Env>()
@@ -2514,7 +2518,7 @@ fn apply_reloaded(fresh: Option<Settings>, stamp: Option<SystemTime>, cx: &mut A
     let ch = changes(&host.prefs, &new);
     let popup_changed = host.prefs.popup_no_glass != new.popup_no_glass;
     // (no island watches the app's theme: the dock is drawn again when it follows the theme or just stopped)
-    let repaint = host.prefs.app_theme || new.app_theme || host.prefs.drawn != new.drawn || host.prefs.float != new.float;
+    let repaint = host.prefs.app_theme || new.app_theme || host.prefs.drawn != new.drawn || host.prefs.float != new.float || start_icon;
     rf_win::dock::layout::set_radius(new.radius as f32);
     rf_win::dock::layout::set_float(new.float.0 as f32, new.float.1);
     super::look::set_drawn(new.drawn);
@@ -3195,7 +3199,7 @@ mod tests {
     }
 
     fn prefs(reserve: bool, city: &str) -> Prefs {
-        Prefs { reserve, maximized_backdrop: Default::default(), backdrop_always: false, hide_maximized: false, position: rf_win::dock::layout::DockEdge::Bottom, city: city.into(), location: false, size: Default::default(), all_monitors: true, apps_where: crate::settings::DockAppsWhere::All, pins_left: false, apps_left: false, left_centre: None, right_centre: false, float: (4, false), drawn: Default::default(), side_tall: false, side_same: true, side_size: 100, status: Default::default(), search: Default::default(), start_main_only: false, autohide: false, opaque: false, window_titles: false, opacity: None, tint: None, app_theme: false, theme_solid: false, popup_no_glass: false, radius: 24, magnify: crate::settings::DockMagnify::Full }
+        Prefs { reserve, maximized_backdrop: Default::default(), backdrop_always: false, hide_maximized: false, position: rf_win::dock::layout::DockEdge::Bottom, city: city.into(), location: false, size: Default::default(), all_monitors: true, apps_where: crate::settings::DockAppsWhere::All, pins_left: false, apps_left: false, left_centre: None, right_centre: None, float: (4, false), drawn: Default::default(), side_tall: false, side_same: true, side_size: 100, status: Default::default(), search: Default::default(), start_main_only: false, autohide: false, opaque: false, window_titles: false, opacity: None, tint: None, app_theme: false, theme_solid: false, popup_no_glass: false, radius: 24, magnify: crate::settings::DockMagnify::Full }
     }
 
     #[test]
