@@ -37,6 +37,7 @@ cbuffer CB : register(b0)
     float4 uSub;    // xy: shift of the glass centre from the window centre, device px (sub pixel placement; also where a SHAPE sits inside a larger window)
                     // zw: extra shift of the outline only (test placement)
     float4 uOpt;    // x: 1 = the corners are not cut out here (the whole rectangle is covered; a window's corners are cut by the system)
+                    // z: PSGlass: share of the dimming (or lifting) and of the tint left out at the very edge, where no words stand
                     // y: share of the frost left at the very edge (it grows to the whole frost across the rim): less frost, more visible bending
     float4 uLensA;  // x: number of lenses (0: the lens loop does not run)  y: frost sigma CSS px  z: zoom  w: thickness (share of the rim width)
     float4 uLensB;  // x: rim width max CSS px  y: rim width as a share of the lens's short side  z: brightness  w: highlight line gain
@@ -489,6 +490,10 @@ float4 PSGlass(float4 pos : SV_Position) : SV_Target
             float lum = uB.w;
             float con = uC.x;
             float4 tint = uTint;
+            float open = uOpt.z * pow(1.0 - t, 1.5) * edgeRim;
+            lum = lerp(lum, 1.0, open);
+            con = lerp(con, 1.0, open);
+            tint.a *= 1.0 - open;
             if (ac > 0.0)
             {
                 float acSat, acLum, acCon;

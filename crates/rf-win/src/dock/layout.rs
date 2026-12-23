@@ -81,6 +81,40 @@ pub fn radius() -> f32 {
 pub fn set_radius(r: f32) {
     RADIUS_BITS.store(r.clamp(0.0, 32.0).to_bits(), std::sync::atomic::Ordering::Relaxed);
 }
+
+static FLOAT_BITS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x4080_0000); // 4.0
+static HANDLE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// How far the islands float from the edge they stand at, logical px: [`MARGIN_BOTTOM`] unless chosen.
+pub fn float() -> f32 {
+    f32::from_bits(FLOAT_BITS.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// Whether the thin line is drawn over the middle island ([`HANDLE_W`]).
+pub fn handle() -> bool {
+    HANDLE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Sets how far the islands float (logical px, 0 to 32) and whether the line over the middle one is drawn.
+pub fn set_float(px: f32, handle: bool) {
+    FLOAT_BITS.store(px.clamp(0.0, 32.0).to_bits(), std::sync::atomic::Ordering::Relaxed);
+    HANDLE.store(handle, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// What the reserved band has beyond the island itself: the room under it, the usual margin over it and the line's room.
+pub fn band_margins() -> f32 {
+    margins(float(), handle())
+}
+
+fn margins(float: f32, handle: bool) -> f32 {
+    float + MARGIN_BOTTOM + if handle { HANDLE_GAP + HANDLE_H } else { 0.0 }
+}
+
+/// The line over the middle island: how wide and high it is and how far over the glass, logical px.
+pub const HANDLE_W: f32 = 44.0;
+pub const HANDLE_H: f32 = 4.0;
+pub const HANDLE_GAP: f32 = 6.0;
+
 /// An icon at rest, the padding inside the middle island and the gap between two items of it, logical px.
 pub const ICON_REST: f32 = 44.0;
 pub const DOCK_PADDING: f32 = 12.0;
@@ -169,7 +203,7 @@ pub fn side_height(tall: bool) -> f32 {
 /// [`islands`] with side islands `side_height` units high (see [`side_height`]). Nothing else moves: the bottoms stay on one line, the
 /// widths and the gaps are the same, so a taller side island only reaches higher.
 pub fn islands_with(work: Rect, scale: f32, widths: Widths, side_height: f32) -> Islands {
-    let bottom = work.bottom - px(MARGIN_BOTTOM, scale);
+    let bottom = work.bottom - px(float(), scale);
     let (lw, mw, rw) = (px(widths.left, scale).max(0), px(widths.middle, scale).max(0), px(widths.right, scale).max(0));
     let (sh, mh) = (px(side_height, scale), px(MIDDLE_HEIGHT, scale));
     let side = px(MARGIN_SIDE, scale);
@@ -189,7 +223,7 @@ pub fn islands_with(work: Rect, scale: f32, widths: Widths, side_height: f32) ->
 }
 
 fn islands_sized_cross(work: Rect, scale: f32, side_scale: f32, widths: Widths, side_tall: bool, side_base: f32, apps_left: bool, left_centred: Option<f32>) -> Islands {
-    let bottom = work.bottom - px(MARGIN_BOTTOM, scale);
+    let bottom = work.bottom - px(float(), scale);
     let (lw, mw, rw) = (px(widths.left, side_scale).max(0), px(widths.middle, scale).max(0), px(widths.right, side_scale).max(0));
     let mh = px(MIDDLE_HEIGHT, scale);
     let own_sh = px(side_base, side_scale);
@@ -264,6 +298,20 @@ pub fn islands_sized_on_edge(work: Rect, scale: f32, side_scale: f32, widths: Wi
         middle: edge_axes(layout.middle, edge),
         right: edge_axes(layout.right, edge),
     }
+}
+
+/// The three islands as one group in the middle of the bottom edge, as far apart as the left and the middle one already are (the left
+/// one centred with the apps, see `left_centred`). Left as they are when the group would not fit between the screen's margins.
+pub fn gathered(i: Islands, work: Rect, scale: f32) -> Islands {
+    let gap = i.middle.left - i.left.right;
+    let group = i.left.width() + gap + i.middle.width() + gap + i.right.width();
+    if gap < 0 || group > work.width() - 2 * px(MARGIN_SIDE, scale) {
+        return i;
+    }
+    let to = |r: Rect, x: i32| Rect::from_xywh(x, r.top, r.width(), r.height());
+    let start = work.left + (work.width() - group) / 2;
+    let middle = to(i.middle, start + i.left.width() + gap);
+    Islands { left: to(i.left, start), middle, right: to(i.right, middle.right + gap) }
 }
 
 /// An island's window and the glass inside it, device px, screen coordinates. The window is bigger than the glass: the margin holds the
@@ -363,7 +411,7 @@ pub fn middle_width(icon_sizes: &[f32], separators: usize) -> f32 {
 
 /// The band the application desktop toolbar asks for, device px thick.
 pub fn reserved_thickness(scale: f32) -> i32 {
-    px(RESERVED_HEIGHT, scale)
+    px(MIDDLE_HEIGHT + band_margins(), scale)
 }
 
 /// The area the islands are placed in: the primary monitor's work area with the band our own toolbar took out of it put back (the
@@ -385,6 +433,30 @@ mod tests {
     use super::*;
 
     const W: Widths = Widths { left: 330.0, middle: 600.0, right: 280.0 };
+
+    #[test]
+    fn three_islands_stand_together_in_the_middle_when_they_fit() {
+        let work = Rect::from_xywh(-1920, 0, 1920, 1080);
+        let apart = islands_sized_on_edge(work, 1.25, 1.25, Widths { left: 60.0, middle: 500.0, right: 280.0 }, true, DockEdge::Bottom, false, Some(12.0));
+        let i = gathered(apart, work, 1.25);
+        assert_eq!((i.middle.left - i.left.right, i.right.left - i.middle.right), (15, 15));
+        // as much room on the left as on the right (a pixel for the halves)
+        assert!(((i.left.left - work.left) - (work.right - i.right.right)).abs() <= 1, "{i:?}");
+        for (a, b) in [(i.left, apart.left), (i.middle, apart.middle), (i.right, apart.right)] {
+            assert_eq!((a.top, a.width(), a.height()), (b.top, b.width(), b.height()));
+        }
+        // a screen too narrow for the group keeps the usual places
+        let small = Rect::from_xywh(0, 0, 900, 700);
+        let apart = islands_sized_on_edge(small, 1.25, 1.25, W, false, DockEdge::Bottom, false, Some(12.0));
+        assert_eq!(gathered(apart, small, 1.25), apart);
+    }
+
+    #[test]
+    fn the_band_holds_the_float_and_the_line() {
+        assert_eq!(margins(MARGIN_BOTTOM, false), RESERVED_HEIGHT - MIDDLE_HEIGHT);
+        assert_eq!(margins(14.0, false), 18.0);
+        assert_eq!(margins(4.0, true), 18.0);
+    }
 
     #[test]
     fn bottom_apps_can_start_next_to_the_left_island() {

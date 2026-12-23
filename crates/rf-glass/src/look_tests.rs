@@ -28,6 +28,7 @@ fn shipped(dark: bool) -> Look {
         shade: 0.03,
         light: -135.0,
         rim_frost: 0.12,
+        rim_open: 0.0,
         lens: LensLook {
             frost: 4.0,
             rim_max: 10.0,
@@ -66,6 +67,7 @@ fn the_default_settings_give_exactly_the_shipped_look() {
         assert_eq!(got.shade, want.shade);
         assert_eq!(got.light, want.light);
         assert_eq!(got.rim_frost, want.rim_frost);
+        assert_eq!(got.rim_open, want.rim_open);
         assert_eq!(got.lens, want.lens, "lens (dark {dark})");
         assert!(got == want);
         assert_eq!(LookParams::default(), LookParams::DEFAULT);

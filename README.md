@@ -17,7 +17,8 @@
   files and the clipboard both ways; the phone as a touchpad, a sound wheel and a slide clicker; new photos come over by themselves, and Moon does on the PC
   what you say to the phone. Paired once with a code and six digits, encrypted,
   no account.
-- **A Dock**, if you want one in place of the taskbar. Off until you turn it on.
+- **A Dock**, if you want one in place of the taskbar: one bar or separate capsules, with their own icons
+  or line icons, and in liquid glass when the shared look is. Off until you turn it on.
 
 ## With the other FoolMoon apps
 
@@ -68,7 +69,8 @@ Windows için, Rust ile yazılmış, ekran kartıyla çizilen bir dosya yönetic
   cevaplanır; dosyalar ve pano iki yöne gider; telefon dokunmatik yüzey, ses tekerleği ve slayt kumandası olur; yeni fotoğraflar kendiliğinden gelir,
   telefona söylediğinizi Moon bilgisayarda yapar. Bir kere kod ve altı rakamla
   eşleşir; şifreli, hesapsız.
-- İstersen görev çubuğunun yerine **Dock**. Sen açana kadar kapalıdır.
+- İstersen görev çubuğunun yerine **Dock**: tek çubuk ya da ayrı kapsüller, kendi simgeleriyle ya da çizgi
+  simgelerle; ortak görünüm likit camsa o da camdandır. Sen açana kadar kapalıdır.
 
 FoolMoon'da seçtiğin görünümü (malzeme, taş, vurgu) değiştiği anda giyer, arama çubuğunun bulduğunu açar, FoolMoon'un Uygulamalar sayfasından
 güncellenir. FoolMoon olmadan da kendi temalarıyla aynı şekilde çalışır; kendiliğinden internete hiçbir şey sormaz.

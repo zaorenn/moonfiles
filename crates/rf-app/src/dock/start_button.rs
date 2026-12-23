@@ -499,6 +499,8 @@ pub fn logo(frames: [Frame; DIAGONALS], k: f32, scale_factor: f32, light: f32, s
         let (row, col) = (i / 2, i % 2);
         let f = frames[row + col];
         let (from, to) = square_stops_on(row, col, rest.square as f32, rest.gap as f32, light);
+        // (the line drawings are in the accent colour, and Start with them)
+        let (from, to) = if super::look::icon_style() == crate::settings::DockIconStyle::Line { (rf_win::accent::color(), rf_win::accent::color()) } else { (from, to) };
         let (from, to) = (lifted(from, f.glow, f.spread, light), lifted(to, f.glow, f.spread, light));
         squares.push(
             div()

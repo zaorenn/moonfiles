@@ -1470,8 +1470,9 @@ mod tests {
                 // its own at the end of the right island's section, `dock/status_card.rs`, added by `page` above)
                 // (`dock_cc_hidden` is on this page too: what our control centre shows, a card of its own: `dock/cc_card.rs`)
                 // (`dock_side_same`, `dock_side_size` live in the side-islands size card right under `dock_size`: `dock/side_card.rs`)
-                // (`dock_tint` is chosen in FoolMoon's settings, where the dock's looks are, and written to the file from there)
-                let own_cards = ["dock_tint", "dock_weather_location", "dock_status_order", "dock_status_hidden", "dock_cc_hidden", "dock_side_same", "dock_side_size"];
+                // (`dock_tint` and the six from `dock_right_centre` on are chosen in FoolMoon's settings, where the dock's looks are, and
+                // written to the file from there)
+                let own_cards = ["dock_tint", "dock_right_centre", "dock_float", "dock_rim", "dock_icon_style", "dock_running_mark", "dock_handle", "dock_weather_location", "dock_status_order", "dock_status_hidden", "dock_cc_hidden", "dock_side_same", "dock_side_size"];
                 let ours = (name.starts_with("dock_") || name.starts_with("shell_")) && name != "shell_submenu" && !overrides.contains(&name) && !own_cards.contains(&name) && name != "dock_one_switch" && name != "dock_hide_places";
                 (ours && rest.contains(':') && !rest.contains('(')).then(|| name.to_string())
             })

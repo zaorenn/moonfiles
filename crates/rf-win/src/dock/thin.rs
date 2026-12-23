@@ -63,7 +63,7 @@ pub const DOCK_ABOVE: i32 = 2;
 /// hidden taskbar knows the work areas it set itself (`rf_shellguard::tbwork::plan_edge_held`), so it needs no band that is cut
 /// deeper than the strip to recognise its own.
 pub fn reserved_thickness(unit: f32, thin: bool) -> i32 {
-    if thin { px(THIN_RESERVED_HEIGHT, unit) } else { super::layout::reserved_thickness(unit) }
+    if thin { px(THIN_HEIGHT + super::layout::band_margins(), unit) } else { super::layout::reserved_thickness(unit) }
 }
 
 // ---------------------------------------------------------------- the numbers between thin and full

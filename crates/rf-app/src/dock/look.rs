@@ -1,7 +1,10 @@
 //! What the dock looks like: the system's light / dark theme and accent colour (the dock follows the system like the Windows taskbar
 //! does, not the app's own theme setting) and the colours that go with each.
 
+use gpui_kit::assets::IconName as L;
 use gpui_kit::{Global, Hsla, rgb};
+
+use crate::settings::{DockIconStyle, DockRunningMark};
 
 /// A colour and how opaque it is.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -172,9 +175,21 @@ pub fn wants_light_text(rgb: u32) -> bool {
     0.299 * ch(16) + 0.587 * ch(8) + 0.114 * ch(0) < 150.0
 }
 
-/// The tone a dock with a colour of its own always has: what is behind it no longer decides.
+/// The tone of FoolMoon's liquid glass while the dock is made of it: 0 light, 1 dark, 2 when it is not.
+static WORN: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(2);
+
+pub fn set_worn(dark: Option<bool>) {
+    WORN.store(dark.map_or(2, u8::from), std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The tone a dock always has when it has a colour of its own, or is made of the shared glass, which is dark or light by itself: what
+/// is behind it no longer decides.
 pub fn tint_dark() -> Option<bool> {
-    tint().map(wants_light_text)
+    tone_of(tint(), WORN.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+fn tone_of(tint: Option<u32>, worn: u8) -> Option<bool> {
+    tint.map(wants_light_text).or((worn < 2).then_some(worn == 1))
 }
 
 const OPACITY_UNSET: u8 = u8::MAX;
@@ -208,6 +223,58 @@ pub fn popup_no_glass() -> bool {
 
 pub fn set_popup_no_glass(on: bool) {
     POPUP_NO_GLASS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The rim's strength, the icons' style and the running mark, a byte each ([`set_drawn`]).
+static DRAWN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+pub fn set_drawn((rim, icons, mark): (u8, DockIconStyle, DockRunningMark)) {
+    let v = u32::from(rim.min(100)) | (icons as u32) << 8 | (mark as u32) << 16;
+    DRAWN.store(v, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn drawn() -> u32 {
+    DRAWN.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn icon_style() -> DockIconStyle {
+    match (drawn() >> 8) & 0xFF {
+        1 => DockIconStyle::Line,
+        2 => DockIconStyle::Mono,
+        _ => DockIconStyle::Own,
+    }
+}
+
+pub fn running_mark() -> DockRunningMark {
+    match (drawn() >> 16) & 0xFF {
+        1 => DockRunningMark::Bar,
+        2 => DockRunningMark::None,
+        _ => DockRunningMark::Dot,
+    }
+}
+
+/// The line round an island, when one was chosen: light on the dark glass, and on the light one too, where it reads as the glass's edge.
+pub fn rim(pal: Palette) -> Option<Hsla> {
+    let v = (drawn() & 0xFF) as f32 / 100.0;
+    (v > 0.0).then(|| Tint::mix(Tint::new(0xFFFFFF, 0.42 * v), Tint::new(0xFFFFFF, 0.9 * v), pal.mix).hsla())
+}
+
+/// The line drawing for a known program, by what its identity says it is (`DockApp::key`: an application id or a program's path, in
+/// lower case).
+pub fn line_icon(key: &str) -> Option<L> {
+    let name = key.rsplit(['\\', '/']).next().unwrap_or(key);
+    let name = name.strip_suffix(".exe").unwrap_or(name);
+    let is = |names: &[&str]| names.iter().any(|n| name == *n || key.contains(&format!("app.{n}")));
+    Some(match () {
+        _ if is(&["moonfiles", "explorer"]) || key == "microsoft.windows.explorer" => L::Folder,
+        _ if is(&["moonbrowser", "msedge", "chrome", "firefox", "brave", "opera", "vivaldi"]) => L::Globe,
+        _ if is(&["moonnotes", "notepad", "onenote"]) => L::NotebookPen,
+        _ if is(&["moonterm", "windowsterminal", "wt", "cmd", "powershell", "pwsh"]) || key.starts_with("microsoft.windowsterminal") => L::SquareTerminal,
+        _ if is(&["moontask", "taskmgr"]) => L::Gauge,
+        _ if is(&["moonget"]) => L::Download,
+        _ if is(&["foolmoon"]) => L::Moon,
+        _ => return None,
+    })
 }
 
 fn tint_of(c: Hsla) -> Tint {
@@ -370,6 +437,25 @@ pub fn solid_bar_rgb(p: &crate::theme::Palette) -> (u32, u32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn known_programs_have_a_line_drawing_and_others_none() {
+        for (key, want) in [
+            (r"c:\users\u\appdata\local\programs\moonfiles\moonfiles.exe", Some(L::Folder)),
+            ("app.moonnotes", Some(L::NotebookPen)),
+            ("microsoft.windowsterminal_8wekyb3d8bbwe!app", Some(L::SquareTerminal)),
+            ("msedge", Some(L::Globe)),
+            (r"d:\chrome\game.exe", None),
+        ] {
+            assert_eq!(line_icon(key).map(|l| l as u32), want.map(|l| l as u32), "{key}");
+        }
+    }
+
+    #[test]
+    fn the_shared_glass_brings_its_own_tone() {
+        assert_eq!((tone_of(None, 0), tone_of(None, 1), tone_of(None, 2)), (Some(false), Some(true), None));
+        assert_eq!(tone_of(Some(0xF4F2EE), 1), Some(false), "a colour chosen for the dock goes first");
+    }
 
     #[test]
     fn a_dark_colour_takes_light_text_and_a_pale_one_dark_text() {

@@ -65,6 +65,7 @@ const KEEP_PRIVATE: &[&str] = &[
 /// Newer fields whose page is not mapped above yet: until a page lists them, only the reset-all puts them back.
 const ONLY_RESET_ALL: &[&str] = &[
 
+    "dock_right_centre", "dock_float", "dock_rim", "dock_icon_style", "dock_running_mark", "dock_handle",
     "dock_tint", "dock_hide_places", "ferry_beside", "drive_place_icons", "drive_places", "explorer_sidebar_width", 
     "hd_pinned_top", "own_thumbnails", "restore_session", "sidebar_bin_in_list", 
     "accent_active_tab", "accent_address_bar", "accent_commandbar", "archive_choices", "cursor_blur", "cursor_blur_hide", "cursor_blur_length", "cursor_blur_opacity", "cursor_blur_speed", "cursor_shake", "details_name_only", "dialog_placement", "dock_backdrop_hide_maximized", "dock_bar_app_theme", "dock_hyperisland", "dock_icon_shadow", "dock_keep_thin_on_hover", "dock_language_hint", "dock_left_centre", "dock_left_centre_space", "dock_reveal_delay", "dock_show_task_manager", "dock_start_app_overview", "dock_start_icon", "dock_tray_all_icons", "dock_volume_mixer", "dock_win_search", "dock_window_titles", "double_click_closes_tab", "folder_animations", "folder_size_on_hover", "heatmap_style", "hg_flat_maximized", "home_drives_list", "new_tabs_beside", "paste_image_format", "preview_autoplay_video", "preview_compare", "preview_narrow_mode", "quicklook_path", "seasonal_decor_no_dock", "shell_volume_keys", "sidebar_groups_on", "sidebar_recent", "snip_sound", "space_seer", "usb_stop_hotkey", "usb_stop_hotkey_keys", "vertical_tabs", "vertical_tabs_collapsed", "vertical_tabs_width",
@@ -222,6 +223,7 @@ const FIELD_NAMES: &[&str] = &[
     "dock_maximized_backdrop", "dock_backdrop_always", "dock_position", "dock_weather_city", 
     "dock_weather_location", "dock_own_start", "dock_own_control_centre", 
     "dock_volume_preview_sound", "dock_cc_hidden", "dock_own_calendar", "dock_own_notifications", 
+    "dock_right_centre", "dock_float", "dock_rim", "dock_icon_style", "dock_running_mark", "dock_handle",
     "dock_status_order", "dock_status_hidden", "dock_side_tall", "dock_side_same", 
     "dock_side_size", "dock_autohide", "dock_autohide_windows", "dock_autohide_delay", 
     "dock_autohide_slide", "dock_start_main_only", "dock_calendar_url", "dock_opaque", 

@@ -364,6 +364,31 @@ pub enum DockSearch {
     Hidden,
 }
 
+/// How the dock's icons are drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum DockIconStyle {
+    /// Their own pictures.
+    #[default]
+    Own,
+    /// Thin line drawings in the accent colour for what is known; the others in grey.
+    Line,
+    /// Their own pictures without their colours.
+    Mono,
+}
+
+/// The mark under a running app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum DockRunningMark {
+    /// A dot, wider for the app in front.
+    #[default]
+    Dot,
+    /// A short bar in the accent colour.
+    Bar,
+    None,
+}
+
 /// The edge on which the dock is placed. Older settings keep the bottom dock.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
@@ -1881,6 +1906,18 @@ pub struct Settings {
     /// The space between Start and the apps while they are centred together, logical px (`layout::LEFT_CENTRE_SPACE`, 48, unless
     /// chosen). Issue 971: the default room for the icons to grow looked like too big a gap with the magnification off.
     pub dock_left_centre_space: u8,
+    /// The right island (tray, clock) stands with the two: all three centred as one group, the same space between them (off).
+    pub dock_right_centre: bool,
+    /// How far the islands float from the screen's edge, logical px (`layout::MARGIN_BOTTOM`, 4, unless chosen; 0 to 32).
+    pub dock_float: u8,
+    /// A bright line round every island, in percent of its full strength (0: only the glass's own edge).
+    pub dock_rim: u8,
+    /// How the icons are drawn.
+    pub dock_icon_style: DockIconStyle,
+    /// The mark under a running app.
+    pub dock_running_mark: DockRunningMark,
+    /// A thin light line over the middle island (off).
+    pub dock_handle: bool,
     /// Legacy combined switch migrated into `dock_hide_recycle_bin` and `dock_hide_downloads` on load; kept so older files still read cleanly.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub dock_hide_places: bool,
@@ -2477,6 +2514,12 @@ impl Default for Settings {
             dock_apps_left: false,
             dock_left_centre: false,
             dock_left_centre_space: rf_win::dock::layout::LEFT_CENTRE_SPACE as u8,
+            dock_right_centre: false,
+            dock_float: rf_win::dock::layout::MARGIN_BOTTOM as u8,
+            dock_rim: 0,
+            dock_icon_style: DockIconStyle::Own,
+            dock_running_mark: DockRunningMark::Dot,
+            dock_handle: false,
             dock_hide_places: false,
             dock_hide_recycle_bin: false,
             dock_hide_downloads: false,
@@ -3121,6 +3164,8 @@ impl Settings {
         crate::foolmoon_bridge::follow(self.follow_foolmoon);
         let (theme, backdrop) = (self.theme_worn(), self.backdrop_worn());
         rf_win::dock::layout::set_radius(self.dock_corner_radius as f32);
+        crate::foolmoon_bridge::wear_glass();
+        rf_win::dock::layout::set_float(self.dock_float as f32, self.dock_handle);
         rf_win::dock::preview::set_size(self.dock_preview_size.max(1) as f32 / 100.0);
         rf_win::dock::fullscreen::set_ignored_apps(&self.dock_fullscreen_ignored_apps);
         sync_name_index(self.name_index, &self.index_excluded, self.index_hard_drives, &self.index_drives, &self.index_clouds);

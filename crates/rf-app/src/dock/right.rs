@@ -1129,7 +1129,9 @@ impl Render for RightIsland {
             .active(move |s| s.bg(pressed))
             .children(clock_lines)
             .when(!vertical, |d| {
-                d.child(div().text_size(px(plan::CLOCK_TIME_SIZE * k)).line_height(px(plan::CLOCK_TIME_LINE * k)).child(self.lines.time.clone()))
+                // (beside line drawings the hour is the word that carries: a thin one is lost among them)
+                let weight = if super::look::icon_style() == crate::settings::DockIconStyle::Own { gpui::FontWeight::NORMAL } else { gpui::FontWeight::BOLD };
+                d.child(div().text_size(px(plan::CLOCK_TIME_SIZE * k)).line_height(px(plan::CLOCK_TIME_LINE * k)).font_weight(weight).child(self.lines.time.clone()))
                     .child(div().text_size(px(plan::CLOCK_DATE_SIZE * k)).line_height(px(plan::CLOCK_DATE_LINE * k)).text_color(pal.text_secondary().hsla()).child(self.lines.date.clone()))
             })
             .on_hover(cx.listener(|me, on: &bool, _, cx| me.own_hover(OwnTip::Clock, *on, cx)))

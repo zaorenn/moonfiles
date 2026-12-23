@@ -1664,6 +1664,12 @@ impl Render for MiddleIsland {
         // the New Year's snow on the glass as it is drawn in this frame (seasonal.rs); none while the merged bar has taken the glass
         let snow = (!empty && crate::seasonal::on_dock(cx) && !self.glass.borrow().merged() && !super::snow_strip::covers(mon, cx))
             .then(|| crate::seasonal::snow_cap(Some(physical_glass.map(|v| v / env.scale)), rf_win::dock::layout::px(radius(), scale) as f32 / env.scale, pal.mix < 0.5));
+        // (the line over the island: the window shows only what its region holds, so the line is a piece of it)
+        let line = (rf_win::dock::layout::handle() && !empty && !vertical && !self.glass.borrow().merged()).then(|| {
+            use rf_win::dock::layout::{HANDLE_GAP, HANDLE_H, HANDLE_W};
+            [glass_px[0] / scale + (glass_px[2] / scale - HANDLE_W) / 2.0, glass_px[1] / scale - HANDLE_GAP - HANDLE_H, HANDLE_W, HANDLE_H]
+        });
+        let boxes: Vec<[f32; 4]> = boxes.into_iter().chain(line.map(|b| plan::to_device(b, scale))).collect();
         let parts = hit::parts(physical_glass, rf_win::dock::layout::px(radius(), scale) as f32, &boxes, (physical_w * scale).round() as i32, (physical_h * scale).round() as i32);
         host::set_middle_frame(mon, &self.glass, physical_glass, parts, cx);
         // side islands that are as tall as the dock (a setting) are as low as it is while it is thin
@@ -1857,7 +1863,16 @@ impl Render for MiddleIsland {
                     let shown = self.icon_srcs.get(ix).and_then(|k| k.as_ref()).and_then(|(key, _)| self.levels.get(key).map(|l| l.pick(drawn_px).clone()).or_else(|| self.icons.get(key)));
                     // (the icon's own shadow layer, under it: only on the dock's own sets, and only while the glass is light)
                     let under = shadow_o.zip(self.icon_srcs.get(ix).and_then(|k| k.as_ref())).and_then(|(o, (key, _))| Some((self.levels.get(key)?.shadow(drawn_px)?, o)));
+                    // (the chosen style: a line drawing for what has one, grey for the rest)
+                    let style = look::icon_style();
+                    let line = (style == crate::settings::DockIconStyle::Line).then(|| line_of(item)).flatten();
+                    let grey = style != crate::settings::DockIconStyle::Own;
                     let picture: AnyElement = match shown {
+                        _ if line.is_some() => {
+                            let ink: gpui::Hsla = gpui::rgb(env.accent).into();
+                            div().size_full().flex().items_center().justify_center().children(line.map(|l| Icon::new(l).size(u(w * 0.62)).text_color(ink))).into_any_element()
+                        }
+                        Some(img) if grey => gpui_kit::img(img).grayscale(true).size_full().into_any_element(),
                         Some(img) => match under {
                             Some((s, o)) => div().relative().size_full().child(super::icon_shadow::layer(s, o)).child(gpui_kit::img(img).size_full()).into_any_element(),
                             None => gpui_kit::img(img).size_full().into_any_element(),
@@ -1986,10 +2001,18 @@ impl Render for MiddleIsland {
                         // the running mark; under an app that is being started it is the starting mark, which pulses until the app has a window
                         .when(running || mark.is_some() || failed, |d| {
                             let wide = in_front && running;
-                            let (dw, dh) = look::running_dot_size(wide);
+                            let (chosen, accent) = (look::running_mark(), gpui::Hsla::from(gpui::rgb(env.accent)));
+                            let (dw, dh) = match chosen {
+                                crate::settings::DockRunningMark::Bar => (if wide { 20.0 } else { 12.0 }, 3.0),
+                                _ => look::running_dot_size(wide),
+                            };
                             // a start that is on its way pulses; one that failed leaves a red mark that stays a moment
                             let (color, size) = if running {
-                                (pal.running_dot(wide).hsla(), 1.0)
+                                match chosen {
+                                    crate::settings::DockRunningMark::Dot => (pal.running_dot(wide).hsla(), 1.0),
+                                    crate::settings::DockRunningMark::Bar => (accent, 1.0),
+                                    crate::settings::DockRunningMark::None => (accent, 0.0),
+                                }
                             } else if let Some(phase) = mark {
                                 let (fade, size) = feedback::mark_look(phase);
                                 let mut c = pal.running_dot(false).hsla();
@@ -2049,6 +2072,16 @@ impl Render for MiddleIsland {
             .text_size(u(13.))
             .text_color(pal.text().hsla())
             .children(fill)
+            .children(look::rim(pal).filter(|_| !empty && !self.glass.borrow().merged()).map(|c| {
+                div()
+                    .absolute()
+                    .when(!vertical, |d| d.left(u(pic.glass[0])).top(px(physical_glass[1] / env.scale)).w(u(pic.glass[2])).h(px(glass_h)))
+                    .when(vertical, |d| d.top(u(pic.glass[0])).left(px(physical_glass[0] / env.scale)).h(u(pic.glass[2])).w(px(glass_h)))
+                    .rounded(u(radius()))
+                    .border_1()
+                    .border_color(c)
+            }))
+            .children(line.map(|b| div().absolute().left(u(b[0])).top(u(b[1])).w(u(b[2])).h(u(b[3])).rounded_full().bg(gpui::hsla(0., 0., 0.78, 0.9))))
             .children(snow)
             // the quiet highlight while an app dragged out of the Start panel is over the island (nothing at rest: `drop_hint.rs`)
             .children(super::drop_hint::overlay(cx, pal, if vertical { [u(pic.glass[1]), u(pic.glass[0]), px(glass_h), u(pic.glass[2])] } else { [u(pic.glass[0]), u(pic.glass[1]), u(pic.glass[2]), px(glass_h)] }, u(radius())))
@@ -2103,6 +2136,17 @@ impl Render for MiddleIsland {
                     }))
                     .children(cells),
             )
+    }
+}
+
+/// The line drawing of an item, when there is one.
+fn line_of(item: &DockItem) -> Option<L> {
+    match item {
+        DockItem::App(a) => look::line_icon(&a.key),
+        DockItem::Place(Place::RecycleBin) => Some(L::Trash),
+        DockItem::Place(Place::Downloads) => Some(L::Download),
+        DockItem::Place(Place::TaskManager) => Some(L::Gauge),
+        DockItem::Separator => None,
     }
 }
 

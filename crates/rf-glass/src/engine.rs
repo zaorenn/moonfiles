@@ -61,6 +61,7 @@ use windows::core::{BOOL, Interface};
 
 use super::capture::{Dirty, MonError, Monitor, Pumped, is_device_lost, locate};
 use super::cover;
+use super::follow::Follow;
 use super::crossproc::{self, Foreign};
 use super::geom::Rc;
 use super::gpu::{self, Geometry, Gpu, LensList, Look, Region, Renderer, glass_pass, region_pad, reuse};
@@ -96,6 +97,13 @@ const SHAPE_ACTIVE: Duration = Duration::from_millis(120);
 /// The wait for a frame while a shape is moving: a command ends the wait of a capture session at once, and Desktop Duplication's
 /// `AcquireNextFrame` does not know about commands, so this bounds how long a new shape waits to be taken.
 const SHAPE_WAIT_MS: u32 = 2;
+/// A window told where it was going (`follow.rs`) is taken to be there for this long, unless it is seen there before: it is still on its way.
+const AHEAD: Duration = Duration::from_millis(40);
+/// The longest the engine waits for the graphics card to be done with the picture of a window on its way.
+const GPU_PATIENCE: Duration = Duration::from_millis(8);
+/// While a window goes from place to place its backdrop is not read back (that waits for the graphics card, and the guard it is for has
+/// nothing to say about a place never drawn before). This long after the last step it is drawn once more, and read.
+const SETTLED: Duration = Duration::from_millis(90);
 /// A DwmFlush that returns faster than this did not wait for a composition at all.
 const INSTANT_FLUSH: Duration = Duration::from_micros(500);
 /// This many such returns in a row and `pace` waits on the channel instead, so a broken DwmFlush cannot make a busy loop.
@@ -619,6 +627,10 @@ struct Win {
     frozen: bool,
     /// When the window was last in front or under the pointer.
     last_front: Option<Instant>,
+    /// Where the window said it was going (the client area's corner on the screen), and when.
+    ahead: Option<(i32, i32, Instant)>,
+    /// Drawn on the way without reading the backdrop: since when it has owed that.
+    unread: Option<Instant>,
     /// A frame of this window has been put on the screen (a window with none is never frozen: it would stay empty).
     had_picture: bool,
     /// Since when the window has not been worked for (hidden, covered or frozen); `None` while it is.
@@ -653,6 +665,8 @@ impl Win {
             freezable: false,
             frozen: false,
             last_front: None,
+            ahead: None,
+            unread: None,
             had_picture: false,
             idle_since: None,
             last_draw: None,
@@ -870,12 +884,20 @@ unsafe fn draw(gfx: &Gfx, mon: &Monitor, others: &[&Monitor], w: &mut Win) -> Re
     // (a window never does, a dock island does). The look is part of what the loop guard compares, so a change of the settings (or of
     // the theme) is drawn.
     let params = geo.window_look(super::look(), super::FLAT_MAXIMIZED.load(std::sync::atomic::Ordering::Acquire));
-    let mut look = Look::regular(w.dark, &params).sized(glass_w.min(glass_h) / geo.scale()).rim_capped(super::rim_cap(w.hwnd));
-    if let Some(op) = super::tint_opacity_override() {
-        apply_tint_opacity_override(&mut look, w.dark, op);
+    let material = super::material_of(w.hwnd);
+    let mut look = match &material {
+        Some(m) => Look::made_of(w.dark, m),
+        None => Look::regular(w.dark, &params),
     }
-    if let Some(rgb) = super::tint_colour_override() {
-        apply_tint_colour_override(&mut look, rgb, super::tint_opacity_override());
+    .sized(glass_w.min(glass_h) / geo.scale())
+    .rim_capped(super::rim_cap(w.hwnd));
+    if material.is_none() {
+        if let Some(op) = super::tint_opacity_override() {
+            apply_tint_opacity_override(&mut look, w.dark, op);
+        }
+        if let Some(rgb) = super::tint_colour_override() {
+            apply_tint_colour_override(&mut look, rgb, super::tint_opacity_override());
+        }
     }
     let lenses = w.lenses.draw_list();
     let t0 = Instant::now();
@@ -894,7 +916,13 @@ unsafe fn draw(gfx: &Gfx, mon: &Monitor, others: &[&Monitor], w: &mut Win) -> Re
             // THE LOOP GUARD. Our own Present can make the compositor produce a new duplication frame whose picture (without our excluded
             // window) is unchanged; drawing for it would keep the engine busy at the refresh rate for ever. So a coarse level of the backdrop
             // is read back, and when it, the geometry, the look and the lenses all equal the last presented state, nothing is drawn.
-            let read = region.read_back(&gfx.r.g, g.glass_rect()).map_err(|e| ctx("reading the backdrop back", e))?;
+            let on_the_way = w.ahead.is_some_and(|(x, y, at)| (x, y) == (geo.x, geo.y) && at.elapsed() < AHEAD) && w.presented.is_some_and(|p| p.geo != g);
+            let read = if on_the_way {
+                w.unread = Some(Instant::now());
+                gpu::Readback { hash: 0, luma: None }
+            } else {
+                region.read_back(&gfx.r.g, g.glass_rect()).map_err(|e| ctx("reading the backdrop back", e))?
+            };
             // the same bytes tell how bright the backdrop under the glass (the SHAPE, when there is one) is (`backdrop_luma`); no extra
             // pass, copy or wait
             if let Some(luma) = read.luma {
@@ -1034,6 +1062,8 @@ struct Engine {
     mode: CaptureMode,
     /// The windows a capture session leaves out.
     excl: Exclusion,
+    /// Hears where the windows are about to go.
+    follow: Follow,
     /// The glass windows of other processes of ours that this process leaves out too (`crossproc.rs`), and when they were last looked for.
     foreign: Foreign,
     last_scan: Instant,
@@ -1139,6 +1169,7 @@ impl Engine {
             last_activity: Instant::now(),
             mode: CaptureMode::Off,
             excl: Exclusion::default(),
+            follow: Follow::default(),
             foreign: Foreign::default(),
             last_scan: Instant::now(),
             scan_now: false,
@@ -1179,6 +1210,7 @@ impl Engine {
             Cmd::Attach { hwnd, opts } => {
                 // the foreground window is watched by an event from the first glass on (see `watch.rs`)
                 watch::start();
+                self.follow.attach(hwnd);
                 self.cover_due = true;
                 self.excl.attach(hwnd);
                 if self.mode == CaptureMode::Affinity && self.reveal_until.is_none() {
@@ -1222,6 +1254,21 @@ impl Engine {
                     w.presented = None;
                     self.cover_due = true;
                 }
+            }
+            Cmd::Moving { hwnd, dx, dy, done } => {
+                if let Some(w) = self.wins.get_mut(&hwnd).filter(|w| w.visible && w.had_picture)
+                    && let Some(mut g) = w.geo
+                {
+                    (g.x, g.y) = (g.x + dx, g.y + dy);
+                    let now = Instant::now();
+                    w.geometry_changed(g, now);
+                    w.ahead = Some((g.x, g.y, now));
+                    self.draw_windows(vec![hwnd]);
+                    if let Some(gfx) = &self.gfx {
+                        unsafe { gfx.r.g.finish(GPU_PATIENCE) };
+                    }
+                }
+                let _ = done.send(());
             }
             Cmd::LookChanged => {
                 // Every window draws again, once, with the look that `draw` reads from the process-wide value.
@@ -1479,6 +1526,7 @@ impl Engine {
         while let Ok(c) = self.rx.try_recv() {
             self.command(c);
         }
+        self.follow.keep(|h| self.wins.contains_key(&h));
         if self.wins.is_empty() {
             return true;
         }
@@ -1566,7 +1614,7 @@ impl Engine {
                         w.frozen = false;
                     }
                 }
-                Seen::Shown(g) => {
+                Seen::Shown(mut g) => {
                     // a window listed while it was hidden may not be honoured once it shows: the list is sent again
                     self.excl.set_visible(k, true);
                     if let Some(w) = self.wins.get_mut(&k) {
@@ -1577,6 +1625,17 @@ impl Engine {
                             w.presented = None; // it may have been off screen a long while
                             self.cover_due = true;
                             moved = true;
+                        }
+                        if let Some((x, y, at)) = w.ahead {
+                            if (g.x, g.y) == (x, y) || at.elapsed() > AHEAD {
+                                w.ahead = None;
+                            } else {
+                                (g.x, g.y) = (x, y);
+                            }
+                        }
+                        if w.unread.is_some_and(|t| t.elapsed() > SETTLED) {
+                            w.unread = None;
+                            w.restale();
                         }
                         if w.geo != Some(g) {
                             w.geometry_changed(g, Instant::now());
@@ -2031,6 +2090,10 @@ impl Engine {
         let gap = rest::gap_for(rest::behind_fps());
         let todo: Vec<isize> =
             self.wins.values().filter(|w| w.active() && w.dirty && w.draw_due(now, gap)).map(|w| w.hwnd).collect();
+        self.draw_windows(todo);
+    }
+
+    fn draw_windows(&mut self, todo: Vec<isize>) {
         for k in todo {
             let Some(gfx) = self.gfx.as_ref() else { return };
             let Some(w) = self.wins.get_mut(&k) else { continue };

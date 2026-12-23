@@ -69,6 +69,7 @@ pub mod check;
 mod cover;
 mod crossproc;
 mod engine;
+mod follow;
 mod geom;
 mod gpu;
 mod lens;
@@ -335,6 +336,60 @@ impl Default for LookParams {
     }
 }
 
+/// The glass in the numbers the FoolMoon theme works out (`Glass` in foolmoon-core's `theme.rs`, `src/ui/material.ts`), for a program that
+/// follows the shared look instead of [`LookParams`]. What is behind is blurred, its colours made `saturate` times as strong, multiplied by
+/// `gain`, raised by `lift` and covered by `tint` to the share `density`; the theme chose `gain` and `lift` so that words stay readable.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Material {
+    /// Deviation of the blur, CSS px.
+    pub sigma: f32,
+    pub saturate: f32,
+    pub gain: f32,
+    pub lift: f32,
+    /// Red, green, blue, 0 to 1.
+    pub tint: [f32; 3],
+    pub density: f32,
+    /// How far the edge bends what is behind it, 0 to 1.
+    pub refract: f32,
+    /// How far that bending parts the red from the blue, 0 to 1.
+    pub fringe: f32,
+    /// How bright the rim shines, 0 to 1.
+    pub reflect: f32,
+    /// Where the light comes from, degrees round like a clock (315 is the upper left).
+    pub angle: f32,
+}
+
+impl Material {
+    fn sound(&self) -> bool {
+        [self.sigma, self.saturate, self.gain, self.lift, self.density, self.refract, self.fringe, self.reflect, self.angle].iter().chain(&self.tint).all(|v| v.is_finite())
+    }
+}
+
+/// The material of each window that has one of its own, and under 0 the one of the whole process.
+static MATERIALS: Mutex<BTreeMap<isize, Material>> = Mutex::new(BTreeMap::new());
+
+/// Makes the glass of one window (`Some`) or of every window without its own (`None`) from the numbers of the shared theme, or takes that
+/// back. Cheap from any thread; the same numbers again do nothing, so a slider may call it at every step.
+pub fn set_material(hwnd: Option<isize>, material: Option<Material>) {
+    let (key, material) = (hwnd.unwrap_or(0), material.filter(Material::sound));
+    {
+        let mut m = MATERIALS.lock().unwrap_or_else(|p| p.into_inner());
+        if m.get(&key).copied() == material {
+            return;
+        }
+        match material {
+            Some(v) => m.insert(key, v),
+            None => m.remove(&key),
+        };
+    }
+    send_if_running(Cmd::LookChanged);
+}
+
+pub(crate) fn material_of(hwnd: isize) -> Option<Material> {
+    let m = MATERIALS.lock().unwrap_or_else(|p| p.into_inner());
+    m.get(&hwnd).or_else(|| m.get(&0)).copied()
+}
+
 /// A lens: a piece of clear glass on the window's glass (the selection pill of a list). All coordinates are DEVICE px relative to the
 /// window's client area.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -362,6 +417,8 @@ pub(crate) enum Cmd {
     /// The process-wide look changed (`set_look`): every window draws again.
     LookChanged,
     Shown { hwnd: isize },
+    /// The window is about to go this far (screen px) and waits until its glass is drawn for the new place (`follow.rs`).
+    Moving { hwnd: isize, dx: i32, dy: i32, done: crossbeam_channel::Sender<()> },
     /// A window's glass may (or may not) freeze while the window is not in front, see [`set_freezable`].
     Freezable { hwnd: isize, on: bool },
     /// Something that decides what a window is owed changed (the setting [`set_freeze_when_behind`], the foreground window, the pointer
@@ -389,6 +446,7 @@ impl Cmd {
             Cmd::SetLens { .. } => "set_lens",
             Cmd::LookChanged => "look",
             Cmd::Shown { .. } => "shown",
+            Cmd::Moving { .. } => "moving",
             Cmd::Freezable { .. } => "freezable",
             Cmd::CareChanged => "care",
             Cmd::ScanNow => "scan",
@@ -660,6 +718,21 @@ fn fail_everything(why: &str) {
     }
 }
 
+/// Whether glass belongs on this PC now: not in a remote session, not with Windows' transparency effects off, not when
+/// `FOOLMOON_NO_GLASS` says so. The caller asks about the battery itself.
+pub fn allowed() -> bool {
+    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
+    use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_REMOTESESSION};
+    use windows::core::w;
+    if std::env::var_os("FOOLMOON_NO_GLASS").is_some() || unsafe { GetSystemMetrics(SM_REMOTESESSION) } != 0 {
+        return false;
+    }
+    let (mut on, mut size) = (1u32, 4u32);
+    let key = w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+    let r = unsafe { RegGetValueW(HKEY_CURRENT_USER, key, w!("EnableTransparency"), RRF_RT_REG_DWORD, None, Some(&mut on as *mut u32 as _), Some(&mut size)) };
+    r.is_err() || on != 0
+}
+
 /// Gives the window glass. `dark` picks the dark tint. Returns false if it cannot even start (the handle is not a window, the capture
 /// exclusion is refused, the engine thread does not start); the reason is in [`state`] and the log. The window is kept out of the capture
 /// the engine bends, or the glass would bend the window's own picture: by the engine's session exclusion list, which needs nothing here,
@@ -748,6 +821,7 @@ pub fn detach(hwnd: isize) {
     present_seqs().remove(&hwnd);
     crossproc::mark(hwnd, false);
     set_rim_cap(hwnd, None);
+    set_material(Some(hwnd), None);
     forget_lenses(hwnd);
     // The engine lifts the window's capture exclusion itself, AFTER it has taken its target off the window: lifted earlier, one more
     // frame could be captured with the window in it and bent into the glass that is just being removed. Without a running engine
@@ -1051,6 +1125,20 @@ pub fn render_offscreen_shape(
     geo.cut_corners = opts.cut_corners || opts.shape.is_some();
     let glass = geo.glass_rect();
     let look = shot_look(opts.dark, params, calm_small, glass[2].min(glass[3]) as u32, scale);
+    let mut v = gpu::render_frames(src_bgra, (src_w, src_h), &geo, &gpu::Opts { look, force_warp: false }, &[gpu::LensList::default()])?;
+    v.pop().ok_or_else(|| "no picture".to_string())
+}
+
+/// [`render_offscreen_shape`] made of the shared theme's numbers, for looking at a look without a window.
+pub fn render_offscreen_material(src: (&[u8], u32, u32), window: (i32, i32, u32, u32), opts: GlassOptions, scale: f32, material: &Material) -> Result<Vec<u8>, String> {
+    let (src_bgra, src_w, src_h) = src;
+    let opts = opts.sanitized();
+    let mut geo = gpu::free_standing(window, opts.radius_px.unwrap_or(0.0), scale);
+    geo.shape = opts.shape;
+    geo.shadow = opts.shadow;
+    geo.cut_corners = opts.cut_corners || opts.shape.is_some();
+    let glass = geo.glass_rect();
+    let look = gpu::Look::made_of(opts.dark, material).sized(glass[2].min(glass[3]) / scale);
     let mut v = gpu::render_frames(src_bgra, (src_w, src_h), &geo, &gpu::Opts { look, force_warp: false }, &[gpu::LensList::default()])?;
     v.pop().ok_or_else(|| "no picture".to_string())
 }

@@ -115,10 +115,23 @@ pub fn backdrop(own: BackdropPref) -> Option<BackdropPref> {
     let w = worn()?;
     Some(match w.look.finish.clear {
         c if c < 0.02 => BackdropPref::Solid,
+        _ if w.look.material.liquid() => BackdropPref::Glass,
         _ if own == BackdropPref::Glass && matches!(w.look.material, Material::Glass | Material::Frost) => BackdropPref::Glass,
         c if c > 0.15 => BackdropPref::Acrylic,
         _ => BackdropPref::Mica,
     })
+}
+
+/// The launcher's liquid glass, for every glass of this process (the dock's islands, windows, menus): cut from the same numbers.
+pub fn wear_glass() {
+    let worn = worn().filter(|w| w.look.material.liquid() && w.look.finish.clear > 0.02);
+    crate::dock::look::set_worn(worn.as_ref().map(|w| w.palette.dark));
+    let own = worn.map(|w| {
+        let g = w.look.glass;
+        let c = |shift: u32| ((g.tint.0 >> shift) & 255) as f32 / 255.;
+        rf_win::glass::Material { sigma: g.sigma as f32, saturate: g.saturate as f32, gain: g.gain as f32, lift: g.lift as f32, tint: [c(24), c(16), c(8)], density: g.density as f32, refract: g.refract as f32, fringe: g.fringe as f32, reflect: g.reflect as f32, angle: g.angle as f32 }
+    });
+    rf_win::glass::set_material(None, own);
 }
 
 /// The palette of the look, when it is a light (or a dark) one as asked.

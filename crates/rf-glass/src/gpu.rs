@@ -55,6 +55,8 @@ pub(super) struct Look {
     /// Share of the frost left at the very edge of the glass (it grows to the whole frost across the rim). The bending happens in the
     /// rim, and frost hides it: the smaller this is, the more of the bending is seen.
     pub rim_frost: f32,
+    /// How much of the dimming and the tint is left out at the very edge (0: none): the rim shows what it bends in its own light.
+    pub rim_open: f32,
     /// The look of the lenses (selection pills) drawn on top of this glass.
     pub lens: LensLook,
 }
@@ -129,6 +131,9 @@ pub(super) fn rim_width(look: &Look, short_side_css: f32) -> f32 {
     4.0f32.max(look.max_bezel.min(short_side_css * look.bezel))
 }
 
+/// The full colour fringe: red is bent this much more than green and blue this much less (`FRINGE` in the launcher's src/ui/glass.ts).
+const FRINGE: f32 = 0.3;
+
 impl Look {
     /// This look for a shape of the given short side (CSS px). The rim was tuned for a whole window, where its band (a share of the
     /// short side, at most 44 px) is a thin strip along the edge. On a small piece (a dock island of 48 or 72 px) the same share of the
@@ -153,6 +158,31 @@ impl Look {
         match cap {
             Some(c) if c.is_finite() => Look { max_bezel: self.max_bezel.min(c.max(4.0)), ..self },
             _ => self,
+        }
+    }
+
+    /// The look the shared theme asks for. The shape of the edge is the shipped one; bending, light, frost and colour are the theme's.
+    pub(super) fn made_of(dark: bool, m: &super::Material) -> Look {
+        let part = |v: f32, mid: f32, full: f32| if v <= 0.65 { v.max(0.0) / 0.65 * mid } else { mid + (v.min(1.0) - 0.65) / 0.35 * (full - mid) };
+        // the shader's line is v * lum * contrast + (1 - contrast) / 2: the contrast gives the lift, the brightness the rest
+        let contrast = match 1.0 - 2.0 * m.lift {
+            c if c.abs() < 0.01 => 0.01,
+            c => c,
+        };
+        Look {
+            depth: part(m.refract, 1.6, 2.6),
+            dispersion: FRINGE * m.fringe.clamp(0.0, 1.0),
+            blur: m.sigma.clamp(0.0, 24.0),
+            saturate: m.saturate.clamp(0.0, 3.0),
+            lum: m.gain / contrast,
+            contrast,
+            tint: [m.tint[0], m.tint[1], m.tint[2], m.density.clamp(0.0, 1.0)],
+            rim: part(m.reflect, 0.36, 0.8),
+            rim_width: 0.5,
+            shade: 0.05 * m.reflect.clamp(0.0, 1.0),
+            light: m.angle - 90.0,
+            rim_open: 0.5,
+            ..Look::regular(dark, &LookParams::DEFAULT)
         }
     }
 
@@ -196,6 +226,7 @@ impl Look {
             shade: 0.03,
             light: -135.0,
             rim_frost: 0.12,
+            rim_open: 0.0,
             lens: LensLook::regular(dark, tint_alpha),
         }
     }
@@ -353,7 +384,7 @@ fn make_cb(g: &Geometry, look: &Look, src: (u32, u32), region: &Region, check: b
         // x: non-finite check, y: debug 0, z: region pad, w: smooth sampling (never the point mode)
         ext: [check as u8 as f32, 0.0, pad as f32, 0.0],
         sub: [sub[0], sub[1], 0.0, 0.0],
-        opt: [(!(g.cut_corners || g.shape.is_some())) as u8 as f32, look.rim_frost, 0.0, 0.0],
+        opt: [(!(g.cut_corners || g.shape.is_some())) as u8 as f32, look.rim_frost, look.rim_open, 0.0],
         rim_edge: [1.0; 4],
         clip: [-1.0; 4],
         effect: [1.0, 0.0, 0.0, 0.0],
@@ -372,6 +403,27 @@ pub(super) struct Gpu {
 }
 
 impl Gpu {
+    /// Waits until the card has done everything it was given, for at most `patience`: a picture handed over and not yet drawn would be
+    /// left for the next composition.
+    pub(super) unsafe fn finish(&self, patience: std::time::Duration) {
+        let mut q = None;
+        let d = windows::Win32::Graphics::Direct3D11::D3D11_QUERY_DESC { Query: windows::Win32::Graphics::Direct3D11::D3D11_QUERY_EVENT, MiscFlags: 0 };
+        if self.dev.CreateQuery(&d, Some(&mut q)).is_err() {
+            return;
+        }
+        let Some(q) = q else { return };
+        let since = std::time::Instant::now();
+        self.ctx.End(&q);
+        self.ctx.Flush();
+        let mut done = 0i32;
+        while since.elapsed() < patience {
+            if self.ctx.GetData(&q, Some((&raw mut done).cast()), size_of::<i32>() as u32, 0).is_err() || done != 0 {
+                return;
+            }
+            std::thread::yield_now();
+        }
+    }
+
     /// A device on one adapter (the one a monitor is attached to).
     pub(super) unsafe fn on_adapter(ad: &windows::Win32::Graphics::Dxgi::IDXGIAdapter1) -> R<Gpu> {
         let adapter: IDXGIAdapter = ad.cast()?;
