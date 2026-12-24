@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use foolmoon_core::prefs::{self, Item, Kind, Page, Range, Sheet};
-use gpui_kit::App;
+use gpui_kit::{App, AppContext as _};
 use serde_json::{Map, Value, json};
 
 use crate::settings::Settings;
@@ -89,9 +89,67 @@ struct Row {
     control: Control,
 }
 
+thread_local! {
+    /// What the hidden window's next drawing is for.
+    static JOB: std::cell::RefCell<Option<Box<dyn FnOnce(&mut App)>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The window the pages are built in; it is never shown.
+struct Backstage;
+
+impl gpui_kit::Render for Backstage {
+    fn render(&mut self, _: &mut gpui_kit::Window, cx: &mut gpui_kit::Context<Self>) -> impl gpui_kit::IntoElement {
+        if let Some(job) = JOB.take() {
+            job(cx);
+        }
+        gpui_kit::div()
+    }
+}
+
+struct Stage(gpui_kit::WindowHandle<Backstage>);
+
+impl gpui_kit::Global for Stage {}
+
+fn stage(cx: &mut App) -> Option<gpui_kit::AnyWindowHandle> {
+    use gpui_kit::{Bounds, WindowBounds, WindowKind, WindowOptions, point, px, size};
+    if let Some(h) = cx.try_global::<Stage>().map(|s| s.0)
+        && h.update(cx, |_, _, _| ()).is_ok()
+    {
+        return Some(h.into());
+    }
+    let opts = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::new(point(px(0.), px(0.)), size(px(8.), px(8.))))),
+        titlebar: None,
+        focus: false,
+        show: false,
+        kind: WindowKind::PopUp,
+        is_movable: false,
+        is_resizable: false,
+        is_minimizable: false,
+        ..Default::default()
+    };
+    let h = cx.open_window_sync(opts, |_, cx| cx.new(|_| Backstage)).map_err(|e| log::warn!("settings for FoolMoon: no window to build them in: {e:#}")).ok()?;
+    cx.set_global(Stage(h));
+    Some(h.into())
+}
+
+/// The page's controls, built inside a drawing of the hidden window. WHY: GPUI keeps the memory of every element that is made outside
+/// of one for as long as the program runs (2026-12-24: 5 GB after some fifty changes from FoolMoon).
+fn controls(s: &Settings, cx: &mut App) -> Vec<(Sub, String, Option<String>, Control)> {
+    let Some(stage) = stage(cx) else { return Vec::new() };
+    let made = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let (out, s) = (made.clone(), s.clone());
+    JOB.set(Some(Box::new(move |cx| *out.borrow_mut() = settings_view::controls(&s, cx))));
+    if let Err(e) = cx.update_window(stage, |_, window, cx| window.draw(cx).clear(cx)) {
+        log::warn!("settings for FoolMoon: {e:#}");
+    }
+    JOB.set(None);
+    made.take()
+}
+
 fn rows(s: &Settings, cx: &mut App) -> Vec<Row> {
     let mut seen = HashSet::new();
-    settings_view::controls(s, cx)
+    controls(s, cx)
         .into_iter()
         .map(|(sub, title, sub_title, control)| Row { sub, title, sub_title, key: format!("{}:{}", page_id(sub), control.key), control })
         // (a setting drawn twice is one)
