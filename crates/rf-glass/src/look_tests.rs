@@ -379,6 +379,59 @@ fn a_colour_of_its_own_takes_the_tint_and_follows_the_opacity() {
 }
 
 #[test]
+fn the_shared_glass_takes_the_colour_and_the_opacity_chosen_for_the_dock() {
+    let m = super::Material { sigma: 7.4, saturate: 1.8, gain: 0.406, lift: 0.0, tint: [0.1, 0.1, 0.1], density: 0.05, refract: 1.0, fringe: 0.0, reflect: 0.0, angle: 24.0, round: 15.0 };
+    let base = Look::made_of(true, &m);
+    let with = |rgb, op| {
+        let mut l = base;
+        super::engine::apply_material_overrides(&mut l, rgb, op);
+        l
+    };
+    let none = with(None, None);
+    assert!(none.tint == base.tint && none.lum == base.lum, "nothing chosen: as everywhere");
+    let (thin, thick) = (with(None, Some(0.3)), with(None, Some(0.92)));
+    assert!((thin.tint[3] - 0.58).abs() < 1e-5 && (thick.tint[3] - 0.952).abs() < 1e-5);
+    assert_eq!((thin.tint[0], thin.blur, thin.depth), (base.tint[0], base.blur, base.depth), "the same stone, frost and edge");
+    let red = with(Some(0xA81F2B), Some(1.0));
+    assert!((red.tint[0] - 168.0 / 255.0).abs() < 1e-5 && red.tint[3] > 0.9 && red.lum == 1.0);
+}
+
+/// Drawn on the graphics card over a grey page: the middle of the glass has the colour the launcher's preview of the dock shows (its
+/// src/settings/docklooks.ts, `dockFill`, is this sum).
+#[test]
+fn the_dock_is_drawn_in_the_colour_its_preview_shows() {
+    const PAGE: f32 = 200.0;
+    let m = super::Material { sigma: 7.4, saturate: 1.8, gain: 0.406, lift: 0.0, tint: [25.0 / 255.0; 3], density: 0.05, refract: 1.0, fringe: 0.0, reflect: 0.0, angle: 24.0, round: 15.0 };
+    let (w, h) = (400u32, 200u32);
+    let src: Vec<u8> = (0..w * h).flat_map(|_| [200u8, 200, 200, 255]).collect();
+    let shown = |look: Look| {
+        let look = look.sized(56.0);
+        let v = super::gpu::render_frames(&src, (w, h), &super::gpu::free_standing((50, 60, 300, 56), 20.0, 1.0), &super::gpu::Opts { look, force_warp: false }, &[super::gpu::LensList::default()]).expect("drawn");
+        let at = (28 * 300 + 150) * 4;
+        [v[0][at + 2], v[0][at + 1], v[0][at]]
+    };
+    for op in [0.3f32, 0.45, 0.58, 0.7, 0.92, 1.0] {
+        for rgb in [None, Some(0x24402Fu32), Some(0xA81F2B), Some(0xBCD9EE)] {
+            let mut look = Look::made_of(true, &m);
+            super::engine::apply_material_overrides(&mut look, rgb, Some(op));
+            let a = if rgb.is_some() { 0.18 + op * 0.74 } else { 0.4 + op * 0.6 };
+            let c = rgb.map_or([25.0; 3], |v| [16, 8, 0].map(|s| ((v >> s) & 0xFF) as f32));
+            for (drawn, c) in shown(look).into_iter().zip(c) {
+                let want = PAGE * (1.0 - a) + c * a;
+                assert!((f32::from(drawn) - want).abs() <= 5.0, "{rgb:X?} at {op}: drawn {drawn}, the preview shows {want:.0}");
+            }
+        }
+        // the dock's own glass, without FoolMoon's
+        let mut look = Look::regular(true, &LookParams::DEFAULT);
+        super::engine::apply_tint_opacity_override(&mut look, true, op);
+        let (a, lum) = if op <= 0.5 { (op * 0.2, 1.0 - op * 0.4) } else { (0.1 + (op - 0.5) * 0.9, 0.8 - (op - 0.5) * 0.5) };
+        let want = PAGE * lum * (1.0 - a) + 20.0 * a;
+        let drawn = shown(look)[0];
+        assert!((f32::from(drawn) - want).abs() <= 5.0, "own glass at {op}: drawn {drawn}, the preview shows {want:.0}");
+    }
+}
+
+#[test]
 fn tint_opacity_override_clamps_and_anchors_on_shipped_midpoint() {
     let near = |a: f32, b: f32| (a - b).abs() < 1e-6;
     assert_eq!(super::tint_opacity_override(), None);

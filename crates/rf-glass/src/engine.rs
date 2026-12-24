@@ -842,6 +842,20 @@ pub(crate) fn apply_tint_colour_override(look: &mut Look, rgb: u32, op: Option<f
     look.tint[3] = 0.18 + op.unwrap_or(0.5).clamp(0.0, 1.0) * 0.74;
 }
 
+/// How much of FoolMoon's own glass lies over what is behind it at this opacity: 40 % at 0, so that its words can still be read, up to
+/// all of it at 1. (The launcher's preview works it out the same way: its src/settings/docklooks.ts, `dockFill`.)
+pub(crate) fn apply_material_overrides(look: &mut Look, rgb: Option<u32>, op: Option<f32>) {
+    if rgb.is_none() && op.is_none() {
+        return;
+    }
+    look.lum = 1.0;
+    look.contrast = 1.0;
+    match rgb {
+        Some(rgb) => apply_tint_colour_override(look, rgb, op),
+        None => look.tint[3] = 0.4 + op.unwrap_or(0.5).clamp(0.0, 1.0) * 0.6,
+    }
+}
+
 unsafe fn draw(gfx: &Gfx, mon: &Monitor, others: &[&Monitor], w: &mut Win) -> Result<Drawn, Fail> {
     let geo = w.geo.ok_or_else(|| Fail::Window("drawn before it was measured".into()))?;
     let mirror = mon.mirror().ok_or_else(|| Fail::Window("no mirror of the monitor".into()))?;
@@ -891,7 +905,10 @@ unsafe fn draw(gfx: &Gfx, mon: &Monitor, others: &[&Monitor], w: &mut Win) -> Re
     }
     .sized(glass_w.min(glass_h) / geo.scale())
     .rim_capped(super::rim_cap(w.hwnd));
-    if material.is_none() {
+    if material.is_some() {
+        // (the shared glass bends, frosts and shines as it does everywhere; what was chosen for the dock is its colour and how dense it is)
+        apply_material_overrides(&mut look, super::tint_colour_override(), super::tint_opacity_override());
+    } else {
         if let Some(op) = super::tint_opacity_override() {
             apply_tint_opacity_override(&mut look, w.dark, op);
         }
