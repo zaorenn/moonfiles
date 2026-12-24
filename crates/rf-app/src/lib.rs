@@ -95,6 +95,7 @@ mod shell_view;
 mod select_box;
 mod seasonal;
 mod settings_nav;
+mod settings_sheet;
 mod settings_related;
 mod settings_reset;
 mod spring_load;

@@ -34,6 +34,7 @@ pub(crate) fn control(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
     let focus = hg_focus(cx, SLIDER_ID);
     let dragging = slider_dragged(cx, SLIDER_ID);
     let slider = slider_for(spec(), p, value.position(), focus, dragging);
+    crate::settings_view::steps_named(|i| DockSizePref::at_position(i).percent_text(crate::i18n::is_tr()));
     h_flex()
         .gap_3()
         .items_center()

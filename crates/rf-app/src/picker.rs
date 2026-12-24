@@ -1302,7 +1302,7 @@ pub(crate) fn footer(ws: &mut Workspace, s: &Rc<PickSession>, p: &Palette, windo
         .raised(p, 1, p.card_bg)
         .hover(|d| d.bg(p.over()))
         .child(Icon::new(L::FolderOpen).size(px(16.)).text_color(p.text_secondary))
-        .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Quick jump (Ctrl+G)")).build(w, cx))
+        .tooltip(|w, cx| gpui_kit::component::tooltip::Tooltip::new(t!("Hızlı geçiş (Ctrl+G)")).build(w, cx))
         .on_click(cx.listener(|ws, _, window, cx| ws.toggle_quick_jump(window, cx)));
     let action_row = h_flex()
         .w_full()

@@ -16,8 +16,8 @@ pub fn read_only_notice(cx: &mut gpui_kit::App) {
 
 /// The same for an SFTP server, whose first version only browses (issue 1379): opening, copying and changing come with transfers.
 pub fn sftp_read_only_notice(cx: &mut gpui_kit::App) {
-    crate::status_center::start(cx, t!("This SFTP folder can only be browsed").to_string(), |_| {
-        Err(anyhow::anyhow!(t!("Opening, copying and changing files on an SFTP server come in a later version.")))
+    crate::status_center::start(cx, t!("Bu SFTP klasörüne yalnızca göz atılabilir").to_string(), |_| {
+        Err(anyhow::anyhow!(t!("SFTP sunucusundaki dosyaları açma, kopyalama ve değiştirme sonraki bir sürümde gelecek.")))
     });
 }
 

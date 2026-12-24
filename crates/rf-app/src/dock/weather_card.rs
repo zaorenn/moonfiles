@@ -11,7 +11,7 @@ use gpui_kit::*;
 use rf_win::weather_location::{Permission, SETTINGS_PAGE};
 
 use crate::settings::{self, Settings};
-use crate::settings_view::{button, card, switch};
+use crate::settings_view::{button, card, switch_cx};
 use crate::t;
 use crate::theme::Palette;
 
@@ -28,7 +28,7 @@ pub fn cards(p: &Palette, s: &Settings) -> Vec<AnyElement> {
         L::MapPin,
         t!("Konumumu kullan"),
         Some(t!("Bilgisayarın yaklaşık konumu (yaklaşık bir kilometreye yuvarlanmış) Windows'tan istenir ve hava durumunu almak için Open-Meteo'ya gönderilir; başka hiçbir yere gönderilmez.")),
-        switch("dock-weather-location", p, on, move |_, cx| settings::update(cx, |s| s.dock_weather_location = !on)),
+        switch_cx("dock-weather-location", p, on, move |cx| settings::update(cx, |s| s.dock_weather_location = !on)),
     )];
     if refusal_line_shown(on, rf_win::weather_location::windows_permission_cached()) {
         out.push(card(

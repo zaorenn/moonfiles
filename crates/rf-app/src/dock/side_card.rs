@@ -13,7 +13,7 @@ use gpui_kit::*;
 use rf_win::dock::size_live as live;
 
 use crate::settings::{self, Settings};
-use crate::settings_view::{SliderSpec, button, card as setting_card, hg_focus, slider_dragged, slider_for, slider_frozen, switch};
+use crate::settings_view::{SliderSpec, button, card as setting_card, hg_focus, slider_dragged, slider_for, slider_frozen, switch, switch_cx};
 use crate::t;
 use crate::theme::Palette;
 
@@ -68,7 +68,9 @@ pub(crate) fn card(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
             }),
             release: Some(Rc::new(|cx| settings::update(cx, |_| {}))),
         };
-        slider_for(spec, p, pos, focus, dragging)
+        let slider = slider_for(spec, p, pos, focus, dragging);
+        crate::settings_view::steps_named(|i| format!("{}%", pos_to_pct(i)));
+        slider
     } else {
         slider_frozen(p, pos, live::POSITIONS)
     };
@@ -97,7 +99,7 @@ pub(crate) fn card(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
 
     let next_same = !s.dock_side_same;
     let same_toggle: AnyElement = if live_dock {
-        switch("dock-side-same", p, s.dock_side_same, move |_, cx| settings::update(cx, move |s| s.dock_side_same = next_same))
+        switch_cx("dock-side-same", p, s.dock_side_same, move |cx| settings::update(cx, move |s| s.dock_side_same = next_same))
     } else {
         div().opacity(0.45).child(switch("dock-side-same", p, s.dock_side_same, |_, _| {})).into_any_element()
     };
@@ -131,6 +133,10 @@ pub(crate) fn card(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
         )
         .into_any_element();
 
+    // (two controls in one card: the switch is a row of its own in FoolMoon's Settings)
+    if live_dock && crate::settings_view::collecting() {
+        crate::settings_view::note_setting(t!("Yan ada Dock ile aynı boyutta"), None);
+    }
     let el = setting_card(p, L::Maximize, t!("Yan ada boyutu"), Some(desc()), control);
     if live_dock {
         el

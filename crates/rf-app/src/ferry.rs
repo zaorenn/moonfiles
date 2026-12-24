@@ -1141,14 +1141,14 @@ pub(crate) fn send(peer: &Peer, paths: Vec<PathBuf>, cx: &mut App) {
 
 /// Settings > Ferry.
 pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
-    use crate::settings_view::{button, card, dropdown, section, switch};
+    use crate::settings_view::{button, card, dropdown, section, switch_cx};
     let on = s.ferry_enabled;
     let mut v = vec![card(
         p,
         L::Send,
         t!("Ferry'yi kullan"),
         Some(t!("Aynı ağdaki MoonFiles'lar birbirini bulur; dosyalar şifreli olarak doğrudan cihazdan cihaza gider, sunucu ya da hesap yok. Açınca Windows Güvenlik Duvarı MoonFiles'ın ağı kullanmasına izin vermenizi isteyebilir: özel ağlar için izin verin.")),
-        switch("ferry-on", p, on, move |_, cx| settings::update(cx, |s| s.ferry_enabled = !on)),
+        switch_cx("ferry-on", p, on, move |cx| settings::update(cx, |s| s.ferry_enabled = !on)),
     )];
     if !on {
         return v;
@@ -1231,7 +1231,7 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         L::ShieldCheck,
         t!("Güvenilir cihazlardan sormadan al"),
         Some(t!("Eşleştirdiğiniz cihazların gönderdikleri doğrudan Gelen dosyalar klasörüne iner; diğer cihazlar her seferinde sorulur.")),
-        switch("ferry-auto", p, auto, move |_, cx| settings::update(cx, |s| s.ferry_auto_accept_trusted = !auto)),
+        switch_cx("ferry-auto", p, auto, move |cx| settings::update(cx, |s| s.ferry_auto_accept_trusted = !auto)),
     ));
 
     let remote = s.ferry_remote;
@@ -1240,7 +1240,7 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         L::MousePointer2,
         t!("Cihazlarım bu bilgisayarı kullanabilsin"),
         Some(t!("Eşleştirdiğiniz telefon dokunmatik yüzey ve klavye olur; yan yana duran bilgisayarınızın faresi ve klavyesi buraya geçer. Kapalıyken yalnızca ortam tuşları, sunum ve kilitleme çalışır.")),
-        switch("ferry-remote", p, remote, move |_, cx| settings::update(cx, |s| s.ferry_remote = !remote)),
+        switch_cx("ferry-remote", p, remote, move |cx| settings::update(cx, |s| s.ferry_remote = !remote)),
     ));
 
     let clips = s.ferry_clips;
@@ -1249,7 +1249,7 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         L::Clipboard,
         t!("Pano diğer bilgisayarlarımla ortak olsun"),
         Some(t!("Burada kopyaladığınız metin, eşleştirdiğiniz bilgisayarlarda da yapıştırılabilir. Parola yöneticilerinin gizli işaretlediği metinler hiçbir cihaza gitmez.")),
-        switch("ferry-clips", p, clips, move |_, cx| settings::update(cx, |s| s.ferry_clips = !clips)),
+        switch_cx("ferry-clips", p, clips, move |cx| settings::update(cx, |s| s.ferry_clips = !clips)),
     ));
 
     // Ay Köprüsü: the phone's camera reads this and opens the FoolMoon app, which asks to pair (the six digits are compared as always)

@@ -9,6 +9,7 @@
 - **Archives are folders.** zip, 7z, rar, tar, iso: open them, look inside, copy out of them.
 - **Peek.** Space on a file shows it: pictures, video, sound, PDF, text and code, Markdown, fonts, e-mail, 3D models.
 - **Search** over all drives from its own index. FoolMoon's launcher asks the same index, so nothing is indexed twice.
+- **Its settings are in FoolMoon too**: Settings > Apps changes them from there, at once while it runs and at its next start otherwise.
 - **Where the space goes.** A map of a drive, and the duplicates on it.
 - **Send to the next PC** over the local network, encrypted, without a cloud.
 - **One mouse and keyboard for two PCs.** With FoolMoon beside it: put the other PC where it stands on your desk, push the pointer over that
@@ -60,6 +61,7 @@ Windows için, Rust ile yazılmış, ekran kartıyla çizilen bir dosya yönetic
 - **Klasörler anında açılır.** 100 000 dosyalı bir klasör arayüzü bekletmeden okunur ve sıralanır.
 - **Arşivler klasördür.** zip, 7z, rar, tar, iso: aç, içine bak, içinden kopyala.
 - **Peek.** Dosyanın üstünde boşluk tuşu onu gösterir: resim, video, ses, PDF, metin ve kod, Markdown, yazı tipi, e-posta, 3B model.
+- **Ayarları FoolMoon'da da var**: Ayarlar > Uygulamalar'dan değişir; uygulama açıksa hemen, kapalıysa bir sonraki açılışında uygulanır.
 - **Arama** bütün sürücülerde, kendi dizininden. FoolMoon'un arama çubuğu da aynı dizine sorar; hiçbir şey iki kez dizinlenmez.
 - **Yer nereye gitti?** Sürücünün haritası ve içindeki kopyalar.
 - **Yandaki bilgisayara gönder**: yerel ağdan, şifreli, bulutsuz.

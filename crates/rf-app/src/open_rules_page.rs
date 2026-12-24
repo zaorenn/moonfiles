@@ -10,7 +10,7 @@ use gpui_kit::*;
 use rf_core::openrules::{self, OpenRule};
 
 use crate::settings::{self, Settings};
-use crate::settings_view::{button, card, card_body, section, shell, switch};
+use crate::settings_view::{button, card, card_body, section, shell, switch_cx};
 use crate::stone::Stone as _;
 use crate::t;
 use crate::theme::{self, Palette};
@@ -246,7 +246,7 @@ fn rule_card(p: &Palette, ix: usize, r: &OpenRule) -> AnyElement {
                 .border_t_1()
                 .border_color(p.border)
                 .child(div().flex_1().min_w_0().text_sm().child(t!("Çift tıklamada ilk programla aç")))
-                .child(switch(("or-dbl", ix), p, on, move |_, cx| {
+                .child(switch_cx(("or-dbl", ix), p, on, move |cx| {
                     settings::update(cx, move |s| {
                         if let Some(r) = s.open_rules.get_mut(ix) {
                             r.double_click = !on;
@@ -275,7 +275,7 @@ pub fn page(p: &Palette, s: &Settings) -> Vec<AnyElement> {
         L::Image,
         t!("Windows'un kendi uygulamaları klasörü değil, yalnızca dosyayı açsın"),
         Some(t!("Fotoğraflar ve Medya Oynatıcı, açtığınız resmin yanında klasördeki diğer resimleri de gösterir; Önceki ve Sonraki, Explorer'dan açıldığı gibi klasörde gezinir. İndirilmiş bir resim için Windows'un \"Bu güvenilir bir kaynaktan mı?\" diye sormasının nedeni de budur: resmi açan süreç, uygulama bakmadan önce kapanır. Açıkken dosya uygulamaya tek başına gider, \"Birlikte aç\" gibi: soru sorulmaz, Önceki ve Sonraki de yalnızca o resimde kalır.")),
-        switch(("or-alone", 0usize), p, s.open_packaged_alone, |_, cx| {
+        switch_cx(("or-alone", 0usize), p, s.open_packaged_alone, |cx| {
             settings::update(cx, |s| s.open_packaged_alone = !s.open_packaged_alone);
         }),
     ));

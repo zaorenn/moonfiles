@@ -907,7 +907,7 @@ impl FolderView {
         } else {
             (t!("Geri dönüşüm kutusuna taşınsın mı?"), format!("{what} {}", t!("geri dönüşüm kutusuna taşınacak.")))
         };
-        let msg = if device { format!("{msg} {}", t!("An item named like a Windows device (such as \"nul\") cannot go to the Recycle Bin.")) } else { msg };
+        let msg = if device { format!("{msg} {}", t!("Adı bir Windows aygıtınınki gibi olan öğe (\"nul\" gibi) Geri Dönüşüm Kutusu'na taşınamaz.")) } else { msg };
         crate::prompt::show(
             title,
             Some(msg),

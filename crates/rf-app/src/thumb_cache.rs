@@ -33,7 +33,7 @@ use rf_core::thumbcache;
 use crate::image_cache::ImageCache;
 use crate::select_box::{Choice, select_box};
 use crate::settings::Settings;
-use crate::settings_view::{button, card, switch};
+use crate::settings_view::{button, card, switch_cx};
 use crate::t;
 use crate::theme::Palette;
 
@@ -154,7 +154,7 @@ pub fn cards(p: &Palette, s: &Settings, cx: &App) -> Vec<AnyElement> {
             L::HardDrive,
             t!("Küçük resimleri diske de kaydet"),
             Some(t!("Hazırlanan küçük resimler MoonFiles'ın kendi klasörüne de yazılır; bir klasör ikinci kez açılınca ya da program yeniden başlayınca diskten okunur. Dosya değişince yeniden hazırlanır. Yalnızca hız farkı yaratır.")),
-            switch("thumb-disk", p, disk_on, move |_, cx| {
+            switch_cx("thumb-disk", p, disk_on, move |cx| {
                 crate::settings::update(cx, |s| s.thumb_disk_cache = !disk_on);
             }),
         ),

@@ -262,6 +262,7 @@ enum News {
     System,
     Shelf,
     Downloads,
+    Wishes,
     Show,
     Quit,
 }
@@ -273,8 +274,11 @@ pub fn init(main: bool, cx: &mut App) {
     let said = tx.clone();
     read_focus();
     read_downloads();
-    let watch = shared::watch(&["theme.json", "apps.json", "system.json", "shelf.json", "downloads.json"], move |name| {
+    let wishes = crate::settings_sheet::wish_name();
+    let wished = wishes.clone();
+    let watch = shared::watch(&["theme.json", "apps.json", "system.json", "shelf.json", "downloads.json", &wishes], move |name| {
         let _ = said.unbounded_send(match name {
+            n if n == wished => News::Wishes,
             "theme.json" => News::Look,
             "downloads.json" => News::Downloads,
             "system.json" => News::System,
@@ -290,6 +294,10 @@ pub fn init(main: bool, cx: &mut App) {
     crate::installer::read_note();
     MAIN.store(main, Ordering::Relaxed);
     if main {
+        // (a copy that is tried out does it in a shared folder of its own)
+        if !apart() || std::env::var_os("FOOLMOON_SHARED").is_some() {
+            crate::settings_sheet::init(cx);
+        }
         join(tx);
     } else {
         hear_quit(tx);
@@ -306,7 +314,11 @@ pub fn init(main: bool, cx: &mut App) {
                     // (Ferry runs in the file manager itself only: elsewhere nothing is sent)
                     crate::ferry::tell_look(None, cx);
                 }
-                News::Settings => crate::settings::follow_others(cx),
+                News::Settings => {
+                    crate::settings::follow_others(cx);
+                    crate::settings_sheet::changed(cx);
+                }
+                News::Wishes => crate::settings_sheet::wished(cx),
                 News::Apps => {
                     crate::addons::forget();
                     if crate::installer::read_note() {
@@ -338,6 +350,11 @@ pub fn init(main: bool, cx: &mut App) {
     .detach();
 }
 
+/// A copy that is tried out beside the real one.
+fn apart() -> bool {
+    std::env::var_os("MOONFILES_JOIN").is_none() && ["MOONFILES_MULTI_INSTANCE", "MOONFILES_INSTANCE", "MOONFILES_CONFIG_DIR"].iter().any(|v| std::env::var_os(v).is_some())
+}
+
 #[cfg(not(windows))]
 fn join(_: futures::channel::mpsc::UnboundedSender<News>) {}
 
@@ -360,7 +377,7 @@ fn join(tx: futures::channel::mpsc::UnboundedSender<News>) {
     use crate::installer::ID;
     use foolmoon_core::{apps, call, pipe};
     // a copy that is tried out beside the real one takes nobody's place (MOONFILES_JOIN: unless just that is tried)
-    if std::env::var_os("MOONFILES_JOIN").is_none() && ["MOONFILES_MULTI_INSTANCE", "MOONFILES_INSTANCE", "MOONFILES_CONFIG_DIR"].iter().any(|v| std::env::var_os(v).is_some()) {
+    if apart() {
         return;
     }
     let _ = std::thread::Builder::new().name("foolmoon-join".into()).spawn(move || {

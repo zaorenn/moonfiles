@@ -9,7 +9,7 @@ use rf_core::organize::summary::summary;
 
 use super::{Organizer, Problem};
 use crate::stone::Stone as _;
-use crate::settings_view::{button, card, card_body, section, shell, switch};
+use crate::settings_view::{button, card, card_body, section, shell, switch_cx};
 use crate::t;
 use crate::theme::{self, Palette};
 
@@ -88,7 +88,7 @@ fn rule_card(p: &Palette, r: &Rule, first: bool, last: bool, refusal: Option<&'s
                         )
                         .children(refusal.map(|why| div().text_xs().text_color(p.danger).child(crate::i18n::td(why)))),
                 )
-                .child(switch(("org-en", id as usize), p, on, move |_, cx| {
+                .child(switch_cx(("org-en", id as usize), p, on, move |cx| {
                     super::update(cx, |f| {
                         if let Some(r) = f.rules.iter_mut().find(|r| r.id == id) {
                             r.enabled = !on;
@@ -146,7 +146,7 @@ pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
         L::Zap,
         t!("Dosyalar geldikçe kendiliğinden düzenle"),
         Some(t!("Açıkken, \"kendiliğinden çalıştır\" seçili kuralların klasörleri izlenir; yeni gelen dosyalar 3 saniye durulduktan sonra önizleme gösterilmeden taşınır, yeniden adlandırılır ya da Geri Dönüşüm Kutusu'na gönderilir. Kapalıyken hiçbir şey izlenmez ve çalışmaz.")),
-        switch("org-auto", p, auto_on, move |_, cx| super::update(cx, |f| f.auto_enabled = !auto_on)),
+        switch_cx("org-auto", p, auto_on, move |cx| super::update(cx, |f| f.auto_enabled = !auto_on)),
     ));
     out.push(section(p, t!("Kurallar")));
     out.push(

@@ -365,9 +365,9 @@ impl QuickJump {
         cx: &mut Context<Self>,
     ) -> Self {
         let placeholder = match mode {
-            JumpMode::PickerFolder => crate::t!("Quick jump: switch folder or search drives…"),
-            JumpMode::PickerSave => crate::t!("Quick jump: switch save folder or search drives…"),
-            JumpMode::PickerOpen | JumpMode::Workspace => crate::t!("Quick jump: open folders, bookmarks, or search drives…"),
+            JumpMode::PickerFolder => crate::t!("Hızlı geçiş: klasör değiştir ya da sürücülerde ara…"),
+            JumpMode::PickerSave => crate::t!("Hızlı geçiş: kayıt klasörünü değiştir ya da sürücülerde ara…"),
+            JumpMode::PickerOpen | JumpMode::Workspace => crate::t!("Hızlı geçiş: açık klasörler, yer imleri ya da sürücülerde ara…"),
         };
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
         let sub = cx.subscribe_in(&input, window, |this, _, ev: &InputEvent, window, cx| match ev {
@@ -577,14 +577,14 @@ impl Render for QuickJump {
         let scrolls = total > VISIBLE;
 
         let hint_text = match self.hint {
-            IndexHint::Building => Some(crate::t!("File index is building — showing open, bookmarked and recent folders")),
-            IndexHint::Off => Some(crate::t!("Enable the file index in Settings to search all drives")),
+            IndexHint::Building => Some(crate::t!("Dosya dizini hazırlanıyor: açık, yer imli ve son klasörler gösteriliyor")),
+            IndexHint::Off => Some(crate::t!("Tüm sürücülerde aramak için Ayarlar'dan dosya dizinini aç")),
             IndexHint::Ready => None,
         };
         let footer_tip = if self.mode == JumpMode::PickerFolder {
-            crate::t!("Enter: Go to folder  ·  Esc: Close")
+            crate::t!("Enter: Klasöre git  ·  Esc: Kapat")
         } else {
-            crate::t!("Enter: Go / Open  ·  Ctrl+Enter: Show in folder  ·  Esc: Close")
+            crate::t!("Enter: Git / Aç  ·  Ctrl+Enter: Klasöründe göster  ·  Esc: Kapat")
         };
 
         div()
@@ -657,7 +657,7 @@ impl Render for QuickJump {
                         )
                     }))
                     .when(total == 0, |d| {
-                        d.child(div().p_3().text_sm().text_color(p.text_secondary).child(crate::t!("No matching folders or files")))
+                        d.child(div().p_3().text_sm().text_color(p.text_secondary).child(crate::t!("Eşleşen klasör ya da dosya yok")))
                     })
                     .child(
                         h_flex()

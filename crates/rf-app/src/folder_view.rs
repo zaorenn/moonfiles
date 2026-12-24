@@ -4080,7 +4080,7 @@ impl FolderView {
                             cx.emit(FolderEvent::NeedPassword(archive, wrong));
                         } else if let Some(q) = rf_win::sftp::Question::decode(&e) {
                             // an SFTP server's key to trust, or a password to type: the workspace asks, then lists again (issue 1379)
-                            self.error = Some(t!("SFTP server is waiting for an answer").to_string());
+                            self.error = Some(t!("SFTP sunucusu bir yanıt bekliyor").to_string());
                             cx.emit(FolderEvent::SftpQuestion(q));
                         } else if e != "İptal edildi" {
                             self.error = Some(e);

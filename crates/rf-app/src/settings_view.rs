@@ -5,6 +5,7 @@
 
 use std::collections::HashSet;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use gpui_kit::assets::IconName as L;
 use gpui_kit::component::{Icon, h_flex, v_flex};
@@ -137,6 +138,77 @@ struct Found {
     sub: Sub,
     /// The expander it is inside (opened when the result is picked).
     expander: Option<&'static str>,
+}
+
+/// A setting's control as FoolMoon's Settings draws and turns it (`settings_sheet`): what the page has, without the page.
+pub(crate) struct Control {
+    pub key: String,
+    pub knob: Knob,
+    /// Made from the settings the page was built with (Peek's are read from its own file).
+    pub ours: bool,
+}
+
+pub(crate) enum Knob {
+    Switch { on: bool, toggle: Rc<dyn Fn(&mut App)> },
+    /// The choices by their place in the list, and the one that is taken.
+    Picks { at: Option<usize>, labels: Vec<String>, pick: Rc<dyn Fn(usize, &mut App)> },
+    Slider { value: u8, max: u8, names: Vec<String>, apply: SliderStep, release: Option<SliderEnd> },
+}
+
+thread_local! {
+    /// The controls made while the pages are built for a list, until the row they stand in is noted: a control is made before its
+    /// row, and a card's own before those of the rows inside it, so a row takes the last one.
+    static CONTROLS: std::cell::RefCell<Vec<Control>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// The control of a noted row, by the row's place in the list.
+    static TURNED: std::cell::RefCell<Vec<(usize, Control)>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// Controls made long before their rows (the Dock's sliders), until the row takes its own with [`claim`].
+    static ASIDE: std::cell::RefCell<Vec<Control>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// What was made so far belongs to rows that come later.
+fn put_aside() {
+    CONTROLS.with(|c| ASIDE.with(|a| a.borrow_mut().append(&mut c.borrow_mut())));
+}
+
+/// The row being made is the one of this slider.
+pub(crate) fn claim(slider: usize) {
+    let key = format!("slider-{slider}");
+    let found = ASIDE.with(|a| {
+        let mut a = a.borrow_mut();
+        a.iter().position(|c| c.key == key).map(|i| a.remove(i))
+    });
+    CONTROLS.with(|c| c.borrow_mut().extend(found));
+}
+
+fn note_control(key: String, knob: Knob, ours: bool) {
+    CONTROLS.with(|c| c.borrow_mut().push(Control { key, knob, ours }));
+}
+
+/// The control just made is not of the settings the page is built with.
+fn not_ours() {
+    CONTROLS.with(|c| c.borrow_mut().last_mut().into_iter().for_each(|c| c.ours = false));
+}
+
+/// What the steps of the slider just made are called, where its positions are not what is shown.
+pub(crate) fn steps_named(name: impl Fn(u8) -> String) {
+    CONTROLS.with(|c| {
+        if let Some(Control { knob: Knob::Slider { max, names, .. }, .. }) = c.borrow_mut().last_mut() {
+            *names = (0..=*max).map(name).collect();
+        }
+    });
+}
+
+fn picks<T: Copy + PartialEq + 'static>(current: T, options: Vec<(T, String)>, set: impl Fn(T, &mut App) + 'static) -> Knob {
+    let at = options.iter().position(|(v, _)| *v == current);
+    let (values, labels): (Vec<T>, Vec<String>) = options.into_iter().unzip();
+    Knob::Picks { at, labels, pick: Rc::new(move |i, cx| values.get(i).into_iter().for_each(|v| set(*v, cx))) }
+}
+
+/// Every setting with a control that can be turned from outside, in the pages' order.
+pub(crate) fn controls(s: &Settings, cx: &mut App) -> Vec<(Sub, String, Option<String>, Control)> {
+    let mut found: Vec<Option<Found>> = collect(&Palette::light(), s, cx).into_iter().map(Some).collect();
+    let turned = TURNED.with(|t| std::mem::take(&mut *t.borrow_mut()));
+    turned.into_iter().filter_map(|(i, c)| found.get_mut(i)?.take().map(|f| (f.sub, f.title, f.desc, c))).collect()
 }
 
 thread_local! {
@@ -344,10 +416,14 @@ pub(crate) fn collecting() -> bool {
 }
 
 /// Notes a setting's texts (the card and row builders call it; a no-op outside a search).
-fn note_setting(title: &str, desc: Option<&str>) {
+pub(crate) fn note_setting(title: &str, desc: Option<&str>) {
     COLLECT.with(|c| {
         if let Some(list) = c.borrow_mut().as_mut() {
             let (sub, expander) = COLLECT_AT.with(|a| a.get());
+            let control = CONTROLS.with(|c| c.borrow_mut().pop());
+            if let Some(c) = control {
+                TURNED.with(|t| t.borrow_mut().push((list.len(), c)));
+            }
             list.push(Found { title: title.to_string(), desc: desc.map(str::to_string), sub, expander });
         }
     });
@@ -382,7 +458,7 @@ const SEARCH_WORDS: &[(&str, &str)] = &[
 ];
 
 /// [`SEARCH_WORDS`] of a setting by its title as drawn, in whatever language is active ("" when it has none).
-fn search_words(title: &str) -> &'static str {
+pub(crate) fn search_words(title: &str) -> &'static str {
     SEARCH_WORDS.iter().find(|(t, _)| *t == title || crate::i18n::t(t) == title).map_or("", |(_, w)| w)
 }
 
@@ -405,10 +481,13 @@ fn matching(all: Vec<Found>, query: &str) -> Vec<Found> {
 
 /// Every setting of every page: the pages are built once with the builders noting their texts.
 fn collect(p: &Palette, s: &Settings, cx: &mut App) -> Vec<Found> {
+    TURNED.with(|t| t.borrow_mut().clear());
     COLLECT.with(|c| *c.borrow_mut() = Some(Vec::new()));
     // every old page once: its marks say which sub-page each row is noted under
     for (page, _, _) in PAGES {
         let _ = page_parts(page, p, s, cx);
+        CONTROLS.with(|c| c.borrow_mut().clear());
+        ASIDE.with(|a| a.borrow_mut().clear());
     }
     COLLECT.with(|c| c.borrow_mut().take()).unwrap_or_default()
 }
@@ -510,8 +589,10 @@ fn build_page(page: Page, p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyEle
         Page::Appearance => appearance(p, s, cx),
         Page::Dock => {
             let size = crate::dock::size_slider::control(p, s, cx);
+            put_aside();
             let side = crate::dock::side_card::card(p, s, cx);
             let opacity = crate::dock_page::opacity_slider(p, s, cx);
+            put_aside();
             // a part of the dock that could not start tells the page so (a look in the background; not while the search builds pages)
             if !collecting() {
                 crate::dock::parts_status::poll(cx);
@@ -687,9 +768,18 @@ pub(crate) fn switch(id: impl Into<ElementId>, p: &Palette, on: bool, toggle: im
         .into_any_element()
 }
 
+/// A switch whose change needs no window: FoolMoon's Settings can make it too (`settings_sheet`).
+pub(crate) fn switch_cx(id: impl Into<ElementId>, p: &Palette, on: bool, toggle: impl Fn(&mut App) + 'static) -> AnyElement {
+    let (id, toggle) = (id.into(), Rc::new(toggle));
+    if collecting() {
+        note_control(id.to_string(), Knob::Switch { on, toggle: toggle.clone() }, true);
+    }
+    switch(id, p, on, move |_, cx| toggle(cx))
+}
+
 /// Switch bound to a boolean setting.
 pub(crate) fn sw(id: &'static str, p: &Palette, on: bool, set: fn(&mut Settings, bool)) -> AnyElement {
-    switch(id, p, on, move |_, cx| settings::update(cx, |s| set(s, !on)))
+    switch_cx(id, p, on, move |cx| settings::update(cx, |s| set(s, !on)))
 }
 
 /// A button showing the current value; clicking opens the choices in our menu.
@@ -720,6 +810,10 @@ pub(crate) fn dropdown_with_disabled<T: Copy + PartialEq + 'static>(
     set: fn(&mut Settings, T),
 ) -> AnyElement {
     let label = options.iter().find(|(v, _)| *v == current).map(|(_, l)| l.clone()).unwrap_or_default();
+    if collecting() {
+        let open: Vec<(T, String)> = options.iter().filter(|(v, _)| *v == current || !is_disabled(*v)).cloned().collect();
+        note_control(id.to_string(), picks(current, open, move |v, cx| settings::update(cx, |s| set(s, v))), true);
+    }
     select_box(id, p, label, move |_| {
         options
             .iter()
@@ -2334,7 +2428,7 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                     // (Create shortcut is one of the seldom-used commands, which come with Shift+F10 (Shift+right-click is Windows' classic menu, issue 833): said here, where its switch is, since
                     // a Discord report took the switch for broken)
                     let hint = (label == t!("Kısayol oluştur")).then(|| t!("Shift+sağ tık ya da Shift+F10 ile gelir, ya da \"Sağ tık menüsünde her zaman tüm komutlar\" açıkken"));
-                    sub(&pp, label, hint, switch(("ctx-sw", i), &pp, on, move |_, cx| settings::update(cx, |s| set(s, !on))))
+                    sub(&pp, label, hint, switch_cx(("ctx-sw", i), &pp, on, move |cx| settings::update(cx, |s| set(s, !on))))
                 })
                 .collect()
         },
@@ -2459,8 +2553,8 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     v.push(card(
         p,
         L::PanelBottom,
-        t!("No decorations on the Dock"),
-        Some(t!("The Dock and its Start menu stay without snow and frost, while the file manager's windows and HyperSearch keep the decorations.")),
+        t!("Dock'ta süs olmasın"),
+        Some(t!("Dock ve Başlat menüsü karsız ve buzsuz kalır; dosya yöneticisinin pencerelerinde ve HyperSearch'te süsler durur.")),
         sw("seasonal-decor-no-dock", p, s.seasonal_decor_no_dock, |s, v| s.seasonal_decor_no_dock = v),
     ));
     v
@@ -2988,6 +3082,9 @@ pub(crate) fn slider_for(spec: SliderSpec, p: &Palette, value: u8, focus: FocusH
     let id = spec.id;
     let max = spec.max.max(1);
     let value = value.min(max);
+    if collecting() {
+        note_control(format!("slider-{id}"), Knob::Slider { value, max, names: Vec::new(), apply: spec.apply.clone(), release: spec.release.clone() }, true);
+    }
     let frac = f32::from(value) / f32::from(max);
     let liquid = p.liquid;
     // the width the pointer mapping leaves the thumb at rest (a thumb that grows while held keeps its centre)
@@ -3297,10 +3394,12 @@ fn cursor_blur_card(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
             }),
             release: Some(std::rc::Rc::new(|cx| settings::update(cx, |_| {}))),
         };
+        let slider = slider_for(spec, p, value - lo, hg_focus(cx, knob.id()), slider_dragged(cx, knob.id()));
+        steps_named(|i| knob.shown(lo + i).to_string());
         let control = h_flex()
             .gap_3()
             .items_center()
-            .child(slider_for(spec, p, value - lo, hg_focus(cx, knob.id()), slider_dragged(cx, knob.id())))
+            .child(slider)
             .child(div().w(px(40.)).flex_shrink_0().text_right().text_sm().text_color(p.text_secondary).child(knob.shown(value)))
             .into_any_element();
         rows.push(sub(p, knob.title(), Some(knob.desc()), control));
@@ -3874,23 +3973,23 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     v.push((ag(AppearanceGroup::Preview), card(
         p,
         L::Play,
-        t!("Auto-play videos in preview"),
-        Some(t!("Automatically start playing video files when selected in the preview pane")),
+        t!("Önizlemede videoları kendiliğinden oynat"),
+        Some(t!("Seçilen video önizleme panelinde kendiliğinden oynamaya başlar")),
         sw("preview-autoplay-video", p, s.preview_autoplay_video, |s, v| s.preview_autoplay_video = v),
     )));
     v.push((ag(AppearanceGroup::Preview), card(
         p,
         L::PanelRight,
-        t!("Narrow window preview"),
-        Some(t!("Preview pane behavior on narrow or vertical monitors: Close, Float over list, or Normal (always open)")),
+        t!("Dar pencerede önizleme"),
+        Some(t!("Dar ya da dikey ekranlarda önizleme paneli: kapansın, listenin üstünde yüzsün ya da normal kalsın (hep açık)")),
         dropdown(
             "preview-narrow-mode",
             p,
             s.preview_narrow_mode,
             vec![
                 (crate::settings::NarrowPreviewMode::Hide, t!("Kapat").into()),
-                (crate::settings::NarrowPreviewMode::Float, t!("Float").into()),
-                (crate::settings::NarrowPreviewMode::Normal, t!("Normal (always open)").into()),
+                (crate::settings::NarrowPreviewMode::Float, t!("Üstte yüzsün").into()),
+                (crate::settings::NarrowPreviewMode::Normal, t!("Normal (hep açık)").into()),
             ],
             |s, v| s.preview_narrow_mode = v,
         ),
@@ -3941,7 +4040,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         move || {
             let shown = |k: &str| !hidden.iter().any(|h| h == k);
             vec![
-                sub(&pp, t!("Kullanıcı klasörleri"), Some(t!("Masaüstü, İndirilenler, Belgeler, Resimler, Müzik ve Videolar sabitlenenlerden ayrı, kendi bölümlerinde")), switch("sb-user-folders", &pp, user_folders, move |_, cx| {
+                sub(&pp, t!("Kullanıcı klasörleri"), Some(t!("Masaüstü, İndirilenler, Belgeler, Resimler, Müzik ve Videolar sabitlenenlerden ayrı, kendi bölümlerinde")), switch_cx("sb-user-folders", &pp, user_folders, move |cx| {
                     settings::update(cx, |s| s.sidebar_user_folders = !user_folders)
                 })),
                 sub(
@@ -3965,44 +4064,44 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                         cx.refresh_windows();
                     }),
                 ),
-                sub(&pp, t!("Klasör grupları"), Some(t!("Sabitlenenlerin altında kendi adlarınızla klasör grupları ve bir Yeni grup düğmesi")), switch("sb-groups", &pp, groups_on, move |_, cx| {
+                sub(&pp, t!("Klasör grupları"), Some(t!("Sabitlenenlerin altında kendi adlarınızla klasör grupları ve bir Yeni grup düğmesi")), switch_cx("sb-groups", &pp, groups_on, move |cx| {
                     settings::update(cx, |s| s.sidebar_groups_on = !groups_on)
                 })),
-                sub(&pp, t!("Sürücüler"), None, switch("sb-drives", &pp, shown("drives"), {
+                sub(&pp, t!("Sürücüler"), None, switch_cx("sb-drives", &pp, shown("drives"), {
                     let on = shown("drives");
-                    move |_, cx| settings::update(cx, |s| show_section(s, "drives", !on))
+                    move |cx| settings::update(cx, |s| show_section(s, "drives", !on))
                 })),
-                sub(&pp, t!("Sürücülerin doluluk çubuğu"), Some(t!("Her sürücünün adının altında ne kadarının dolu olduğunu gösteren ince çubuk")), switch("sb-drive-bars", &pp, bars, move |_, cx| {
+                sub(&pp, t!("Sürücülerin doluluk çubuğu"), Some(t!("Her sürücünün adının altında ne kadarının dolu olduğunu gösteren ince çubuk")), switch_cx("sb-drive-bars", &pp, bars, move |cx| {
                     settings::update(cx, |s| s.sidebar_drive_bars = !bars)
                 })),
-                sub(&pp, t!("Sürücülerin doluluğunu sayıyla göster"), Some(t!("Her sürücünün çubuğunun altında kullanılan ve toplam alan")), switch("sb-drive-space", &pp, space, move |_, cx| {
+                sub(&pp, t!("Sürücülerin doluluğunu sayıyla göster"), Some(t!("Her sürücünün çubuğunun altında kullanılan ve toplam alan")), switch_cx("sb-drive-space", &pp, space, move |cx| {
                     settings::update(cx, |s| s.sidebar_drive_space = !space)
                 })),
-                sub(&pp, t!("Boş alanı göster"), Some(t!("Sayılar kullanılan yerine boş alanı ve toplamı söyler")), switch("sb-drive-free", &pp, free, move |_, cx| {
+                sub(&pp, t!("Boş alanı göster"), Some(t!("Sayılar kullanılan yerine boş alanı ve toplamı söyler")), switch_cx("sb-drive-free", &pp, free, move |cx| {
                     settings::update(cx, |s| s.sidebar_drive_free = !free)
                 })),
-                sub(&pp, t!("Bulut ve Linux"), None, switch("sb-cloud", &pp, shown("cloud"), {
+                sub(&pp, t!("Bulut ve Linux"), None, switch_cx("sb-cloud", &pp, shown("cloud"), {
                     let on = shown("cloud");
-                    move |_, cx| settings::update(cx, |s| show_section(s, "cloud", !on))
+                    move |cx| settings::update(cx, |s| show_section(s, "cloud", !on))
                 })),
-                sub(&pp, t!("Kütüphaneler"), Some(t!("Sabitlenenlerle aynı klasörleri gösterir")), switch("sb-libs", &pp, libs, move |_, cx| {
+                sub(&pp, t!("Kütüphaneler"), Some(t!("Sabitlenenlerle aynı klasörleri gösterir")), switch_cx("sb-libs", &pp, libs, move |cx| {
                     settings::update(cx, |s| s.show_libraries = !libs)
                 })),
-                sub(&pp, t!("Ağ sürücüleri Ağ bölümünde"), Some(t!("Eşlenmiş ağ sürücüleri Sürücüler yerine Ağ bölümünde listelenir")), switch("sb-net-drives", &pp, net_apart, move |_, cx| {
+                sub(&pp, t!("Ağ sürücüleri Ağ bölümünde"), Some(t!("Eşlenmiş ağ sürücüleri Sürücüler yerine Ağ bölümünde listelenir")), switch_cx("sb-net-drives", &pp, net_apart, move |cx| {
                     settings::update(cx, |s| s.sidebar_network_drives_apart = !net_apart)
                 })),
-                sub(&pp, t!("Ağ"), None, switch("sb-net", &pp, shown("network"), {
+                sub(&pp, t!("Ağ"), None, switch_cx("sb-net", &pp, shown("network"), {
                     let on = shown("network");
-                    move |_, cx| settings::update(cx, |s| show_section(s, "network", !on))
+                    move |cx| settings::update(cx, |s| show_section(s, "network", !on))
                 })),
-                sub(&pp, t!("Etiketler"), None, switch("sb-tags", &pp, shown("tags"), {
+                sub(&pp, t!("Etiketler"), None, switch_cx("sb-tags", &pp, shown("tags"), {
                     let on = shown("tags");
-                    move |_, cx| settings::update(cx, |s| show_section(s, "tags", !on))
+                    move |cx| settings::update(cx, |s| show_section(s, "tags", !on))
                 })),
                 // (discussion 720)
-                sub(&pp, t!("Geri Dönüşüm Kutusu"), None, switch("sb-recycle-shown", &pp, shown("recycle"), {
+                sub(&pp, t!("Geri Dönüşüm Kutusu"), None, switch_cx("sb-recycle-shown", &pp, shown("recycle"), {
                     let on = shown("recycle");
-                    move |_, cx| settings::update(cx, |s| show_section(s, "recycle", !on))
+                    move |cx| settings::update(cx, |s| show_section(s, "recycle", !on))
                 })),
                 sub(
                     &pp,
@@ -4021,10 +4120,10 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                     ),
                 ),
                 // the folder tree (crate::sidebar_tree)
-                sub(&pp, t!("Klasör ağacı"), Some(t!("Kenar çubuğunun altına, sürücüleri ve kullanıcı klasörünü açılıp kapanan bir ağaç olarak gösteren Klasörler bölümü ekler")), switch("sb-tree", &pp, tree_on, move |_, cx| {
+                sub(&pp, t!("Klasör ağacı"), Some(t!("Kenar çubuğunun altına, sürücüleri ve kullanıcı klasörünü açılıp kapanan bir ağaç olarak gösteren Klasörler bölümü ekler")), switch_cx("sb-tree", &pp, tree_on, move |cx| {
                     settings::update(cx, |s| s.sidebar_tree = !tree_on)
                 })),
-                sub(&pp, t!("Açık klasörü izle"), Some(t!("Gezindikçe ağaç, açık klasöre giden dalı açar, klasörü seçili gösterir ve görünür yere kaydırır")), switch("sb-tree-follow", &pp, tree_follow, move |_, cx| {
+                sub(&pp, t!("Açık klasörü izle"), Some(t!("Gezindikçe ağaç, açık klasöre giden dalı açar, klasörü seçili gösterir ve görünür yere kaydırır")), switch_cx("sb-tree-follow", &pp, tree_follow, move |cx| {
                     settings::update(cx, |s| s.sidebar_tree_follow = !tree_follow)
                 })),
             ]
@@ -4087,7 +4186,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             let button_of = |key: &str| BUTTONS.iter().find(|b| b.0 == key).copied();
             let shown_switch = |key: &'static str, id: &'static str, optional: bool| {
                 let shown = if optional { bar_extra.iter().any(|k| k == key) } else { !bar_hidden.iter().any(|k| k == key) };
-                switch(id, &pp, shown, move |_, cx| {
+                switch_cx(id, &pp, shown, move |cx| {
                     settings::update(cx, |s| {
                         let list = if optional { &mut s.toolbar_extra } else { &mut s.toolbar_hidden };
                         list.retain(|k| k != key);
@@ -4158,7 +4257,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                     &pp,
                     t!("Windows simgeleri"),
                     Some(t!("Araç çubuğunda Windows Dosya Gezgini'nin simgeleri")),
-                    switch("tb-win-icons", &pp, windows_icons, move |_, cx| settings::update(cx, |s| s.toolbar_windows_icons = !windows_icons)),
+                    switch_cx("tb-win-icons", &pp, windows_icons, move |cx| settings::update(cx, |s| s.toolbar_windows_icons = !windows_icons)),
                 ));
             }
             // the pictures in the accent colour (issue 413)
@@ -4167,7 +4266,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 &pp,
                 t!("Simgeler vurgu renginde"),
                 Some(t!("Araç çubuğunun simgeleri Windows'un vurgu renginde, Files'taki gibi")),
-                switch("tb-accent-icons", &pp, accent_icons, move |_, cx| settings::update(cx, |s| s.toolbar_accent_icons = !accent_icons)),
+                switch_cx("tb-accent-icons", &pp, accent_icons, move |cx| settings::update(cx, |s| s.toolbar_accent_icons = !accent_icons)),
             ));
             // the left group in its order, lines included
             for (i, name) in bar_order.iter().enumerate() {
@@ -4206,7 +4305,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 &pp,
                 t!("Diğer menüsünde Çıkış"),
                 Some(t!("Diğer'de başka bir şey kalmayınca düğmesi de gizlenir")),
-                switch("tb-more-exit", &pp, exit_shown, move |_, cx| {
+                switch_cx("tb-more-exit", &pp, exit_shown, move |cx| {
                     settings::update(cx, |s| {
                         s.toolbar_hidden.retain(|k| k != crate::ctx_menu::MORE_EXIT);
                         if exit_shown {
@@ -4264,7 +4363,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                     &pp,
                     t!("Ayarlar"),
                     Some(t!("Adres çubuğunun sağında, Ayarlar'ı açan düğme")),
-                    switch("tb-settings", &pp, settings_shown, move |_, cx| {
+                    switch_cx("tb-settings", &pp, settings_shown, move |cx| {
                         settings::update(cx, |s| {
                             s.toolbar_extra.retain(|k| k != "settings");
                             if !settings_shown {
@@ -4297,7 +4396,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 .enumerate()
                 .map(|(i, &(id, label))| {
                     let on = accent_parts[i];
-                    sub(&pp, crate::i18n::t(label), None, switch(id, &pp, on, move |_, cx| settings::update(cx, |s| {
+                    sub(&pp, crate::i18n::t(label), None, switch_cx(id, &pp, on, move |cx| settings::update(cx, |s| {
                         let field = match i {
                             0 => &mut s.accent_active_tab,
                             1 => &mut s.accent_address_bar,
@@ -4334,7 +4433,7 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 .iter()
                 .map(|&(key, id, label)| {
                     let on = !home_hidden.iter().any(|h| h == key);
-                    sub(&pp, crate::i18n::t(label), None, switch(id, &pp, on, move |_, cx| settings::update(cx, |s| show_home_section(s, key, !on))))
+                    sub(&pp, crate::i18n::t(label), None, switch_cx(id, &pp, on, move |cx| settings::update(cx, |s| show_home_section(s, key, !on))))
                 })
                 .collect();
             // (issue 563)
@@ -4342,16 +4441,16 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 &pp,
                 t!("Son kullanılanlarda indirilen ve kopyalanan dosyalar"),
                 Some(t!("İndirilenler'e yeni gelen ve bu bilgisayara kopyalanan dosyalar, açılmasalar da listede görünür. Kapalıyken yalnızca açtığınız öğeler.")),
-                switch("hm-recent-arrivals", &pp, recent_arrivals, move |_, cx| settings::update(cx, |s| s.recent_arrivals = !recent_arrivals)),
+                switch_cx("hm-recent-arrivals", &pp, recent_arrivals, move |cx| settings::update(cx, |s| s.recent_arrivals = !recent_arrivals)),
             ));
             // the drives in groups, as This PC has them, each group on its own switch
-            rows.push(sub(&pp, crate::i18n::t("Sürücüleri gruplara ayır"), Some(crate::i18n::t("Yerel diskler, çıkarılabilir sürücüler (USB, disk) ve ağ sürücüleri ayrı başlıklar altında gösterilir, Bu bilgisayar'daki gibi.")), switch("hm-split-drives", &pp, split_drives, move |_, cx| settings::update(cx, |s| s.home_split_drives = !split_drives))));
+            rows.push(sub(&pp, crate::i18n::t("Sürücüleri gruplara ayır"), Some(crate::i18n::t("Yerel diskler, çıkarılabilir sürücüler (USB, disk) ve ağ sürücüleri ayrı başlıklar altında gösterilir, Bu bilgisayar'daki gibi.")), switch_cx("hm-split-drives", &pp, split_drives, move |cx| settings::update(cx, |s| s.home_split_drives = !split_drives))));
             // the drives as This PC's Details view lists them, a row each (2026-12-14)
-            rows.push(sub(&pp, crate::i18n::t("Sürücüleri liste olarak göster"), Some(crate::i18n::t("Sürücüler kart yerine satır satır gösterilir: ad, doluluk çubuğu, toplam boyut, boş alan ve dosya sistemi, Bu bilgisayar'ın Ayrıntılar görünümündeki gibi.")), switch("hm-drives-list", &pp, drives_list, move |_, cx| settings::update(cx, |s| s.home_drives_list = !drives_list))));
+            rows.push(sub(&pp, crate::i18n::t("Sürücüleri liste olarak göster"), Some(crate::i18n::t("Sürücüler kart yerine satır satır gösterilir: ad, doluluk çubuğu, toplam boyut, boş alan ve dosya sistemi, Bu bilgisayar'ın Ayrıntılar görünümündeki gibi.")), switch_cx("hm-drives-list", &pp, drives_list, move |cx| settings::update(cx, |s| s.home_drives_list = !drives_list))));
             if split_drives {
                 for (key, id, label) in [("drives_local", "hm-drives-local", "Yerel diskler"), ("drives_removable", "hm-drives-removable", "Çıkarılabilir sürücüler"), ("drives_network", "hm-drives-network", "Ağ sürücüleri")] {
                     let on = !home_hidden.iter().any(|h| h == key);
-                    rows.push(sub(&pp, crate::i18n::t(label), None, switch(id, &pp, on, move |_, cx| settings::update(cx, |s| show_home_section(s, key, !on)))));
+                    rows.push(sub(&pp, crate::i18n::t(label), None, switch_cx(id, &pp, on, move |cx| settings::update(cx, |s| show_home_section(s, key, !on)))));
                 }
             }
             rows
@@ -4590,7 +4689,7 @@ fn layout(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             ];
             rows.into_iter()
                 .enumerate()
-                .map(|(i, (label, on, set))| sub(&pp, label, None, switch(("col-sw", i), &pp, on, move |_, cx| settings::update(cx, |s| set(s, !on)))))
+                .map(|(i, (label, on, set))| sub(&pp, label, None, switch_cx(("col-sw", i), &pp, on, move |cx| settings::update(cx, |s| set(s, !on)))))
                 .collect()
         },
         cx,
@@ -4615,18 +4714,18 @@ fn files(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         None,
         move || {
             vec![
-                sub(&pp, t!("Gizli öğeleri göster"), Some("Ctrl+H"), switch("h1", &pp, h, move |_, cx| settings::update(cx, |s| s.show_hidden = !h))),
+                sub(&pp, t!("Gizli öğeleri göster"), Some("Ctrl+H"), switch_cx("h1", &pp, h, move |cx| settings::update(cx, |s| s.show_hidden = !h))),
                 sub(
                     &pp,
                     t!("Korunan işletim sistemi dosyalarını göster"),
                     Some(t!("desktop.ini, thumbs.db gibi sistem dosyaları")),
-                    switch("h2", &pp, sys, move |_, cx| settings::update(cx, |s| s.show_system_files = !sys)),
+                    switch_cx("h2", &pp, sys, move |cx| settings::update(cx, |s| s.show_system_files = !sys)),
                 ),
                 sub(
                     &pp,
                     t!("Nokta ile başlayan dosyaları göster"),
                     Some(t!("Kapalıyken .git, .config gibi öğeler gizli sayılır")),
-                    switch("h3", &pp, dot, move |_, cx| settings::update(cx, |s| s.show_dot_files = !dot)),
+                    switch_cx("h3", &pp, dot, move |cx| settings::update(cx, |s| s.show_dot_files = !dot)),
                 ),
             ]
         },
@@ -5698,15 +5797,22 @@ fn menu_button(id: &'static str, p: &Palette, label: impl Into<SharedString>, it
 
 /// Peek ayarı anahtarı (ayrı dosya `peek.toml`; değişince Peek'a haber verilir).
 fn lsw(id: &'static str, p: &Palette, on: bool, set: fn(&mut LookSettings, bool)) -> AnyElement {
-    switch(id, p, on, move |_, cx| look_update(cx, |s| set(s, !on)))
+    let row = switch_cx(id, p, on, move |cx| look_update(cx, |s| set(s, !on)));
+    // (Peek's settings are read from its own file, whatever settings the page is built with)
+    not_ours();
+    row
 }
 
 fn look_update(cx: &mut App, f: impl FnOnce(&mut LookSettings)) {
     crate::look::config::update(cx, f);
+    crate::settings_sheet::changed(cx);
     crate::look::ipc::send(crate::look::ipc::Msg::Reload, false);
 }
 
 fn ldropdown<T: Copy + PartialEq + 'static>(id: &'static str, p: &Palette, current: T, options: Vec<(T, String)>, set: fn(&mut LookSettings, T)) -> AnyElement {
+    if collecting() {
+        note_control(id.to_string(), picks(current, options.clone(), move |v, cx| look_update(cx, |s| set(s, v))), false);
+    }
     let label = options.iter().find(|(v, _)| *v == current).map(|(_, l)| l.clone()).unwrap_or_default();
     select_box(id, p, label, move |_| {
         options.iter().map(|(v, l)| {
@@ -5727,7 +5833,7 @@ fn look(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         L::Eye,
         t!("Peek'u kullan"),
         Some(t!("Boşluk ile önizleme. Ayrı bir program olarak çalışır: MoonFiles'ı yavaşlatmaz, biri kapanınca öteki etkilenmez.")),
-        switch("dl-enabled", p, enabled, move |_, cx| {
+        switch_cx("dl-enabled", p, enabled, move |cx| {
             settings::update(cx, |s| s.peek_enabled = !enabled);
             if enabled {
                 crate::look::ipc::send(crate::look::ipc::Msg::Quit, false);
@@ -5747,7 +5853,7 @@ fn look(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         } else {
             t!("QuickLook kurulu değil: Microsoft Store'dan ya da GitHub'dan (QL-Win/QuickLook) kurulabilir.")
         }),
-        switch("space-ql", p, ql, move |_, cx| {
+        switch_cx("space-ql", p, ql, move |cx| {
             settings::update(cx, |s| {
                 s.space_quicklook = !ql;
                 if s.space_quicklook {
@@ -5760,9 +5866,9 @@ fn look(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     v.push(card(
         p,
         L::ScanEye,
-        t!("Space opens Seer"),
-        Some(t!("Seer is a separate app available from 1218.io or the Microsoft Store. An open preview follows the selection.")),
-        switch("space-seer", p, seer, move |_, cx| {
+        t!("Boşluk Seer'i açsın"),
+        Some(t!("Seer ayrı bir uygulamadır; 1218.io'dan ya da Microsoft Store'dan edinilir. Açık önizleme seçimi izler.")),
+        switch_cx("space-seer", p, seer, move |cx| {
             settings::update(cx, |s| {
                 s.space_seer = !seer;
                 if s.space_seer {
@@ -5801,16 +5907,16 @@ fn look(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         Some(t!(
             "Bir resme çift tıklamak ya da Enter onu sistemin fotoğraf görüntüleyicisi yerine önizleme penceresinde gösterir; oklarla klasördeki resimler arasında gezilir."
         )),
-        switch("dl-pictures-open", p, po, move |_, cx| settings::update(cx, |s| s.look_pictures_open = !po)),
+        switch_cx("dl-pictures-open", p, po, move |cx| settings::update(cx, |s| s.look_pictures_open = !po)),
     ));
     v.push(card(
         p,
         L::Monitor,
         t!("Explorer ve masaüstünde de Boşluk ile önizle"),
         Some(t!("Peek arka planda çalışır ve Windows başladığında açılır (bildirim alanında simge); MoonFiles kapalıyken de")),
-        switch("look-wide", p, l.look_system_wide, {
+        switch_cx("look-wide", p, l.look_system_wide, {
             let on = l.look_system_wide;
-            move |_, cx| {
+            move |cx| {
                 look_update(cx, |s| s.look_system_wide = !on);
                 if let Some(exe) = crate::look::ipc::exe() {
                     if let Err(e) = rf_win::dialogs::set_start_with_windows_as("Peek", &exe, &["--background"], !on) {
@@ -6090,8 +6196,8 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         card(
             p,
             L::EyeOff,
-            t!("Hide system tray icon"),
-            Some(t!("Keep running in the background without showing an icon in the notification area")),
+            t!("Bildirim alanı simgesini gizle"),
+            Some(t!("Bildirim alanında simge göstermeden arka planda çalışmaya devam eder")),
             sw("hide-tray-icon", p, s.hide_tray_icon, |s, v| s.hide_tray_icon = v),
         ),
     ]);
@@ -6887,11 +6993,11 @@ fn index_drives_card(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
                 .items_center()
                 .child(Icon::new(if d.kind == rf_win::drives::DriveKind::Network { L::Network } else { L::HardDrive }).size(px(14.)).text_color(p.text_secondary))
                 .child(div().flex_1().min_w_0().text_sm().text_ellipsis().overflow_hidden().whitespace_nowrap().child(crate::places::drive_name(&d)))
-                .child(switch(
+                .child(switch_cx(
                     ElementId::Name(SharedString::from(format!("idx-drive-{letter}"))),
                     p,
                     on,
-                    move |_, cx| {
+                    move |cx| {
                         let (auto_at_click, letter) = (auto_at_click.clone(), letter_at_click.clone());
                         settings::update(cx, |s| {
                             let mut list: Vec<String> = if s.index_drives.is_empty() { auto_at_click } else { s.index_drives.clone() };
@@ -6942,11 +7048,11 @@ fn index_drives_card(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
                     .items_center()
                     .child(Icon::new(L::Cloud).size(px(14.)).text_color(p.text_secondary))
                     .child(div().flex_1().min_w_0().text_sm().text_ellipsis().overflow_hidden().whitespace_nowrap().child(if r.name.is_empty() { path.clone() } else { r.name }))
-                    .child(switch(
+                    .child(switch_cx(
                         ElementId::Name(SharedString::from(format!("idx-cloud-{path}"))),
                         p,
                         on,
-                        move |_, cx| {
+                        move |cx| {
                             let picked = picked.clone();
                             settings::update(cx, |s| {
                                 if s.index_clouds.iter().any(|c| c.eq_ignore_ascii_case(&picked)) {

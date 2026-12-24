@@ -767,11 +767,11 @@ pub(crate) fn entries() -> Vec<Entry> {
             Left,
             dock,
             L::Search,
-            t!("Win+S and Win+Q open the dock's search"),
+            t!("Win+S ve Win+Q dock'un aramasını açsın"),
             Some(if crate::shell::keylayer::launcher_has_win() {
-                t!("The Windows key tap opens FoolMoon Launcher, while Win+S, Win+Q and Dock shortcuts (Win+1…9, Win+A, Win+N) continue to work here.")
+                t!("Windows tuşuna basınca FoolMoon Launcher açılır; Win+S, Win+Q ve Dock kısayolları (Win+1…9, Win+A, Win+N) burada çalışmaya devam eder.")
             } else {
-                t!("The keys open the dock's search, as a click on it does, instead of Windows' search. Works while the Windows key opens MoonFiles' Start.")
+                t!("Tuşlar Windows'un araması yerine, tıklanmış gibi dock'un aramasını açar. Windows tuşu MoonFiles'ın Başlat menüsünü açarken çalışır.")
             }),
             Control::Switch(|s| s.dock_win_search, |s, v| s.dock_win_search = v),
         ),
@@ -914,7 +914,7 @@ pub(crate) fn entries() -> Vec<Entry> {
             dock,
             L::Bell,
             // (English until the maintainer gives the Turkish)
-            t!("Show the badges apps put on their taskbar buttons"),
+            t!("Uygulamaların görev çubuğu düğmelerine koyduğu rozetleri göster"),
             Some(t!("A chat's unread count, for example, shows on its icon in the dock. Needs the tray icons; an app that was already running shows its badge after it is restarted.")),
             Control::Switch(|s| s.dock_app_badges, |s, v| s.dock_app_badges = v),
         ),
@@ -1050,9 +1050,10 @@ fn displayed_opacity(s: &Settings) -> u8 {
     displayed_opacity_of(s, s.dock_opacity)
 }
 
+/// Slider ID (0..=4 are MoonGlass, 5 is `dock_size`, 6 is `dock_side_size`).
+const DOCK_OPACITY_SLIDER_ID: usize = 7;
+
 pub(crate) fn opacity_slider(p: &Palette, s: &Settings, cx: &mut App) -> AnyElement {
-    /// Slider ID (0..=4 are MoonGlass, 5 is `dock_size`, 6 is `dock_side_size`).
-    const DOCK_OPACITY_SLIDER_ID: usize = 7;
     let val = displayed_opacity(s);
     let spec = SliderSpec {
         id: DOCK_OPACITY_SLIDER_ID,
@@ -1156,7 +1157,10 @@ fn row(p: &Palette, s: &Settings, e: &Entry, slider: Option<AnyElement>) -> AnyE
     };
     let is_slider = matches!(e.control, Control::Size(..) | Control::Opacity(..));
     let control = match slider {
-        Some(slider) if is_slider && state != RowState::Inert => slider,
+        Some(slider) if is_slider && state != RowState::Inert => {
+            crate::settings_view::claim(if matches!(e.control, Control::Size(..)) { crate::dock::size_slider::SLIDER_ID } else { DOCK_OPACITY_SLIDER_ID });
+            slider
+        }
         // (the slider without its widget, as in a test, shows the value)
         _ if state == RowState::Inert || is_slider => inert_control(p, s, e),
         _ => live_control(p, s, e),

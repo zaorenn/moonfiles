@@ -15137,9 +15137,9 @@
   "en": "Dual pane: both panes' folders on the tab"
  },
  {
-  "id": "7cf1d9e4",
-  "key": "Show the badges apps put on their taskbar buttons",
-  "tr": "Show the badges apps put on their taskbar buttons",
+  "id": "1184581a",
+  "key": "Uygulamaların görev çubuğu düğmelerine koyduğu rozetleri göster",
+  "tr": "Uygulamaların görev çubuğu düğmelerine koyduğu rozetleri göster",
   "en": "Show the badges apps put on their taskbar buttons"
  },
  {
@@ -18807,57 +18807,57 @@
   "en": "Running in the background is off, so MoonFiles starts from scratch for every window. Turn it on and folders open several times faster."
  },
  {
-  "id": "4869d47a",
-  "key": "SFTP server is waiting for an answer",
-  "tr": "SFTP server is waiting for an answer",
+  "id": "ab020742",
+  "key": "SFTP sunucusu bir yanıt bekliyor",
+  "tr": "SFTP sunucusu bir yanıt bekliyor",
   "en": "SFTP server is waiting for an answer"
  },
  {
-  "id": "ad49d1f1",
-  "key": "This SFTP folder can only be browsed",
-  "tr": "This SFTP folder can only be browsed",
+  "id": "7bc4c981",
+  "key": "Bu SFTP klasörüne yalnızca göz atılabilir",
+  "tr": "Bu SFTP klasörüne yalnızca göz atılabilir",
   "en": "This SFTP folder can only be browsed"
  },
  {
-  "id": "674b5b77",
-  "key": "Properties are not shown for items on an SFTP server yet.",
-  "tr": "Properties are not shown for items on an SFTP server yet.",
+  "id": "07c5f4fc",
+  "key": "SFTP sunucusundaki öğelerin özellikleri henüz gösterilmiyor.",
+  "tr": "SFTP sunucusundaki öğelerin özellikleri henüz gösterilmiyor.",
   "en": "Properties are not shown for items on an SFTP server yet."
  },
  {
-  "id": "640041bb",
-  "key": "Opening, copying and changing files on an SFTP server come in a later version.",
-  "tr": "Opening, copying and changing files on an SFTP server come in a later version.",
+  "id": "2d7f0e44",
+  "key": "SFTP sunucusundaki dosyaları açma, kopyalama ve değiştirme sonraki bir sürümde gelecek.",
+  "tr": "SFTP sunucusundaki dosyaları açma, kopyalama ve değiştirme sonraki bir sürümde gelecek.",
   "en": "Opening, copying and changing files on an SFTP server come in a later version."
  },
  {
-  "id": "bf5ac5ea",
-  "key": "MoonFiles has not connected to {server} before and cannot tell that it is the server it claims to be. Its key:",
-  "tr": "MoonFiles has not connected to {server} before and cannot tell that it is the server it claims to be. Its key:",
+  "id": "4fc5d29c",
+  "key": "MoonFiles {server} sunucusuna daha önce bağlanmadı ve onun gerçekten o sunucu olduğunu bilemez. Anahtarı:",
+  "tr": "MoonFiles {server} sunucusuna daha önce bağlanmadı ve onun gerçekten o sunucu olduğunu bilemez. Anahtarı:",
   "en": "MoonFiles has not connected to {server} before and cannot tell that it is the server it claims to be. Its key:"
  },
  {
-  "id": "c6287eb4",
-  "key": "Trust it only if this is the server's fingerprint. Trusted, it is added to known_hosts, as ssh does.",
-  "tr": "Trust it only if this is the server's fingerprint. Trusted, it is added to known_hosts, as ssh does.",
+  "id": "b3604d93",
+  "key": "Yalnızca sunucunun parmak izi buysa güven. Güvenirsen ssh'nin yaptığı gibi known_hosts dosyasına eklenir.",
+  "tr": "Yalnızca sunucunun parmak izi buysa güven. Güvenirsen ssh'nin yaptığı gibi known_hosts dosyasına eklenir.",
   "en": "Trust it only if this is the server's fingerprint. Trusted, it is added to known_hosts, as ssh does."
  },
  {
-  "id": "cf52044f",
-  "key": "Trust this server?",
-  "tr": "Trust this server?",
+  "id": "830ac854",
+  "key": "Bu sunucuya güvenilsin mi?",
+  "tr": "Bu sunucuya güvenilsin mi?",
   "en": "Trust this server?"
  },
  {
-  "id": "3e99741d",
-  "key": "The password was not accepted. Try again.",
-  "tr": "The password was not accepted. Try again.",
+  "id": "a1ff8f96",
+  "key": "Parola kabul edilmedi. Yeniden dene.",
+  "tr": "Parola kabul edilmedi. Yeniden dene.",
   "en": "The password was not accepted. Try again."
  },
  {
-  "id": "e745a2ce",
-  "key": "None of your SSH keys was accepted. The password is used for this connection only and is not saved.",
-  "tr": "None of your SSH keys was accepted. The password is used for this connection only and is not saved.",
+  "id": "397032fe",
+  "key": "SSH anahtarlarının hiçbiri kabul edilmedi. Parola yalnızca bu bağlantıda kullanılır, kaydedilmez.",
+  "tr": "SSH anahtarlarının hiçbiri kabul edilmedi. Parola yalnızca bu bağlantıda kullanılır, kaydedilmez.",
   "en": "None of your SSH keys was accepted. The password is used for this connection only and is not saved."
  },
  {
@@ -18885,15 +18885,15 @@
   "en": "{host} accepts only SSH keys, and none was found in the SSH agent or in .ssh"
  },
  {
-  "id": "e2174356",
-  "key": "No SSH key was found in the SSH agent or in .ssh. The password is used for this connection only and is not saved.",
-  "tr": "No SSH key was found in the SSH agent or in .ssh. The password is used for this connection only and is not saved.",
+  "id": "c4bc8b90",
+  "key": "SSH aracısında ve .ssh klasöründe anahtar bulunamadı. Parola yalnızca bu bağlantıda kullanılır, kaydedilmez.",
+  "tr": "SSH aracısında ve .ssh klasöründe anahtar bulunamadı. Parola yalnızca bu bağlantıda kullanılır, kaydedilmez.",
   "en": "No SSH key was found in the SSH agent or in .ssh. The password is used for this connection only and is not saved."
  },
  {
-  "id": "e6088c7e",
-  "key": "Sign-in cancelled. Refresh to try again.",
-  "tr": "Sign-in cancelled. Refresh to try again.",
+  "id": "394e92fe",
+  "key": "Oturum açma iptal edildi. Yeniden denemek için yenile.",
+  "tr": "Oturum açma iptal edildi. Yeniden denemek için yenile.",
   "en": "Sign-in cancelled. Refresh to try again."
  },
  {

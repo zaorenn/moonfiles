@@ -110,7 +110,7 @@ fn open_on_display(paths: Vec<PathBuf>, images: Entity<ImageCache>, locked: Lock
     // bad name (os error 123) and would offer attribute boxes and Apply for a file they cannot reach (issue 1379)
     if paths.iter().any(|p| rf_win::sftp::is_sftp(p)) {
         crate::status_center::start(cx, t!("Özellikler").to_string(), |_| {
-            Err(anyhow::anyhow!(t!("Properties are not shown for items on an SFTP server yet.")))
+            Err(anyhow::anyhow!(t!("SFTP sunucusundaki öğelerin özellikleri henüz gösterilmiyor.")))
         });
         return;
     }

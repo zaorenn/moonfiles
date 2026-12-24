@@ -13,11 +13,11 @@ pub fn ask(q: Question, view: WeakEntity<FolderView>, window: &mut Window, cx: &
             // (OpenSSH's own question, in the app's words: the fingerprint is what the user can check with the server's owner)
             let msg = format!(
                 "{}\n\n{algorithm}\n{fingerprint}\n\n{}",
-                t!("MoonFiles has not connected to {server} before and cannot tell that it is the server it claims to be. Its key:")
+                t!("MoonFiles {server} sunucusuna daha önce bağlanmadı ve onun gerçekten o sunucu olduğunu bilemez. Anahtarı:")
                     .replace("{server}", &target),
-                t!("Trust it only if this is the server's fingerprint. Trusted, it is added to known_hosts, as ssh does."),
+                t!("Yalnızca sunucunun parmak izi buysa güven. Güvenirsen ssh'nin yaptığı gibi known_hosts dosyasına eklenir."),
             );
-            let answer = crate::prompt::ask(t!("Trust this server?"), msg, window, cx);
+            let answer = crate::prompt::ask(t!("Bu sunucuya güvenilsin mi?"), msg, window, cx);
             cx.spawn(async move |cx| {
                 if !answer.await.unwrap_or(false) {
                     cancelled(&view, cx);
@@ -36,11 +36,11 @@ pub fn ask(q: Question, view: WeakEntity<FolderView>, window: &mut Window, cx: &
             use crate::prompt::{Button, Kind};
             // (with no key at all the user is not told that a key was refused, PR 1490)
             let msg = if wrong {
-                t!("The password was not accepted. Try again.")
+                t!("Parola kabul edilmedi. Yeniden dene.")
             } else if keys {
-                t!("None of your SSH keys was accepted. The password is used for this connection only and is not saved.")
+                t!("SSH anahtarlarının hiçbiri kabul edilmedi. Parola yalnızca bu bağlantıda kullanılır, kaydedilmez.")
             } else {
-                t!("No SSH key was found in the SSH agent or in .ssh. The password is used for this connection only and is not saved.")
+                t!("SSH aracısında ve .ssh klasöründe anahtar bulunamadı. Parola yalnızca bu bağlantıda kullanılır, kaydedilmez.")
             };
             // (the dialog put away without a password, by Cancel or Escape, drops `tx` with its buttons: the folder then says the
             // sign-in was cancelled, not that the server is still waiting, PR 1490)
@@ -81,5 +81,5 @@ pub fn ask(q: Question, view: WeakEntity<FolderView>, window: &mut Window, cx: &
 
 /// The folder of a question answered "no" or put away: it says so, in place of "waiting for an answer".
 fn cancelled(view: &WeakEntity<FolderView>, cx: &mut AsyncApp) {
-    let _ = view.update(cx, |v, cx| v.show_error(t!("Sign-in cancelled. Refresh to try again.").to_string(), cx));
+    let _ = view.update(cx, |v, cx| v.show_error(t!("Oturum açma iptal edildi. Yeniden denemek için yenile.").to_string(), cx));
 }

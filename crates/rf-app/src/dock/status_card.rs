@@ -14,7 +14,7 @@ use gpui_kit::*;
 use rf_win::dock::status_order::{self, Status};
 
 use crate::settings::{self, Settings};
-use crate::settings_view::{card_body, shell, switch};
+use crate::settings_view::{card_body, shell, switch_cx};
 use crate::t;
 use crate::theme::Palette;
 
@@ -119,7 +119,7 @@ pub(crate) fn card(p: &Palette, s: &Settings, live: bool) -> Div {
             .child(div().flex_1().min_w_0().text_sm().text_color(if shown { p.text } else { p.text_secondary }).child(name(which)))
             .child(arrow(SharedString::from(format!("dock-status-up-{key}")), p, L::ArrowUp, t!("Yukarı taşı"), step(-1)))
             .child(arrow(SharedString::from(format!("dock-status-down-{key}")), p, L::ArrowDown, t!("Aşağı taşı"), step(1)))
-            .child(switch(SharedString::from(format!("dock-status-shown-{key}")), p, shown, move |_, cx| {
+            .child(switch_cx(SharedString::from(format!("dock-status-shown-{key}")), p, shown, move |cx| {
                 if live {
                     settings::update(cx, |s| s.dock_status_hidden = status_order::with_hidden(&s.dock_status_hidden, which, !shown));
                 }

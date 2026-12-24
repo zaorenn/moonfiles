@@ -6,7 +6,7 @@ use gpui_kit::*;
 
 use crate::addons;
 use crate::settings::{self, Settings};
-use crate::settings_view::{button, card, section, switch};
+use crate::settings_view::{button, card, section, switch_cx};
 use crate::t;
 use crate::theme::Palette;
 
@@ -60,7 +60,7 @@ pub fn page(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
             L::PictureInPicture2,
             t!("İndirilenler ayrı pencerede açılsın"),
             Some(t!("Kenar çubuğundaki MoonGet satırı, sayfayı sekme yerine kendi penceresinde açar")),
-            switch("hd-own-window", p, own, move |_, cx| settings::update(cx, |s| s.hd_own_window = !own)),
+            switch_cx("hd-own-window", p, own, move |cx| settings::update(cx, |s| s.hd_own_window = !own)),
         ));
     }
     out
