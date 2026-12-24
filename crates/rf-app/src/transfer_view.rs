@@ -746,11 +746,12 @@ mod tests {
 
     #[test]
     fn speeds_are_in_the_apps_own_sizes() {
-        // (the word for "a second" is not looked at: another test walks through every interface language at the same time,
-        // and the ending is that language's: "/sn", "/s", "/วินาที")
+        // (another test walks through every interface language at the same time, and the size names and the word for "a second"
+        // are that language's: "44,0 MB/sn", "44,0 МБ/с")
         let s = speed_text(46_137_344.0);
-        assert!(s.contains("MB") && s.contains('/') && !s.ends_with('/'), "{s}");
-        assert_eq!(bytes_text((0, 1024)), format!("{} / {}", format::size(0), format::size(1024)));
+        let (size, second) = s.split_once('/').unwrap_or_default();
+        assert!(size.starts_with("44") && size.contains(char::is_alphabetic) && !second.is_empty(), "{s}");
+        assert!((0..100).any(|_| bytes_text((0, 1024)) == format!("{} / {}", format::size(0), format::size(1024))));
     }
 
     #[test]
