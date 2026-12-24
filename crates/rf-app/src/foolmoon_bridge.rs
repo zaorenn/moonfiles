@@ -293,6 +293,7 @@ pub fn init(main: bool, cx: &mut App) {
     let settings = own.map(|dir| shared::watch_in(&dir, &["settings.toml"], move |_| drop(said.unbounded_send(News::Settings))));
     crate::installer::read_note();
     MAIN.store(main, Ordering::Relaxed);
+    crate::settings::calm(foolmoon_core::Theme::calm());
     if main {
         // (a copy that is tried out does it in a shared folder of its own)
         if !apart() || std::env::var_os("FOOLMOON_SHARED").is_some() {
@@ -308,6 +309,8 @@ pub fn init(main: bool, cx: &mut App) {
         while let Some(news) = rx.next().await {
             let _ = cx.update(|cx| match news {
                 News::Look => {
+                    crate::settings::calm(foolmoon_core::Theme::calm());
+                    cx.set_reduce_motion(!crate::settings::animations());
                     if read_look() {
                         crate::settings::look_changed(cx);
                     }

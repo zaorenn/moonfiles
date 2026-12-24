@@ -1,0 +1,560 @@
+//! Earlier versions of files: in the folders the user chose, every file that changed is copied aside once it is at rest, so an
+//! older state can be looked at and brought back. Windows has this only where shadow copies are on, which they seldom are.
+//!
+//! In the data folder: `versions\folders.json` (what is kept), `versions\index\<key>.json` (one file's states, oldest first) and
+//! `versions\objects\ab\<hash>` (the contents, each once however often it occurs). A state is found by its hash, and what is
+//! brought back is checked against it. With no folder chosen there is no watcher and no thread.
+//!
+//! Kept: every state of the last day, one an hour for a week, one a day for 90 days, and always the latest. Never more than
+//! [`MOST_BYTES`] in all: the oldest go first.
+
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use parking_lot::Mutex;
+use serde::{Deserialize, Serialize};
+
+use crate::tree_watch::{TreeWatch, watch_tree};
+
+pub const MOST_BYTES: u64 = 2 << 30;
+/// A file larger than this is not kept.
+pub const LARGEST: u64 = 50 << 20;
+/// A folder with more files than this is not taken: it is a place, not somebody's work.
+pub const MOST_FILES: usize = 20_000;
+const SETTLE: Duration = Duration::from_secs(3);
+const DAY: i64 = 24 * 3600 * 1000;
+/// Folders that are made by programs, and made again by them.
+const NOT_WORK: &[&str] = &["node_modules", "target", ".git", ".svn", ".hg", "$recycle.bin", "system volume information", "__pycache__", ".venv", ".cache"];
+
+/// One state of a file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Version {
+    /// When the file was changed to it (ms since 1970).
+    pub at: i64,
+    pub size: u64,
+    pub hash: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct Index {
+    path: PathBuf,
+    list: Vec<Version>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Refused {
+    /// A drive, Windows' own folders, or one already inside a kept one.
+    Place,
+    /// Too many files, or more than a quarter of the room there is for all.
+    Big,
+    Failed(String),
+}
+
+/// The store in one folder.
+#[derive(Clone, Debug)]
+pub struct Store(PathBuf);
+
+fn key(p: &Path) -> String {
+    p.to_string_lossy().replace('/', "\\").trim_end_matches('\\').to_lowercase()
+}
+
+fn inside(p: &str, dir: &str) -> bool {
+    p == dir || p.strip_prefix(dir).is_some_and(|r| r.starts_with('\\'))
+}
+
+fn ms(t: SystemTime) -> i64 {
+    t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
+}
+
+/// Whether a file is of the kind that is kept: not a program's scratch file, not in a folder that is made by a tool.
+fn wanted(p: &Path) -> bool {
+    let name = p.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let scratch = name.is_empty() || name.starts_with("~$") || name.starts_with('~') || name.starts_with(".~") || [".tmp", ".temp", ".swp", ".crdownload", ".part", ".hdpart", ".lock"].iter().any(|e| name.ends_with(e));
+    !scratch && !p.components().any(|c| NOT_WORK.contains(&c.as_os_str().to_string_lossy().to_lowercase().as_str()))
+}
+
+/// The size and change time of an ordinary file on this disk; None for a folder, a link, or one that is only in the cloud (reading
+/// it would fetch it).
+fn plain(p: &Path) -> Option<(u64, i64)> {
+    use std::os::windows::fs::MetadataExt;
+    const REPARSE: u32 = 0x400;
+    const OFFLINE: u32 = 0x1000 | 0x40000 | 0x400000;
+    let m = std::fs::symlink_metadata(p).ok()?;
+    let a = m.file_attributes();
+    // (a file OneDrive has here is a reparse point too, but it is not a symlink and is not away)
+    let away = a & OFFLINE != 0 || (a & REPARSE != 0 && m.file_type().is_symlink());
+    (m.is_file() && !away).then(|| (m.len(), ms(m.modified().unwrap_or(UNIX_EPOCH))))
+}
+
+fn write_whole(to: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(d) = to.parent() {
+        std::fs::create_dir_all(d)?;
+    }
+    let tmp = to.with_extension(format!("{}.new", std::process::id()));
+    std::fs::write(&tmp, bytes)?;
+    std::fs::rename(&tmp, to).inspect_err(|_| {
+        let _ = std::fs::remove_file(&tmp);
+    })
+}
+
+/// What stays of a file's states (oldest first): thinner the older they are, the latest always.
+pub fn thin(list: &[Version], now: i64) -> Vec<Version> {
+    let mut seen = HashSet::new();
+    let mut out: Vec<Version> = list
+        .iter()
+        .enumerate()
+        .rev()
+        .filter(|(i, v)| {
+            let age = now - v.at;
+            let last = i + 1 == list.len();
+            let slot = match age {
+                a if a <= DAY => return true,
+                a if a <= 7 * DAY => (1, v.at / (3600 * 1000)),
+                a if a <= 90 * DAY => (2, v.at / DAY),
+                _ => return last,
+            };
+            seen.insert(slot) || last
+        })
+        .map(|(_, v)| v.clone())
+        .collect();
+    out.reverse();
+    out
+}
+
+impl Store {
+    pub fn at(dir: &Path) -> Store {
+        Store(dir.join("versions"))
+    }
+    fn index_file(&self, p: &Path) -> PathBuf {
+        self.0.join("index").join(format!("{}.json", &blake3::hash(key(p).as_bytes()).to_hex()[..32]))
+    }
+    fn object(&self, hash: &str) -> PathBuf {
+        self.0.join("objects").join(hash.get(..2).unwrap_or("__")).join(hash)
+    }
+    fn index(&self, p: &Path) -> Index {
+        std::fs::read(self.index_file(p)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_else(|| Index { path: p.to_path_buf(), list: vec![] })
+    }
+    fn keep_index(&self, i: &Index) -> std::io::Result<()> {
+        write_whole(&self.index_file(&i.path), &serde_json::to_vec(i)?)
+    }
+
+    pub fn folders(&self) -> Vec<PathBuf> {
+        std::fs::read(self.0.join("folders.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    }
+    /// The chosen folder this path is in (or is).
+    pub fn covered(&self, p: &Path) -> Option<PathBuf> {
+        let k = key(p);
+        self.folders().into_iter().find(|f| inside(&k, &key(f)))
+    }
+
+    /// Starts keeping a folder; every file in it is copied aside once, as it is now.
+    pub fn add(&self, dir: &Path) -> Result<(), Refused> {
+        let k = key(dir);
+        let own = |v: &str| std::env::var_os(v).is_some_and(|d| inside(&k, &key(Path::new(&d))));
+        let home = std::env::var_os("USERPROFILE").is_some_and(|d| inside(&key(Path::new(&d)), &k));
+        if dir.parent().is_none() || !dir.is_dir() || home || own("SystemRoot") || own("ProgramFiles") || own("ProgramFiles(x86)") || own("ProgramData") || inside(&key(&self.0), &k) || self.covered(dir).is_some() {
+            return Err(Refused::Place);
+        }
+        let mut files = vec![];
+        let mut bytes = 0;
+        if !walk(dir, &mut |p, size| {
+            bytes += size;
+            files.push(p.to_path_buf());
+            files.len() <= MOST_FILES && bytes <= MOST_BYTES / 4
+        }) {
+            return Err(Refused::Big);
+        }
+        for f in &files {
+            // (one that is in use now is kept at its next change)
+            let _ = self.note(f);
+        }
+        let mut l = self.folders();
+        l.retain(|f| !inside(&key(f), &k));
+        l.push(dir.to_path_buf());
+        self.keep_folders(&l).map_err(|e| Refused::Failed(e.to_string()))
+    }
+    /// Stops keeping a folder. What was kept until now stays, and goes with its age.
+    pub fn leave(&self, dir: &Path) -> std::io::Result<()> {
+        let mut l = self.folders();
+        l.retain(|f| key(f) != key(dir));
+        self.keep_folders(&l)
+    }
+    fn keep_folders(&self, l: &[PathBuf]) -> std::io::Result<()> {
+        write_whole(&self.0.join("folders.json"), &serde_json::to_vec_pretty(l)?)
+    }
+
+    /// Keeps a file's present state, when it is a new one. An error means: in use, look again.
+    pub fn note(&self, p: &Path) -> std::io::Result<bool> {
+        if !wanted(p) || inside(&key(p), &key(&self.0)) {
+            return Ok(false);
+        }
+        let Some((size, at)) = plain(p).filter(|(s, _)| *s <= LARGEST) else { return Ok(false) };
+        let mut i = self.index(p);
+        if i.list.last().is_some_and(|v| v.size == size && v.at == at) {
+            return Ok(false);
+        }
+        let bytes = std::fs::read(p)?;
+        // changed again while it was read: the next look has it whole
+        if plain(p) != Some((bytes.len() as u64, at)) {
+            return Err(std::io::ErrorKind::WouldBlock.into());
+        }
+        let hash = blake3::hash(&bytes).to_hex().to_string();
+        if let Some(v) = i.list.last_mut().filter(|v| v.hash == hash) {
+            v.at = at;
+            self.keep_index(&i)?;
+            return Ok(false);
+        }
+        let o = self.object(&hash);
+        if !o.is_file() {
+            write_whole(&o, &bytes)?;
+        }
+        i.path = p.to_path_buf();
+        i.list.push(Version { at, size, hash });
+        i.list = thin(&i.list, ms(SystemTime::now()));
+        self.keep_index(&i)?;
+        Ok(true)
+    }
+
+    /// A file's earlier states, the latest first, without the one it is in now.
+    pub fn earlier(&self, p: &Path) -> Vec<Version> {
+        let mut l = self.index(p).list;
+        if let (Some(now), Some(v)) = (plain(p), l.last())
+            && now == (v.size, v.at)
+        {
+            l.pop();
+        }
+        l.reverse();
+        l
+    }
+
+    fn bytes(&self, v: &Version) -> std::io::Result<Vec<u8>> {
+        let b = std::fs::read(self.object(&v.hash))?;
+        if blake3::hash(&b).to_hex().as_str() == v.hash { Ok(b) } else { Err(std::io::ErrorKind::InvalidData.into()) }
+    }
+
+    /// Brings a state back. What the file is now is kept first, so this can be taken back as well.
+    pub fn restore(&self, p: &Path, v: &Version) -> std::io::Result<()> {
+        let bytes = self.bytes(v)?;
+        if plain(p).is_some() {
+            if plain(p).is_some_and(|(s, _)| s > LARGEST) {
+                return Err(std::io::ErrorKind::FileTooLarge.into());
+            }
+            self.note(p)?;
+        }
+        // into the file that is there, so its rights and everything else about it stay
+        std::fs::write(p, bytes)?;
+        let _ = self.note(p);
+        Ok(())
+    }
+
+    /// A copy of a state to look at, read-only so that nobody works on it by mistake.
+    pub fn copy_out(&self, p: &Path, v: &Version, label: &str) -> std::io::Result<PathBuf> {
+        let bytes = self.bytes(v)?;
+        let stem = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let ext = p.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
+        let label: String = label.chars().map(|c| if matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { '.' } else { c }).collect();
+        let to = std::env::temp_dir().join("MoonFiles").join(&v.hash[..12]).join(format!("{stem} ({label}){ext}"));
+        if to.is_file() {
+            return Ok(to);
+        }
+        write_whole(&to, &bytes)?;
+        let mut a = std::fs::metadata(&to)?.permissions();
+        a.set_readonly(true);
+        std::fs::set_permissions(&to, a)?;
+        Ok(to)
+    }
+
+    /// Thins every file's states, holds the whole to `most` bytes (the oldest states go first, a file's latest never) and takes
+    /// away what no file has any more.
+    pub fn sweep(&self, now: i64, most: u64) {
+        let Ok(dir) = std::fs::read_dir(self.0.join("index")) else { return };
+        let mut all: Vec<(Index, bool)> = vec![];
+        for e in dir.flatten() {
+            let Some(i) = std::fs::read(e.path()).ok().and_then(|b| serde_json::from_slice::<Index>(&b).ok()) else { continue };
+            // a file gone for 90 days is forgotten
+            if !i.path.exists() && i.list.last().is_none_or(|v| now - v.at > 90 * DAY) {
+                let _ = std::fs::remove_file(e.path());
+                continue;
+            }
+            let list = thin(&i.list, now);
+            let changed = list.len() != i.list.len();
+            all.push((Index { path: i.path, list }, changed));
+        }
+        let mut uses: HashMap<String, (u64, u32)> = HashMap::new();
+        for v in all.iter().flat_map(|(i, _)| &i.list) {
+            uses.entry(v.hash.clone()).or_insert((v.size, 0)).1 += 1;
+        }
+        let mut total: u64 = uses.values().map(|u| u.0).sum();
+        if total > most {
+            let mut old: Vec<(i64, usize, String)> = all.iter().enumerate().flat_map(|(n, (i, _))| i.list[..i.list.len().saturating_sub(1)].iter().map(move |v| (v.at, n, v.hash.clone()))).collect();
+            old.sort();
+            for (at, n, hash) in old {
+                if total <= most {
+                    break;
+                }
+                let (i, changed) = &mut all[n];
+                i.list.retain(|v| !(v.at == at && v.hash == hash));
+                *changed = true;
+                if let Some(u) = uses.get_mut(&hash) {
+                    u.1 -= 1;
+                    if u.1 == 0 {
+                        total -= u.0;
+                    }
+                }
+            }
+        }
+        for (i, _) in all.iter().filter(|(_, c)| *c) {
+            let _ = self.keep_index(i);
+        }
+        for d in std::fs::read_dir(self.0.join("objects")).into_iter().flatten().flatten() {
+            for o in std::fs::read_dir(d.path()).into_iter().flatten().flatten() {
+                let name = o.file_name().to_string_lossy().into_owned();
+                // (one written a moment ago may belong to an index that is not written yet)
+                let fresh = o.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|e| e < Duration::from_secs(60)));
+                if uses.get(&name).is_none_or(|u| u.1 == 0) && !fresh {
+                    let _ = std::fs::remove_file(o.path());
+                }
+            }
+        }
+    }
+}
+
+/// Every file to keep under `dir`, until `f` says stop; false when it did.
+fn walk(dir: &Path, f: &mut dyn FnMut(&Path, u64) -> bool) -> bool {
+    let mut todo = vec![dir.to_path_buf()];
+    while let Some(d) = todo.pop() {
+        for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+            let p = e.path();
+            let Ok(t) = e.file_type() else { continue };
+            if !wanted(&p) || t.is_symlink() {
+                continue;
+            }
+            if t.is_dir() {
+                todo.push(p);
+            } else if let Some((size, _)) = plain(&p).filter(|(s, _)| *s <= LARGEST)
+                && !f(&p, size)
+            {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/* ---------- the watch ---------- */
+
+enum Job {
+    Look(Vec<PathBuf>),
+    All(PathBuf),
+    End,
+}
+
+struct Running {
+    folders: Vec<PathBuf>,
+    _watches: Vec<TreeWatch>,
+    tx: Sender<Job>,
+}
+
+static RUNNING: Mutex<Option<Running>> = Mutex::new(None);
+
+/// Follows the folders chosen now: called at the start and whenever they changed.
+pub fn follow(store: &Store) {
+    let want: Vec<PathBuf> = store.folders().into_iter().filter(|f| f.is_dir()).collect();
+    let mut r = RUNNING.lock();
+    if r.as_ref().map(|r| &r.folders).is_some_and(|f| *f == want) || (r.is_none() && want.is_empty()) {
+        return;
+    }
+    if let Some(old) = r.take() {
+        let _ = old.tx.send(Job::End);
+    }
+    if want.is_empty() {
+        return;
+    }
+    let (tx, rx) = channel();
+    let mut watches = vec![];
+    for f in &want {
+        let (t, dir) = (Mutex::new(tx.clone()), f.clone());
+        match watch_tree(f, SETTLE, move |c| {
+            let _ = t.lock().send(if c.rescan { Job::All(dir.clone()) } else { Job::Look(c.paths) });
+        }) {
+            Ok(w) => watches.push(w),
+            Err(e) => log::warn!("versions: cannot watch {}: {e:#}", f.display()),
+        }
+        // what changed while nobody looked
+        let _ = tx.send(Job::All(f.clone()));
+    }
+    let s = store.clone();
+    let _ = std::thread::Builder::new().name("rf-versions".into()).spawn(move || work(&s, &rx));
+    *r = Some(Running { folders: want, _watches: watches, tx });
+}
+
+fn work(s: &Store, rx: &Receiver<Job>) {
+    const AGAIN: Duration = Duration::from_secs(5);
+    const TRIES: u8 = 24;
+    s.sweep(ms(SystemTime::now()), MOST_BYTES);
+    let mut swept = Instant::now();
+    // files that were in use
+    let mut later: HashMap<PathBuf, u8> = HashMap::new();
+    loop {
+        let job = if later.is_empty() { rx.recv().map_err(|_| RecvTimeoutError::Disconnected) } else { rx.recv_timeout(AGAIN) };
+        let mut look = |p: &Path, tries: u8, later: &mut HashMap<PathBuf, u8>| {
+            if s.note(p).is_err() && tries < TRIES && p.is_file() {
+                later.insert(p.to_path_buf(), tries + 1);
+            }
+        };
+        match job {
+            Ok(Job::Look(l)) => l.iter().for_each(|p| look(p, 0, &mut later)),
+            Ok(Job::All(d)) => {
+                walk(&d, &mut |p, _| {
+                    look(p, 0, &mut later);
+                    true
+                });
+            }
+            Err(RecvTimeoutError::Timeout) => std::mem::take(&mut later).into_iter().for_each(|(p, n)| look(&p, n, &mut later)),
+            Ok(Job::End) | Err(RecvTimeoutError::Disconnected) => return,
+        }
+        if swept.elapsed() > Duration::from_secs(6 * 3600) {
+            swept = Instant::now();
+            s.sweep(ms(SystemTime::now()), MOST_BYTES);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn place(name: &str) -> (PathBuf, Store) {
+        let d = std::env::temp_dir().join(format!("mf-versions-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("work")).unwrap();
+        (d.join("work"), Store::at(&d.join("data")))
+    }
+    fn put(p: &Path, text: &str, at: i64) {
+        std::fs::write(p, text).unwrap();
+        std::fs::File::options().write(true).open(p).unwrap().set_modified(UNIX_EPOCH + Duration::from_millis(at as u64)).unwrap();
+    }
+
+    #[test]
+    fn an_earlier_state_comes_back_and_that_can_be_taken_back_too() {
+        let (w, s) = place("back");
+        let f = w.join("Rapor.txt");
+        let now = ms(SystemTime::now());
+        put(&f, "bir", now - 9000);
+        s.add(&w).unwrap();
+        assert!(s.earlier(&f).is_empty(), "as it is now is no earlier state");
+        put(&f, "iki", now - 6000);
+        assert!(s.note(&f).unwrap());
+        put(&f, "üç", now - 3000);
+        s.note(&f).unwrap();
+        assert!(!s.note(&f).unwrap(), "nothing new");
+        let l = s.earlier(&f);
+        assert_eq!(l.iter().map(|v| s.bytes(v).unwrap()).collect::<Vec<_>>(), [b"iki".to_vec(), b"bir".to_vec()]);
+        // changed since the last look, and brought back all the same: that state is not lost
+        put(&f, "dört", now - 1000);
+        s.restore(&f, &l[1]).unwrap();
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "bir");
+        assert_eq!(s.bytes(&s.earlier(&f)[0]).unwrap(), "dört".as_bytes());
+        // the same whatever its case
+        assert_eq!(s.earlier(&w.join("RAPOR.TXT")).len(), s.earlier(&f).len());
+        // a deleted file comes back as well
+        std::fs::remove_file(&f).unwrap();
+        s.restore(&f, &s.earlier(&f)[0].clone()).unwrap();
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "bir");
+        let c = s.copy_out(&f, &l[0], "24.12.2026 11:20").unwrap();
+        assert!(c.ends_with("Rapor (24.12.2026 11.20).txt") && c.metadata().unwrap().permissions().readonly());
+        let _ = std::fs::remove_dir_all(w.parent().unwrap());
+    }
+
+    #[test]
+    fn a_damaged_copy_is_never_put_back() {
+        let (w, s) = place("bad");
+        let f = w.join("a.txt");
+        put(&f, "one", 1_000_000);
+        s.note(&f).unwrap();
+        put(&f, "two", 2_000_000);
+        s.note(&f).unwrap();
+        let v = s.index(&f).list[0].clone();
+        std::fs::write(s.object(&v.hash), "zzz").unwrap();
+        assert!(s.restore(&f, &v).is_err());
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "two");
+        let _ = std::fs::remove_dir_all(w.parent().unwrap());
+    }
+
+    #[test]
+    fn scratch_files_tools_folders_and_places_are_left_out() {
+        let (w, s) = place("out");
+        for n in ["~$Rapor.docx", "x.tmp", "film.part"] {
+            assert!(!wanted(&w.join(n)), "{n}");
+        }
+        assert!(!wanted(&w.join("node_modules").join("a.js")) && wanted(&w.join("a.js")));
+        for p in ["C:\\", &std::env::var("USERPROFILE").unwrap(), &std::env::var("SystemRoot").unwrap()] {
+            assert_eq!(s.add(Path::new(p)), Err(Refused::Place), "{p}");
+        }
+        s.add(&w).unwrap();
+        let sub = w.join("alt");
+        std::fs::create_dir_all(&sub).unwrap();
+        assert_eq!(s.add(&sub), Err(Refused::Place), "it is kept already");
+        assert_eq!(s.covered(&sub.join("x.txt")), Some(w.clone()));
+        assert_eq!(s.covered(&w.with_file_name("work2")), None);
+        s.leave(&w).unwrap();
+        assert_eq!(s.covered(&w), None);
+        let _ = std::fs::remove_dir_all(w.parent().unwrap());
+    }
+
+    #[test]
+    fn states_get_thinner_with_age_and_the_latest_stays() {
+        let now = 1_000 * DAY + 5 * 3600 * 1000;
+        let v = |at| Version { at, size: 1, hash: at.to_string() };
+        let hour = 3600 * 1000;
+        let mut l = vec![v(now - 200 * DAY)];
+        l.extend((0..4).map(|i| v(now - 30 * DAY + i * 60_000)));
+        l.extend((0..4).map(|i| v(now - 3 * DAY + i * 60_000)));
+        l.push(v(now - 3 * DAY + 2 * hour));
+        l.extend((0..5).map(|i| v(now - hour + i)));
+        let t = thin(&l, now);
+        assert_eq!(t.len(), 1 + 2 + 5);
+        assert_eq!(t[0].at, now - 30 * DAY + 3 * 60_000, "the last of that day");
+        assert_eq!(thin(&[v(now - 500 * DAY)], now).len(), 1);
+    }
+
+    #[test]
+    fn the_whole_stays_within_its_room() {
+        let (w, s) = place("room");
+        let now = ms(SystemTime::now());
+        for i in 0..6 {
+            put(&w.join("a.bin"), &i.to_string().repeat(1000), now - 60_000 + i * 1000);
+            s.note(&w.join("a.bin")).unwrap();
+        }
+        s.sweep(now, 3500);
+        let l = s.index(&w.join("a.bin")).list;
+        assert_eq!(l.len(), 3);
+        assert_eq!(s.bytes(&l[2]).unwrap()[0], b'5');
+        let _ = std::fs::remove_dir_all(w.parent().unwrap());
+    }
+
+    #[test]
+    fn a_change_is_kept_by_itself_also_when_a_program_saves_by_renaming() {
+        let (w, s) = place("watch");
+        let f = w.join("not.txt");
+        std::fs::write(&f, "ilk").unwrap();
+        s.add(&w).unwrap();
+        follow(&s);
+        std::thread::sleep(Duration::from_millis(400));
+        std::fs::write(w.join("not.new"), "ikinci").unwrap();
+        std::fs::rename(w.join("not.new"), &f).unwrap();
+        let t = Instant::now();
+        while s.earlier(&f).is_empty() && t.elapsed() < Duration::from_secs(20) {
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        let l = s.earlier(&f);
+        assert_eq!(l.len(), 1);
+        assert_eq!(s.bytes(&l[0]).unwrap(), b"ilk");
+        s.leave(&w).unwrap();
+        follow(&s);
+        assert!(RUNNING.lock().is_none());
+        let _ = std::fs::remove_dir_all(w.parent().unwrap());
+    }
+}

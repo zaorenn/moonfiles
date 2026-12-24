@@ -533,6 +533,12 @@ pub(crate) fn activate_main_services(cx: &mut App) {
     shell::keylayer::watch_main(cx);
     // the folder organizer's watchers (only if a rule runs by itself); not in helper processes
     organizer::init(cx);
+    // the folders whose files are kept as they were (nothing runs while there is none)
+    let _ = std::thread::Builder::new().name("rf-versions-start".into()).spawn(|| {
+        if let Some(s) = versions_store() {
+            rf_win::versions::follow(&s);
+        }
+    });
     // Ferry (off until the user turns it on): only the main process listens
     ferry::init(cx);
     cx.background_spawn(async { crate::admin_helper::check_version() }).detach();
@@ -1723,4 +1729,13 @@ fn shell_restart_cli(rest: Vec<String>) -> i32 {
         }
     }
     if rf_win::single_instance::send_to(dock::control::APP, "restart") { 0 } else { 1 }
+}
+
+/// Where the earlier states of files are kept (rf_win::versions).
+pub(crate) fn versions_store() -> Option<rf_win::versions::Store> {
+    // (a test must not look into the user's own)
+    if cfg!(test) {
+        return None;
+    }
+    settings::local_data_dir().map(|d| rf_win::versions::Store::at(&d))
 }

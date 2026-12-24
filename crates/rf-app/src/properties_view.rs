@@ -258,6 +258,7 @@ enum Page {
     Compat,
     Security,
     Details,
+    Versions,
     Signatures,
     Sharing,
     Customize,
@@ -363,6 +364,9 @@ struct Loaded {
     blocked: bool,
     /// Named data streams (NTFS alternate data streams): (name, bytes).
     streams: Vec<(String, u64)>,
+    /// The kept folder the item is in (or is), and a file's earlier states.
+    kept: Option<PathBuf>,
+    earlier: Vec<rf_win::versions::Version>,
     /// The volume can compress / encrypt.
     caps: (bool, bool),
     drive: Option<rf_win::drives::Drive>,
@@ -410,6 +414,11 @@ pub struct PropsView {
     /// Named data streams (NTFS alternate data streams): (name, bytes).
     streams: Vec<(String, u64)>,
     unblock: bool,
+    /// See [`Loaded`]; `earlier_note` is what the last press on that page did.
+    kept: Option<PathBuf>,
+    earlier: Vec<rf_win::versions::Version>,
+    earlier_note: Option<String>,
+    earlier_busy: bool,
     drive: Option<rf_win::drives::Drive>,
     share: Option<String>,
     pe: Option<rf_win::pe::PeInfo>,
@@ -533,6 +542,10 @@ impl PropsView {
             advanced_open: false,
             recurse: false,
             blocked: false,
+            kept: None,
+            earlier: Vec::new(),
+            earlier_note: None,
+            earlier_busy: false,
             streams: Vec::new(),
             unblock: false,
             drive: None,
@@ -586,6 +599,8 @@ impl PropsView {
                 let l = task.await;
                 let _ = this.update_in(cx, |v, window, cx| {
                     v.blocked = l.blocked;
+                    v.kept = l.kept;
+                    v.earlier = l.earlier;
                     v.streams = l.streams;
                     v.caps = l.caps;
                     v.drive = l.drive;
@@ -1173,6 +1188,10 @@ impl PropsView {
         if !info.is_dir {
             pages.push((Page::Details, t!("Ayrıntılar")));
         }
+        // (a drive, and what is on the network, has no page: nothing is kept of them)
+        if self.drive.is_none() && !is_root(path) && !path.to_string_lossy().starts_with(r"\\") {
+            pages.push((Page::Versions, t!("Eski hâller")));
+        }
         if self.signatures.is_some() {
             pages.push((Page::Signatures, t!("Dijital imzalar")));
         }
@@ -1301,6 +1320,120 @@ impl PropsView {
                 .when(self.in_archive(), |d| d.hidden()).on_click(cx.listener(|v, _, _, _| v.windows_properties()))
                 .into_any_element(),
         );
+        out
+    }
+
+    /// Does something with the kept states off the UI thread, then reads them anew and says what came of it.
+    fn with_versions(&mut self, job: impl FnOnce(&rf_win::versions::Store) -> Result<String, String> + Send + 'static, cx: &mut Context<Self>) {
+        let (Some(store), Some(path)) = (crate::versions_store(), self.single().map(Path::to_path_buf)) else { return };
+        if self.earlier_busy {
+            return;
+        }
+        self.earlier_busy = true;
+        self.earlier_note = None;
+        let task = cx.background_spawn(async move {
+            let said = job(&store).unwrap_or_else(|e| e);
+            rf_win::versions::follow(&store);
+            (said, store.covered(&path), if path.is_dir() { Vec::new() } else { store.earlier(&path) })
+        });
+        cx.spawn(async move |this, cx| {
+            let (said, kept, earlier) = task.await;
+            let _ = this.update(cx, |v, cx| {
+                v.earlier_busy = false;
+                v.earlier_note = (!said.is_empty()).then_some(said);
+                (v.kept, v.earlier) = (kept, earlier);
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// The states a file was in before (rf_win::versions), and which folder they are kept for.
+    fn render_versions(&self, p: &Palette, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let Some(path) = self.single().map(Path::to_path_buf) else { return Vec::new() };
+        let mut out = Vec::new();
+        let folder = if self.is_dir() { Some(path.clone()) } else { path.parent().map(Path::to_path_buf) };
+        let mut rows = vec![match &self.kept {
+            Some(k) => row(p, t!("Saklanan klasör"), breakable(&k.to_string_lossy())),
+            None => note(p, t!("Bu klasördeki dosyaların eski hâlleri saklanmıyor. Saklarsanız, bir dosya her değiştiğinde önceki hâli bir kenara konur ve buradan geri getirilebilir.")),
+        }];
+        let busy = self.earlier_busy;
+        rows.push(match (&self.kept, folder) {
+            (Some(k), _) => {
+                let k = k.clone();
+                link_button(p, "versions-off", L::X, t!("Saklamayı bırak"))
+                    .py_1()
+                    .on_click(cx.listener(move |v, _, _, cx| {
+                        let k = k.clone();
+                        v.with_versions(move |s| s.leave(&k).map(|_| String::new()).map_err(|e| e.to_string()), cx)
+                    }))
+                    .into_any_element()
+            }
+            (None, Some(f)) => link_button(p, "versions-on", L::Check, if busy { t!("Dosyalara bakılıyor…") } else { t!("Bu klasörün eski hâllerini sakla") })
+                .py_1()
+                .on_click(cx.listener(move |v, _, _, cx| {
+                    let f = f.clone();
+                    v.with_versions(
+                        move |s| match s.add(&f) {
+                            Ok(()) => Ok(String::new()),
+                            Err(rf_win::versions::Refused::Big) => Err(t!("Bu klasör çok büyük. İçindeki daha küçük bir klasörü seçin.").to_string()),
+                            Err(rf_win::versions::Refused::Place) => Err(t!("Bir sürücü, kullanıcı klasörünün tamamı ya da Windows'un klasörleri seçilemez. İçindeki bir klasörü seçin.").to_string()),
+                            Err(rf_win::versions::Refused::Failed(e)) => Err(e),
+                        },
+                        cx,
+                    )
+                }))
+                .into_any_element(),
+            _ => div().into_any_element(),
+        });
+        out.push(card(p, rows));
+        if !self.is_dir() {
+            let mut list: Vec<AnyElement> = self
+                .earlier
+                .iter()
+                .take(200)
+                .enumerate()
+                .map(|(n, ver)| {
+                    let when = format::datetime_full(ver.at);
+                    let (open, back) = ((path.clone(), ver.clone(), when.clone()), (path.clone(), ver.clone()));
+                    let said = format!("{} {when}", t!("Geri getirildi:"));
+                    h_flex()
+                        .gap_3()
+                        .py(px(6.))
+                        .items_center()
+                        .text_sm()
+                        .child(div().flex_1().min_w_0().child(when))
+                        .child(div().text_color(p.text_secondary).child(format::size(ver.size)))
+                        .child(link_button(p, "ver-open", L::ExternalLink, t!("Aç")).id(("ver-open", n)).on_click(cx.listener(move |v, _, _, cx| {
+                            let (path, ver, when) = open.clone();
+                            v.with_versions(
+                                move |s| {
+                                    let to = s.copy_out(&path, &ver, &when).map_err(|e| e.to_string())?;
+                                    rf_win::sta::run(move |_| {
+                                        let _ = rf_win::shell::open(&to);
+                                    });
+                                    Ok(String::new())
+                                },
+                                cx,
+                            )
+                        })))
+                        .child(link_button(p, "ver-back", L::RotateCcw, t!("Geri getir")).id(("ver-back", n)).on_click(cx.listener(move |v, _, _, cx| {
+                            let ((path, ver), said) = (back.clone(), said.clone());
+                            v.with_versions(move |s| s.restore(&path, &ver).map(|_| said).map_err(|e| e.to_string()), cx)
+                        })))
+                        .into_any_element()
+                })
+                .collect();
+            if list.is_empty() {
+                list.push(note(p, t!("Henüz eski bir hâl yok.")));
+            }
+            out.push(card(p, list));
+            out.push(note(p, t!("Geri getirirken dosyanın şu anki hâli de saklanır, yani bu da geri alınabilir. Son günün her hâli, bir haftanın saatlik, 90 günün günlük hâlleri tutulur; toplam 2 GB'ı geçmez.")));
+        }
+        if let Some(e) = &self.earlier_note {
+            out.push(note(p, e));
+        }
         out
     }
 
@@ -1993,6 +2126,10 @@ fn load_one(p: &Path) -> Loaded {
     let is_file = info.as_ref().is_ok_and(|i| !i.is_dir);
     l.blocked = is_file && rf_win::fileinfo::zone_blocked(p);
     l.streams = rf_win::fileinfo::streams(p);
+    if let Some(s) = crate::versions_store() {
+        l.kept = s.covered(p);
+        l.earlier = if is_file { s.earlier(p) } else { Vec::new() };
+    }
     if is_file {
         l.desc = rf_win::props::editable(p);
     }
@@ -2394,6 +2531,7 @@ impl Render for PropsView {
             Page::Signatures => self.render_signatures(&p, cx),
             Page::Sharing => self.render_sharing(&p, cx),
             Page::Customize => self.render_customize(&p, cx),
+            Page::Versions => self.render_versions(&p, cx),
             Page::Hashes => self.hash.clone().map(|h| vec![card(&p, vec![div().py_2().child(h).into_any_element()])]).unwrap_or_default(),
         };
 

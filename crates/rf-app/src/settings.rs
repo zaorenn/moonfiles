@@ -2661,9 +2661,15 @@ pub fn animations() -> bool {
     match ANIM.load(Ordering::Relaxed) {
         x if x == AnimPref::On as u8 => true,
         x if x == AnimPref::Off as u8 => false,
-        _ => rf_win::sysparams::client_area_animation(),
+        _ => rf_win::sysparams::client_area_animation() && !CALM.load(Ordering::Relaxed),
     }
 }
+
+/// FoolMoon's Settings ask for less motion: "System" follows that too.
+pub fn calm(on: bool) {
+    CALM.store(on, Ordering::Relaxed);
+}
+static CALM: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Active folder navigation and tab content transition mode (opt-in; returns [`FolderAnimPref::Off`] whenever [`animations`] is off).
 pub fn folder_animations() -> FolderAnimPref {
