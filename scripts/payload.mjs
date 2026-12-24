@@ -12,4 +12,5 @@ for (const f of ['moonfiles.exe', 'peek.exe', 'moonfiles_core.dll', 'moonfiles_d
   copyFileSync(join(from, f), join(out, f));
 }
 copyFileSync('LICENSE', join(out, 'LICENSE.txt'));
+copyFileSync('NOTICE', join(out, 'NOTICE.txt'));
 execFileSync(process.execPath, ['crates/foolmoon-core/kit/notices.mjs', 'rf-body,rf-door,rf-dialog,rf-shellguard,rf-elevate', join(out, 'THIRD-PARTY-NOTICES.txt'), '--own', 'docs/notices.txt', '--allow', 'MPL-2.0'], { stdio: 'inherit' });

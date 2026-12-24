@@ -6675,7 +6675,7 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
         update_card(p),
         link_row(p, "gh-notes", L::ScrollText, t!("Sürüm notları"), None, |_, _| open_url(RELEASES_URL)),
         link_row(p, "gh-issue", L::MessageSquare, t!("Hata bildir ya da öneride bulun"), None, |_, _| open_url(ISSUES_URL)),
-        link_row(p, "gh-code", L::CodeXml, t!("Kaynak kodu"), Some("github.com/zaorenn/moonfiles · MIT"), |_, _| open_url(REPO_URL)),
+        link_row(p, "gh-code", L::CodeXml, t!("Kaynak kodu"), Some("zaorenn · github.com/zaorenn/moonfiles · AGPL-3.0"), |_, _| open_url(REPO_URL)),
         div()
             .px_1()
             .text_xs()

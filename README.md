@@ -48,7 +48,11 @@ New versions of rustyfiles come in through `scripts/rebrand.mjs`, which says how
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). MoonFiles grows out of [rustyfiles](https://github.com/gelenmedya/rustyfiles) by Özer Güzel (gelenmedya), MIT; the
+[AGPL-3.0-or-later](LICENSE), with the additional terms in [NOTICE](NOTICE): use it, change it and pass it on, also for money, but give the
+source of what you pass on or run for others under the same licence, say in it that it is based on MoonFiles by zaorenn, mark what you changed,
+and give it a name and a logo of your own.
+
+MoonFiles grows out of [rustyfiles](https://github.com/gelenmedya/rustyfiles) by Özer Güzel (gelenmedya), MIT; the
 copyright of that work stays with its author. The libraries it is built from, with their licences, are in `THIRD-PARTY-NOTICES.txt` beside the
 installed program.
 
@@ -80,5 +84,8 @@ güncellenir. FoolMoon olmadan da kendi temalarıyla aynı şekilde çalışır;
 **Kurulum:** FoolMoon → Uygulamalar ya da [Releases](https://github.com/zaorenn/moonfiles/releases) sayfasındaki kurucu. Yalnızca senin için
 kurulur, yönetici istemez; kaldırınca Windows'ta değiştirdiği her şeyi geri verir.
 
-**Lisans:** MIT. MoonFiles, Özer Güzel'in [rustyfiles](https://github.com/gelenmedya/rustyfiles) projesi (MIT) üzerine kuruludur; o işin telif hakkı
+**Lisans:** AGPL-3.0-or-later ve [NOTICE](NOTICE) dosyasındaki ek şartlar: kullanabilir, değiştirebilir ve dağıtabilirsin; dağıttığının kaynağını
+aynı lisansla verir, MoonFiles üzerine kurulu olduğunu yazar, değiştirdiğini belirtir ve kendi adını ve logonu kullanırsın.
+
+MoonFiles, Özer Güzel'in [rustyfiles](https://github.com/gelenmedya/rustyfiles) projesi (MIT) üzerine kuruludur; o işin telif hakkı
 kendisinindir. Kullanılan kitaplıklar ve lisansları kurulu programın yanındaki `THIRD-PARTY-NOTICES.txt` dosyasındadır.
