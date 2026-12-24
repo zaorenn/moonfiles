@@ -8,8 +8,8 @@
 - **Folders open at once.** A folder of 100 000 files is read and sorted off the interface thread; scrolling never waits for a disk.
 - **Archives are folders.** zip, 7z, rar, tar, iso: open them, look inside, copy out of them.
 - **Peek.** Space on a file shows it: pictures, video, sound, PDF, text and code, Markdown, fonts, e-mail, 3D models.
-- **Earlier versions of your files.** What you save in your own folders is kept as it was before, thinner the older it gets, within
-  2 GB on your own disk. Properties > Earlier versions brings one back or puts a copy beside it.
+- **Earlier versions of your files.** In the folders you choose, every file you change is kept as it was before, thinner the older it
+  gets, within 2 GB on your own disk. Properties > Earlier versions brings one back or puts a copy beside it.
 - **Search** over all drives from its own index. FoolMoon's launcher asks the same index, so nothing is indexed twice.
 - **Its settings are in FoolMoon too**: Settings > Apps changes them from there, at once while it runs and at its next start otherwise.
 - **Where the space goes.** A map of a drive, and the duplicates on it.
@@ -68,8 +68,8 @@ Windows için, Rust ile yazılmış, ekran kartıyla çizilen bir dosya yönetic
 - **Arşivler klasördür.** zip, 7z, rar, tar, iso: aç, içine bak, içinden kopyala.
 - **Peek.** Dosyanın üstünde boşluk tuşu onu gösterir: resim, video, ses, PDF, metin ve kod, Markdown, yazı tipi, e-posta, 3B model.
 - **Ayarları FoolMoon'da da var**: Ayarlar > Uygulamalar'dan değişir; uygulama açıksa hemen, kapalıysa bir sonraki açılışında uygulanır.
-- **Dosyalarının eski hâlleri.** Kendi klasörlerinde kaydettiğin dosyaların önceki hâli, eskidikçe seyrelerek, diskinde en çok 2 GB
-  içinde saklanır. Özellikler > Eski hâller birini geri getirir ya da yanına kopyasını koyar.
+- **Dosyalarının eski hâlleri.** Seçtiğin klasörlerde değiştirdiğin her dosyanın önceki hâli, eskidikçe seyrelerek, diskinde en
+  çok 2 GB içinde saklanır. Özellikler > Eski hâller birini geri getirir ya da yanına kopyasını koyar.
 - **Arama** bütün sürücülerde, kendi dizininden. FoolMoon'un arama çubuğu da aynı dizine sorar; hiçbir şey iki kez dizinlenmez.
 - **Yer nereye gitti?** Sürücünün haritası ve içindeki kopyalar.
 - **Yandaki bilgisayara gönder**: yerel ağdan, şifreli, bulutsuz.
