@@ -33,7 +33,31 @@ pub fn wish_name() -> String {
 pub fn init(cx: &mut App) {
     ON.store(true, Ordering::Relaxed);
     // (one that was made while MoonFiles was not running waits for nothing)
-    if prefs::wishes(ID).is_empty() { later(START, cx) } else { later(Duration::from_millis(600), cx) }
+    if !prefs::wishes(ID).is_empty() {
+        later(Duration::from_millis(600), cx);
+    } else if stamp().is_none_or(|s| marked().as_deref() != Some(&s)) || !foolmoon_core::shared::path(&prefs::sheet_name(ID)).is_file() {
+        later(START, cx);
+    }
+}
+
+/// What the sheet that is up was made from: this build, its language, the settings, and the day (a row may show what Windows has).
+/// While that is the same the pages are not built again at the start. WHY: it takes 20 MB that the program keeps (2026-12-24).
+fn stamp() -> Option<String> {
+    use std::hash::{DefaultHasher, Hash as _, Hasher as _};
+    let exe = std::env::current_exe().and_then(std::fs::metadata).ok()?;
+    let day = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs() / 86_400;
+    let mut h = DefaultHasher::new();
+    (exe.len(), exe.modified().ok(), env!("CARGO_PKG_VERSION"), crate::i18n::active().code(), day).hash(&mut h);
+    crate::settings::path().and_then(|p| std::fs::read(p).ok()).hash(&mut h);
+    Some(format!("{:016x}", h.finish()))
+}
+
+fn mark_file() -> Option<std::path::PathBuf> {
+    crate::settings::local_data_dir().map(|d| d.join("sheet.mark"))
+}
+
+fn marked() -> Option<String> {
+    std::fs::read_to_string(mark_file()?).ok()
 }
 
 /// The settings (or the words they are shown in) are others.
@@ -69,12 +93,17 @@ fn take(cx: &mut App) {
         carry_out(&seen, cx);
     }
     let began = Instant::now();
-    let sheet = sheet(cx);
+    let (made_from, sheet) = (stamp(), sheet(cx));
     log::debug!("settings for FoolMoon: {} rows in {:?}", sheet.pages.iter().map(|p| p.items.len()).sum::<usize>(), began.elapsed());
     cx.background_executor()
         .spawn(async move {
             if let Err(e) = prefs::show(&sheet).and_then(|()| prefs::settle(ID, &seen)) {
                 log::warn!("settings for FoolMoon: {e}");
+                return;
+            }
+            // (a setting that is not written yet comes with a change of its own, and that one marks it again)
+            if let (Some(file), Some(s)) = (mark_file(), made_from) {
+                let _ = std::fs::write(file, s);
             }
         })
         .detach();
