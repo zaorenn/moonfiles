@@ -3558,5 +3558,8 @@ pub const EN: &[(&str, &str)] = &[
     ("Windows Gezgini dolmak üzere", "Windows Explorer is nearly full"),
     ("Yenilenmezse bilgisayar donabilir. Yenilemek birkaç saniye sürer, açık klasörler geri gelir.", "If it is not restarted, the PC may freeze. It takes a few seconds, and open folders come back."),
     ("FoolMoon bu bilgisayarda çalışmıyor", "FoolMoon is not running on this PC"),
+    ("Notlar ve günlük: hızlı notlar ve belgeler bu bilgisayarda tutulur.", "Notes and a journal: quick notes and documents, kept on this PC."),
+    ("FoolMoon Launcher çalışırken hızlı arama (Alt+Space) ve web aramaları onun tarafından yönetilir. HyperSearch ayarlarını kullanmak için Launcher'ı kapatın.", "While FoolMoon Launcher runs, it handles the quick search (Alt+Space) and web searches. Close the launcher to use the HyperSearch settings."),
+    ("Launcher'ı Aç", "Open the launcher"),
 ];
 
