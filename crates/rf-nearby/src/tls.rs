@@ -108,9 +108,27 @@ pub fn peer_fingerprint(conn: &quinn::Connection) -> Option<String> {
 }
 
 /// The six-digit code both sides of a pairing show: drawn from the TLS session itself (RFC 5705 exporter), so a device in the middle,
-/// which has two different sessions, can't make the two screens agree.
-pub fn pairing_code(conn: &quinn::Connection) -> Option<String> {
+/// which has two different sessions, can't make the two screens agree; and from a secret of each side, which it cannot choose to its liking either
+/// (`transfer::agree`).
+pub fn pairing_code(conn: &quinn::Connection, asks: &[u8; 32], asked: &[u8; 32]) -> Option<String> {
+    let mut session = [0u8; 32];
+    conn.export_keying_material(&mut session, b"MoonFiles nearby pairing 2", b"").ok()?;
+    let mut h = blake3::Hasher::new_derive_key("MoonFiles nearby pairing code");
+    h.update(&session).update(asks).update(asked);
     let mut out = [0u8; 8];
-    conn.export_keying_material(&mut out, b"MoonFiles nearby pairing", b"").ok()?;
+    out.copy_from_slice(&h.finalize().as_bytes()[..8]);
     Some(format!("{:06}", u64::from_be_bytes(out) % 1_000_000))
+}
+
+pub fn secret() -> anyhow::Result<[u8; 32]> {
+    use ring::rand::SecureRandom as _;
+    let mut s = [0u8; 32];
+    ring::rand::SystemRandom::new().fill(&mut s).map_err(|_| anyhow::anyhow!("no random numbers"))?;
+    Ok(s)
+}
+/// Says nothing of the secret, and fits no other one.
+pub fn seal(secret: &[u8; 32]) -> String {
+    let mut h = blake3::Hasher::new_derive_key("MoonFiles nearby pairing seal");
+    h.update(secret);
+    h.finalize().to_hex().to_string()
 }

@@ -26,7 +26,10 @@ pub struct Hello {
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Purpose {
     Send { items: Vec<Item> },
+    /// Pairing as it was before [`Purpose::Meet`]; not taken any more.
     Pair,
+    /// Pairing: the seal of the asking side's secret (`transfer::agree`).
+    Meet { seal: String },
     /// A speed test: no file, no question; see `transfer::speed_serve`.
     Speed,
     /// Ay Köprüsü: one short word between paired devices (a phone and its PC); only from a trusted device, never asked. See
@@ -322,6 +325,16 @@ pub struct Outcome {
 pub struct SpeedReport {
     pub bytes: u64,
     pub micros: u64,
+}
+
+/// The asked side's answer to [`Purpose::Meet`], and then each side's secret, the asking one's first.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PairSeal {
+    pub seal: String,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PairSecret {
+    pub secret: [u8; 32],
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]

@@ -3,12 +3,12 @@
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use anyhow::{Context as _, anyhow, bail};
 
-use crate::proto::{self, Answer, BridgeMsg, Done, FileHeader, Hello, Item, Outcome, PairConfirm, Purpose, RemoteEvent, RemoteWord, SpeedReport};
+use crate::proto::{self, Answer, BridgeMsg, Done, FileHeader, Hello, Item, Outcome, PairConfirm, PairSeal, PairSecret, Purpose, RemoteEvent, RemoteWord, SpeedReport};
 use crate::{EstimateSource, Inner, Offer, SpeedResult, TransferResult, Visibility};
 
 /// Files sent at once, each on its own stream.
@@ -26,18 +26,19 @@ const SPEED_FROM_TRANSFER_MIN: u64 = 4 << 20;
 
 // ------------------------------------------------------------------------------------------------------------------------- sending
 
-/// The offer's items for `paths`: files as they are, folders walked (an empty folder is an item of its own). Blocking.
-pub fn collect(paths: &[PathBuf]) -> anyhow::Result<(Vec<Item>, Vec<Option<PathBuf>>)> {
+/// The offer's items for `paths`: files as they are, folders walked (an empty folder is an item of its own); given up as soon as `stop` says so. Blocking.
+fn collect(paths: &[PathBuf], stop: &dyn Fn() -> bool) -> anyhow::Result<(Vec<Item>, Vec<Option<PathBuf>>)> {
     let mut items = Vec::new();
     let mut sources = Vec::new();
     for p in paths {
         let name = p.file_name().ok_or_else(|| anyhow!("{} has no name", p.display()))?.to_string_lossy().to_string();
-        walk(p, &name, &mut items, &mut sources)?;
+        walk(p, &name, &mut items, &mut sources, stop)?;
     }
     Ok((items, sources))
 }
 
-fn walk(path: &Path, rel: &str, items: &mut Vec<Item>, sources: &mut Vec<Option<PathBuf>>) -> anyhow::Result<()> {
+fn walk(path: &Path, rel: &str, items: &mut Vec<Item>, sources: &mut Vec<Option<PathBuf>>, stop: &dyn Fn() -> bool) -> anyhow::Result<()> {
+    anyhow::ensure!(!stop(), "cancelled");
     use unicode_normalization::UnicodeNormalization as _;
     // (names go on the wire in NFC: macOS hands out NFD, the others expect NFC)
     let rel: String = rel.nfc().collect();
@@ -57,7 +58,7 @@ fn walk(path: &Path, rel: &str, items: &mut Vec<Item>, sources: &mut Vec<Option<
         }
         for c in children {
             let child_rel = format!("{rel}/{}", c.file_name().to_string_lossy());
-            walk(&c.path(), &child_rel, items, sources)?;
+            walk(&c.path(), &child_rel, items, sources, stop)?;
         }
     } else {
         items.push(Item { path: rel, size: meta.len(), mode: mode_of(&meta), mtime, ..Default::default() });
@@ -115,7 +116,8 @@ pub async fn send(inner: Arc<Inner>, tid: u64, addrs: Vec<SocketAddr>, peer_id: 
 }
 
 async fn send_inner(inner: &Arc<Inner>, tid: u64, addrs: &[SocketAddr], peer_id: &str, paths: Vec<PathBuf>) -> anyhow::Result<()> {
-    let (items, sources) = tokio::task::spawn_blocking(move || collect(&paths)).await??;
+    let ears = inner.clone();
+    let (items, sources) = tokio::task::spawn_blocking(move || collect(&paths, &|| ears.was_cancelled(tid))).await??;
     let conn = connect(inner, addrs, peer_id).await?;
     let fp = crate::tls::peer_fingerprint(&conn).ok_or_else(|| anyhow!("the device showed no certificate"))?;
     // (the device must be the one that was chosen: its certificate proves its id)
@@ -123,7 +125,12 @@ async fn send_inner(inner: &Arc<Inner>, tid: u64, addrs: &[SocketAddr], peer_id:
         conn.close(0u32.into(), b"wrong device");
         bail!("another device answered at that address");
     }
+    // (from here on "cancel" closes the connection; one that came before it has to be asked for)
     inner.track(tid, conn.clone());
+    if inner.was_cancelled(tid) {
+        conn.close(3u32.into(), b"cancelled");
+        bail!("cancelled");
+    }
     let (mut ctl_send, mut ctl_recv) = conn.open_bi().await?;
     let hello = Hello { proto: proto::PROTOCOL, id: inner.me.id.clone(), name: inner.cfg.name.clone(), os: inner.cfg.os.clone(), purpose: Purpose::Send { items: items.clone() } };
     proto::write_frame(&mut ctl_send, &hello).await?;
@@ -143,20 +150,20 @@ async fn send_inner(inner: &Arc<Inner>, tid: u64, addrs: &[SocketAddr], peer_id:
         let Some(source) = source.clone() else { continue };
         let offset = answer.resume.get(index).copied().unwrap_or(0).min(item.size);
         let (conn, sem, done) = (conn.clone(), sem.clone(), done.clone());
-        tasks.push(tokio::spawn(async move {
+        tasks.push(AbortOnDrop(tokio::spawn(async move {
             let _permit = sem.acquire_owned().await?;
             send_file(&conn, index as u32, &source, offset, &done).await
-        }));
+        })));
     }
     let mut hashes = vec![String::new(); items.len()];
     let mut file_i = sources.iter().enumerate().filter(|(_, s)| s.is_some()).map(|(i, _)| i);
-    for t in tasks {
-        let h = t.await??;
+    for mut t in tasks {
+        let h = (&mut t.0).await??;
         if let Some(i) = file_i.next() {
             hashes[i] = h;
         }
     }
-    ticker.store(true, Ordering::Relaxed);
+    drop(ticker);
     proto::write_frame(&mut ctl_send, &Done { hashes }).await?;
     // (the other side checks every file before it answers: give it time for a big transfer)
     let outcome: Outcome = tokio::time::timeout(Duration::from_secs(600), proto::read_frame(&mut ctl_recv)).await.map_err(|_| anyhow!("the device did not confirm"))??;
@@ -231,13 +238,12 @@ fn read_full(file: &mut std::fs::File, buf: &mut [u8]) -> std::io::Result<usize>
     Ok(n)
 }
 
-/// Reports `done / total` to the listener at most ten times a second while the transfer runs; stops once the flag it returns is set.
-fn progress_ticker(inner: Arc<Inner>, tid: u64, done: Arc<AtomicU64>, total: u64) -> Arc<AtomicBool> {
-    let stop = Arc::new(AtomicBool::new(false));
-    let s = stop.clone();
-    tokio::spawn(async move {
+/// Reports `done / total` to the listener at most ten times a second while the transfer runs: until what it returns is dropped,
+/// however the transfer ends.
+fn progress_ticker(inner: Arc<Inner>, tid: u64, done: Arc<AtomicU64>, total: u64) -> AbortOnDrop<()> {
+    AbortOnDrop(tokio::spawn(async move {
         let mut last = u64::MAX;
-        while !s.load(Ordering::Relaxed) {
+        loop {
             let d = done.load(Ordering::Relaxed);
             if d != last {
                 inner.listener.progress(tid, d, total);
@@ -245,8 +251,7 @@ fn progress_ticker(inner: Arc<Inner>, tid: u64, done: Arc<AtomicU64>, total: u64
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
-    });
-    stop
+    }))
 }
 
 fn result_of(inner: &Inner, tid: u64, r: anyhow::Result<Vec<String>>) -> TransferResult {
@@ -287,7 +292,12 @@ pub async fn incoming(inner: Arc<Inner>, incoming: quinn::Incoming, before_hello
             }
             Ok(())
         }
-        Purpose::Pair => pair(&inner, &conn, &mut ctl_send, &mut ctl_recv, &hello.id, &hello.name, &fp, false).await,
+        Purpose::Pair => {
+            // (an earlier version's way: its code could be guessed by trying many connections)
+            conn.close(5u32.into(), b"that version pairs in an old way; update it");
+            bail!("{} pairs in an old way", hello.name);
+        }
+        Purpose::Meet { seal } => pair(&inner, &conn, &mut ctl_send, &mut ctl_recv, &hello.id, &hello.name, &fp, Side::Asked(seal)).await,
         Purpose::Speed => speed_serve(&inner, &conn, &mut ctl_send, &mut ctl_recv, &hello.id, &fp).await,
         Purpose::Bridge { msg } => bridge_serve(&inner, &conn, &mut ctl_send, &hello, &fp, msg).await,
         Purpose::Remote => remote_serve(&inner, &conn, &mut ctl_send, &mut ctl_recv, &hello, &fp).await,
@@ -446,8 +456,8 @@ pub async fn remote_send(inner: Arc<Inner>, addrs: Vec<SocketAddr>, peer_id: Str
 }
 
 /// A task that ends with whoever started it.
-struct AbortOnDrop(tokio::task::JoinHandle<()>);
-impl Drop for AbortOnDrop {
+struct AbortOnDrop<T>(tokio::task::JoinHandle<T>);
+impl<T> Drop for AbortOnDrop<T> {
     fn drop(&mut self) {
         self.0.abort();
     }
@@ -574,8 +584,10 @@ async fn receive(
     };
     tokio::fs::create_dir_all(&dest).await.with_context(|| format!("cannot make {}", dest.display()))?;
     let targets = targets(&dest, &items);
+    // (two devices, or one twice, sending the same name at once: each writes at a place of its own)
+    let claim = Arc::new(Claim::take(&dest, &hello.id, &targets));
     // everything is written at its staging path and takes its real name only once the whole transfer checks out
-    let stages: Vec<PathBuf> = targets.iter().map(|t| staging(&dest, t)).collect();
+    let stages: Vec<PathBuf> = targets.iter().map(|t| staging(&dest, t, &claim.tag)).collect();
     let resume: Vec<u64> = items
         .iter()
         .zip(&stages)
@@ -593,8 +605,8 @@ async fn receive(
     let mut tasks = Vec::new();
     for _ in 0..files {
         let mut stream = conn.accept_uni().await?;
-        let (stages, sizes, resume, done) = (stages.clone(), sizes.clone(), resume.clone(), done.clone());
-        tasks.push(tokio::spawn(async move {
+        let (stages, sizes, resume, done, claim) = (stages.clone(), sizes.clone(), resume.clone(), done.clone(), claim.clone());
+        tasks.push(AbortOnDrop(tokio::spawn(async move {
             let header: FileHeader = proto::read_frame(&mut stream).await?;
             let index = header.index as usize;
             let stage = stages.get(index).ok_or_else(|| anyhow!("no item {index}"))?;
@@ -611,7 +623,13 @@ async fn receive(
             let path = stage.clone();
             let writer = tokio::task::spawn_blocking(move || -> anyhow::Result<String> {
                 use std::io::{Read as _, Seek as _, Write as _};
-                let mut file = std::fs::OpenOptions::new().create(true).read(true).write(true).truncate(false).open(&path)?;
+                // (nobody else gets this place while something may still be written here)
+                let _claim = claim;
+                let mut open = std::fs::OpenOptions::new();
+                open.create(true).read(true).write(true).truncate(false);
+                #[cfg(windows)]
+                std::os::windows::fs::OpenOptionsExt::share_mode(&mut open, 1);
+                let mut file = open.open(&path)?;
                 file.set_len(offset)?;
                 let mut hasher = blake3::Hasher::new();
                 // (what an earlier attempt left counts in the hash too)
@@ -633,6 +651,9 @@ async fn receive(
                     out.write_all(&piece)?;
                 }
                 out.flush()?;
+                // (what is on the disk is as long as what was hashed: no other program wrote in it meanwhile)
+                let len = out.stream_position()?;
+                anyhow::ensure!(out.get_ref().metadata()?.len() == len, "{} was changed while it arrived", path.display());
                 Ok(hasher.finalize().to_hex().to_string())
             });
             let mut written = offset;
@@ -649,14 +670,14 @@ async fn receive(
             drop(tx);
             let hash = writer.await??;
             anyhow::Ok((index, hash))
-        }));
+        })));
     }
     let mut got_hashes = std::collections::HashMap::new();
-    for t in tasks {
-        let (index, hash) = t.await??;
+    for mut t in tasks {
+        let (index, hash) = (&mut t.0).await??;
         anyhow::ensure!(got_hashes.insert(index, hash).is_none(), "duplicate file index {index}");
     }
-    ticker.store(true, Ordering::Relaxed);
+    drop(ticker);
     let Done { hashes } = proto::read_frame(ctl_recv).await?;
     anyhow::ensure!(hashes.len() == items.len(), "hash count mismatch");
     // every file is checked; a damaged one is thrown away, so the next attempt sends it again instead of going on from its end
@@ -698,17 +719,18 @@ async fn receive(
             if !seen.insert(top.clone()) {
                 continue;
             }
-            let stage = staging(&dest, &top);
+            let stage = staging(&dest, &top, &claim.tag);
             if std::fs::symlink_metadata(&stage).is_err() {
                 continue;
             }
             let name = top.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-            let to = dest.join(free_name(&dest, &name));
-            if let Err(e) = rename_retrying(&stage, &to).await {
-                failure = Some(format!("cannot name {}: {e}", to.display()));
-                break;
+            match settle(&stage, &dest, &name).await {
+                Ok(to) => tops.push(to.to_string_lossy().to_string()),
+                Err(e) => {
+                    failure = Some(format!("cannot name {}: {e}", dest.join(name).display()));
+                    break;
+                }
             }
-            tops.push(to.to_string_lossy().to_string());
         }
     }
     let outcome = Outcome { ok: failure.is_none(), error: failure.clone() };
@@ -772,6 +794,66 @@ fn free_name(dest: &Path, name: &str) -> String {
         return name.to_string();
     }
     (2..).map(|n| numbered(name, n)).find(|n| !dest.join(n).exists()).unwrap_or_else(|| name.to_string())
+}
+
+/// Gives what arrived its real name, or the next free one: never one that something else has, or takes at the same moment.
+async fn settle(stage: &Path, dest: &Path, name: &str) -> std::io::Result<PathBuf> {
+    static ONE_BY_ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _turn = ONE_BY_ONE.lock().await;
+    let file = std::fs::symlink_metadata(stage)?.is_file();
+    loop {
+        let to = dest.join(free_name(dest, name));
+        if file {
+            // (a rename would write over a file another program made just now: an empty one of ours holds the name first)
+            match std::fs::OpenOptions::new().write(true).create_new(true).open(&to) {
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                r => drop(r?),
+            }
+        }
+        return match rename_retrying(stage, &to).await {
+            Ok(()) => Ok(to),
+            Err(e) => {
+                if file {
+                    let _ = std::fs::remove_file(&to);
+                }
+                Err(e)
+            }
+        };
+    }
+}
+
+/// The staging places of one transfer. They carry a mark of the device they come from, so the parts of two devices never meet; a second
+/// transfer of the same device to the same places at once gets a mark of its own.
+struct Claim {
+    tag: String,
+    places: Vec<PathBuf>,
+}
+static CLAIMED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+impl Claim {
+    fn take(dest: &Path, from: &str, targets: &[PathBuf]) -> Claim {
+        let tops: std::collections::HashSet<PathBuf> = targets.iter().map(|t| top_of(dest, t)).collect();
+        let mut all = CLAIMED.lock().unwrap_or_else(|e| e.into_inner());
+        let mark = tag_of(from);
+        for n in 1.. {
+            let tag = if n == 1 { mark.clone() } else { format!("{mark}-{n}") };
+            let places: Vec<PathBuf> = tops.iter().map(|t| PathBuf::from(staging(dest, t, &tag).to_string_lossy().to_lowercase())).collect();
+            if !places.iter().any(|p| all.contains(p)) {
+                all.extend(places.iter().cloned());
+                return Claim { tag, places };
+            }
+        }
+        unreachable!("there is always another number")
+    }
+}
+impl Drop for Claim {
+    fn drop(&mut self) {
+        CLAIMED.lock().unwrap_or_else(|e| e.into_inner()).retain(|p| !self.places.contains(p));
+    }
+}
+
+/// The mark of a device in its staging names.
+pub fn tag_of(device: &str) -> String {
+    blake3::hash(device.as_bytes()).to_hex()[..8].to_string()
 }
 
 /// A received file keeps the sender's modification time and, on Unix, its permission bits. Failures are only logged.
@@ -872,15 +954,15 @@ pub fn link_stays_inside_of(rel: &str, to: &str, links: &std::collections::HashS
     true
 }
 
-/// Where an item is written while it arrives: a top-level file as `<name>.ferrying`, and everything of a top-level folder under
-/// `<folder>.ferrying/`. A broken transfer so leaves nothing that looks finished, and sending the same things again finds the parts
+/// Where an item is written while it arrives: a top-level file as `<name>.<device>.ferrying`, and everything of a top-level folder under
+/// `<folder>.<device>.ferrying/`. A broken transfer so leaves nothing that looks finished, and sending the same things again finds the parts
 /// at the same place (the real name is still free) and goes on from there.
-fn staging(dest: &Path, target: &Path) -> PathBuf {
+fn staging(dest: &Path, target: &Path, tag: &str) -> PathBuf {
     let rel = target.strip_prefix(dest).unwrap_or(target);
     let mut parts = rel.components();
-    let Some(top) = parts.next() else { return part(target) };
+    let Some(top) = parts.next() else { return suffixed(target, PART) };
     let mut name = top.as_os_str().to_owned();
-    name.push(PART);
+    name.push(format!(".{tag}{PART}"));
     let mut p = dest.join(name);
     p.extend(parts);
     p
@@ -906,10 +988,6 @@ async fn rename_retrying(from: &Path, to: &Path) -> std::io::Result<()> {
             r => return r,
         }
     }
-}
-
-fn part(target: &Path) -> PathBuf {
-    suffixed(target, PART)
 }
 
 fn suffixed(path: &Path, suffix: &str) -> PathBuf {
@@ -1081,9 +1159,10 @@ pub async fn pair_with(inner: Arc<Inner>, addrs: Vec<SocketAddr>, peer_id: Strin
         let fp = crate::tls::peer_fingerprint(&conn).ok_or_else(|| anyhow!("no certificate"))?;
         anyhow::ensure!(crate::identity::id_of(&fp) == peer_id, "another device answered at that address");
         let (mut send, mut recv) = conn.open_bi().await?;
-        let hello = Hello { proto: proto::PROTOCOL, id: inner.me.id.clone(), name: inner.cfg.name.clone(), os: inner.cfg.os.clone(), purpose: Purpose::Pair };
+        let secret = crate::tls::secret()?;
+        let hello = Hello { proto: proto::PROTOCOL, id: inner.me.id.clone(), name: inner.cfg.name.clone(), os: inner.cfg.os.clone(), purpose: Purpose::Meet { seal: crate::tls::seal(&secret) } };
         proto::write_frame(&mut send, &hello).await?;
-        pair(&inner, &conn, &mut send, &mut recv, &peer_id, &peer_name, &fp, true).await
+        pair(&inner, &conn, &mut send, &mut recv, &peer_id, &peer_name, &fp, Side::Asks(secret)).await
     }
     .await;
     if let Err(e) = r {
@@ -1092,8 +1171,42 @@ pub async fn pair_with(inner: Arc<Inner>, addrs: Vec<SocketAddr>, peer_id: Strin
     }
 }
 
+/// Which side of a pairing this is.
+enum Side {
+    /// It opened the connection, and its hello held the seal of this secret.
+    Asks([u8; 32]),
+    /// The other one did; the seal its hello held.
+    Asked(String),
+}
+
+/// The code both screens show, of the session and a secret of each side. Each side is held to its secret by a seal before it hears the other's, and
+/// the one that asks opens its own first. A device in the middle so cannot try connections until two codes agree: it has one try, with
+/// a chance in a million, and each try is seen on the asked device's screen.
+async fn agree(conn: &quinn::Connection, send: &mut quinn::SendStream, recv: &mut quinn::RecvStream, side: Side) -> anyhow::Result<String> {
+    const SOON: Duration = Duration::from_secs(10);
+    let gone = |_| anyhow!("no answer from the device");
+    let (asks, asked) = match side {
+        Side::Asks(mine) => {
+            let seal: PairSeal = tokio::time::timeout(SOON, proto::read_frame(recv)).await.map_err(gone)??;
+            proto::write_frame(send, &PairSecret { secret: mine }).await?;
+            let theirs: PairSecret = tokio::time::timeout(SOON, proto::read_frame(recv)).await.map_err(gone)??;
+            anyhow::ensure!(crate::tls::seal(&theirs.secret) == seal.seal, "the device changed its secret");
+            (mine, theirs.secret)
+        }
+        Side::Asked(seal) => {
+            let mine = crate::tls::secret()?;
+            proto::write_frame(send, &PairSeal { seal: crate::tls::seal(&mine) }).await?;
+            let theirs: PairSecret = tokio::time::timeout(SOON, proto::read_frame(recv)).await.map_err(gone)??;
+            anyhow::ensure!(crate::tls::seal(&theirs.secret) == seal, "the device changed its secret");
+            proto::write_frame(send, &PairSecret { secret: mine }).await?;
+            (theirs.secret, mine)
+        }
+    };
+    crate::tls::pairing_code(conn, &asks, &asked).ok_or_else(|| anyhow!("no pairing code"))
+}
+
 /// Both sides of a pairing run this: show the code, wait for this side's user, tell the other side, hear its answer; both yes: trusted.
-/// `outgoing`: this side opened the connection. When both devices started pairing at once, the one both pick goes on and the other
+/// When both devices started pairing at once, the one both pick goes on and the other
 /// steps back without a word to the user ([`crate::crossing_winner`]).
 #[allow(clippy::too_many_arguments)]
 async fn pair(
@@ -1104,13 +1217,18 @@ async fn pair(
     peer_id: &str,
     peer_name: &str,
     fp: &str,
-    outgoing: bool,
+    side: Side,
 ) -> anyhow::Result<()> {
+    let outgoing = matches!(side, Side::Asks(_));
     if inner.visibility() == Visibility::Off {
         conn.close(2u32.into(), b"not visible");
         bail!("not visible");
     }
-    let code = crate::tls::pairing_code(conn).ok_or_else(|| anyhow!("no pairing code"))?;
+    if !outgoing && !inner.may_be_asked_to_pair() {
+        conn.close(6u32.into(), b"too many pairings; try again in a minute");
+        bail!("too many pairings were tried");
+    }
+    let code = agree(conn, send, recv, side).await?;
     let Some((ticket, rx)) = inner.ask_pairing(peer_id, outgoing) else {
         log::info!("nearby: pairing with {peer_id} started both ways at once; the other one goes on");
         conn.close(3u32.into(), b"pairing crossed");

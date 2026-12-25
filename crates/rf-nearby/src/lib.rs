@@ -30,7 +30,7 @@ const MAX_BEFORE_HELLO: usize = 16;
 use tokio::sync::oneshot;
 
 pub use proto::{BridgeMsg, COLORS, COMMANDS, MAX_ACTIONS, PLAYER, REMOTE_BUTTONS, REMOTE_KEYS, RemoteEvent, RemoteWord, SIDES};
-pub use transfer::PART;
+pub use transfer::{PART, tag_of};
 
 /// A speed estimated from the two devices' links is shown this much of what the links' rates give (15% less).
 const LINK_MARGIN: f64 = 0.85;
@@ -245,6 +245,7 @@ impl Nearby {
             offers: Mutex::new(HashMap::new()),
             pairings: Mutex::new(HashMap::new()),
             asking: Mutex::new(HashSet::new()),
+            pair_tries: Mutex::new(Vec::new()),
             link: Mutex::new(net_prio::best_local_link().unwrap_or((LinkKind::Unknown, 0))),
             known: Mutex::new(HashMap::new()),
             measuring: Mutex::new(HashSet::new()),
@@ -681,6 +682,8 @@ pub(crate) struct Inner {
     /// The devices with an offer waiting for the user: one at a time each, and a few in all, so a device that floods offers is
     /// turned away instead of filling the screen with questions.
     asking: Mutex<HashSet<String>>,
+    /// When others asked to pair with this device lately, whoever they said they were.
+    pair_tries: Mutex<Vec<std::time::Instant>>,
     /// This device's link ([`Nearby::set_link`]).
     link: Mutex<(LinkKind, u32)>,
     /// What was seen with each device in this run: speed and round trip.
@@ -755,6 +758,14 @@ impl Inner {
         if let Some(tx) = self.offers.lock().unwrap_or_else(|e| e.into_inner()).remove(&offer_id) {
             let _ = tx.send(dest);
         }
+    }
+
+    /// Others may ask to pair eight times a minute in all: nobody does it more often by hand, and a guesser needs far more.
+    pub(crate) fn may_be_asked_to_pair(&self) -> bool {
+        let mut t = self.pair_tries.lock().unwrap_or_else(|e| e.into_inner());
+        t.retain(|t| t.elapsed() < std::time::Duration::from_secs(60));
+        t.push(std::time::Instant::now());
+        t.len() <= 8
     }
 
     /// Takes a place among the offers waiting for the user, for `device`; false when it has one waiting already or too many wait.

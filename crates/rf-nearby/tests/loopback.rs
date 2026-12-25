@@ -254,7 +254,7 @@ fn a_broken_transfer_goes_on_and_a_damaged_part_is_sent_again() {
     let top = sample(src.path());
     let dest = tempfile::tempdir().unwrap();
     // an earlier transfer broke off: it left the first 5 MB of big.bin, and a wrong beginning of readme.txt
-    let stage = dest.path().join(format!("project{}", rf_nearby::PART));
+    let stage = dest.path().join(format!("project.{}{}", rf_nearby::tag_of(&a.nearby.id()), rf_nearby::PART));
     std::fs::create_dir_all(stage.join("sub")).unwrap();
     let big = std::fs::read(top.join("sub").join("big.bin")).unwrap();
     std::fs::write(stage.join("sub").join("big.bin"), &big[..5 << 20]).unwrap();
@@ -283,6 +283,74 @@ fn a_broken_transfer_goes_on_and_a_damaged_part_is_sent_again() {
     assert!(r.ok, "{r:?}");
     same_tree(&top, &dest.path().join("project"));
     assert!(!stage.exists());
+}
+
+/// Two phones sent IMG_0001.jpg at the same moment: both were told it was fine, and one of the two pictures was gone.
+#[test]
+fn two_files_of_one_name_at_once_both_arrive() {
+    let to = device("PC", true);
+    to.nearby.set_visibility(Visibility::Everyone);
+    let dest = tempfile::tempdir().unwrap();
+    let phones: Vec<(Device, tempfile::TempDir, Vec<u8>)> = (0..3u8)
+        .map(|n| {
+            let (d, src) = (device("Phone", true), tempfile::tempdir().unwrap());
+            let bytes: Vec<u8> = (0..6_000_000u32).map(|i| (i.wrapping_mul(2654435761) >> 24) as u8 ^ n).collect();
+            std::fs::write(src.path().join("IMG_0001.jpg"), &bytes).unwrap();
+            (d, src, bytes)
+        })
+        .collect();
+    for (d, src, _) in &phones {
+        d.nearby.send_to_address(addr(&to), vec![src.path().join("IMG_0001.jpg").to_string_lossy().into()]).unwrap();
+    }
+    let offers: Vec<Offer> = phones.iter().map(|_| if let Ev::Offer(o) = next(&to.events) { o } else { panic!() }).collect();
+    for o in &offers {
+        to.nearby.accept(o.id, dest.path().to_string_lossy().into());
+    }
+    for _ in &phones {
+        let Ev::Finished(_, r) = next(&to.events) else { panic!() };
+        assert!(r.ok, "{r:?}");
+    }
+    let mut got: Vec<Vec<u8>> = std::fs::read_dir(dest.path()).unwrap().flatten().map(|e| std::fs::read(e.path()).unwrap()).collect();
+    let mut sent: Vec<Vec<u8>> = phones.into_iter().map(|p| p.2).collect();
+    got.sort();
+    sent.sort();
+    assert!(got == sent, "{} files arrived whole of {}", got.iter().filter(|g| sent.contains(g)).count(), sent.len());
+}
+
+/// Cancelled while the folder was still being looked through, everything was sent all the same.
+#[test]
+fn a_cancel_before_the_connection_stops_it_too() {
+    let a = device("A", true);
+    let b = device("B", true);
+    b.nearby.set_visibility(Visibility::Everyone);
+    let src = tempfile::tempdir().unwrap();
+    for i in 0..1500 {
+        std::fs::write(src.path().join(format!("{i}.txt")), b"x").unwrap();
+    }
+    let t = a.nearby.send_to_address(addr(&b), vec![src.path().to_string_lossy().into()]).unwrap();
+    a.nearby.cancel(t);
+    let Ev::Finished(got, r) = next(&a.events) else { panic!() };
+    assert!(got == t && r.cancelled && !r.ok, "{r:?}");
+    while let Ok(e) = b.events.recv_timeout(Duration::from_millis(500)) {
+        assert!(!matches!(e, Ev::Finished(_, TransferResult { ok: true, .. })), "it arrived all the same");
+    }
+}
+
+#[test]
+fn nobody_can_ask_to_pair_again_and_again() {
+    let b = device("B", true);
+    b.nearby.set_visibility(Visibility::Everyone);
+    let mut asked = 0;
+    for _ in 0..12 {
+        let a = device("A", true);
+        a.nearby.pair_with_address(addr(&b), b.nearby.id()).unwrap();
+        match next(&a.events) {
+            Ev::Code(..) => asked += 1,
+            Ev::Paired(_, false) => {}
+            e => panic!("{e:?}"),
+        }
+    }
+    assert_eq!(asked, 8);
 }
 
 #[test]

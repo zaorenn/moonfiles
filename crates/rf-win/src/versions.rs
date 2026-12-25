@@ -33,6 +33,9 @@ const NOT_WORK: &[&str] = &["node_modules", "target", ".git", ".svn", ".hg", "$r
 pub struct Version {
     /// When the file was changed to it (ms since 1970).
     pub at: i64,
+    /// When it was copied aside. (0 in what an earlier version kept.)
+    #[serde(default)]
+    pub kept: i64,
     pub size: u64,
     pub hash: String,
 }
@@ -41,6 +44,9 @@ pub struct Version {
 struct Index {
     path: PathBuf,
     list: Vec<Version>,
+    /// Since when the file is gone, or in no kept folder any more.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    gone: Option<i64>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -99,6 +105,12 @@ fn write_whole(to: &Path, bytes: &[u8]) -> std::io::Result<()> {
     })
 }
 
+/// Until when the file was in state `i`: that is its age, not when the file was changed to it. A document of last year that is written over
+/// today was as it was until today, and that state is the one somebody may want back tomorrow.
+fn until(list: &[Version], i: usize) -> i64 {
+    list.get(i + 1).map_or(i64::MAX, |v| if v.kept > 0 { v.kept } else { v.at })
+}
+
 /// What stays of a file's states (oldest first): thinner the older they are, the latest always.
 pub fn thin(list: &[Version], now: i64) -> Vec<Version> {
     let mut seen = HashSet::new();
@@ -106,16 +118,18 @@ pub fn thin(list: &[Version], now: i64) -> Vec<Version> {
         .iter()
         .enumerate()
         .rev()
-        .filter(|(i, v)| {
-            let age = now - v.at;
-            let last = i + 1 == list.len();
-            let slot = match age {
+        .filter(|(i, _)| {
+            if i + 1 == list.len() {
+                return true;
+            }
+            let at = until(list, *i);
+            let slot = match now - at {
                 a if a <= DAY => return true,
-                a if a <= 7 * DAY => (1, v.at / (3600 * 1000)),
-                a if a <= 90 * DAY => (2, v.at / DAY),
-                _ => return last,
+                a if a <= 7 * DAY => (1, at / (3600 * 1000)),
+                a if a <= 90 * DAY => (2, at / DAY),
+                _ => return false,
             };
-            seen.insert(slot) || last
+            seen.insert(slot)
         })
         .map(|(_, v)| v.clone())
         .collect();
@@ -134,7 +148,21 @@ impl Store {
         self.0.join("objects").join(hash.get(..2).unwrap_or("__")).join(hash)
     }
     fn index(&self, p: &Path) -> Index {
-        std::fs::read(self.index_file(p)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_else(|| Index { path: p.to_path_buf(), list: vec![] })
+        self.index_there(p).unwrap_or_default()
+    }
+    /// An error: there is one, but it cannot be read now. It must not be taken for an empty one and written over.
+    fn index_there(&self, p: &Path) -> std::io::Result<Index> {
+        let f = self.index_file(p);
+        let new = || Index { path: p.to_path_buf(), ..Index::default() };
+        match std::fs::read(&f) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(new()),
+            Err(e) => Err(e),
+            Ok(b) => serde_json::from_slice(&b).or_else(|_| {
+                // damaged: beside, where `sweep` sees it and lets the contents be
+                std::fs::rename(&f, f.with_extension("broken"))?;
+                Ok(new())
+            }),
+        }
     }
     fn keep_index(&self, i: &Index) -> std::io::Result<()> {
         write_whole(&self.index_file(&i.path), &serde_json::to_vec(i)?)
@@ -191,7 +219,7 @@ impl Store {
             return Ok(false);
         }
         let Some((size, at)) = plain(p).filter(|(s, _)| *s <= LARGEST) else { return Ok(false) };
-        let mut i = self.index(p);
+        let mut i = self.index_there(p)?;
         if i.list.last().is_some_and(|v| v.size == size && v.at == at) {
             return Ok(false);
         }
@@ -211,8 +239,10 @@ impl Store {
             write_whole(&o, &bytes)?;
         }
         i.path = p.to_path_buf();
-        i.list.push(Version { at, size, hash });
-        i.list = thin(&i.list, ms(SystemTime::now()));
+        let now = ms(SystemTime::now());
+        i.gone = None;
+        i.list.push(Version { at, kept: now, size, hash });
+        i.list = thin(&i.list, now);
         self.keep_index(&i)?;
         Ok(true)
     }
@@ -271,16 +301,33 @@ impl Store {
     pub fn sweep(&self, now: i64, most: u64) {
         let Ok(dir) = std::fs::read_dir(self.0.join("index")) else { return };
         let mut all: Vec<(Index, bool)> = vec![];
-        for e in dir.flatten() {
-            let Some(i) = std::fs::read(e.path()).ok().and_then(|b| serde_json::from_slice::<Index>(&b).ok()) else { continue };
-            // a file gone for 90 days is forgotten
-            if !i.path.exists() && i.list.last().is_none_or(|v| now - v.at > 90 * DAY) {
+        let folders: Vec<String> = self.folders().iter().map(|f| key(f)).collect();
+        // one that does not read may name any of the contents: none of them goes until it reads, or is a month old
+        let mut unsure = false;
+        for e in dir {
+            let Ok(e) = e else {
+                unsure = true;
+                continue;
+            };
+            let Some(mut i) = std::fs::read(e.path()).ok().and_then(|b| serde_json::from_slice::<Index>(&b).ok()) else {
+                let old = e.metadata().and_then(|m| m.modified()).is_ok_and(|t| now - ms(t) > 30 * DAY);
+                if !old || e.path().extension().is_none_or(|x| x != "broken") || std::fs::remove_file(e.path()).is_err() {
+                    unsure = true;
+                }
+                continue;
+            };
+            // a file gone for 90 days, or that long in no kept folder, is forgotten. (A drive that is not plugged in is not a file that is gone.)
+            let root = i.path.ancestors().last().is_some_and(Path::exists);
+            let away = !folders.iter().any(|f| inside(&key(&i.path), f)) || (root && !i.path.exists());
+            let was = i.gone;
+            i.gone = away.then(|| was.unwrap_or(now));
+            if i.gone.is_some_and(|g| now - g > 90 * DAY) || i.list.is_empty() {
                 let _ = std::fs::remove_file(e.path());
                 continue;
             }
             let list = thin(&i.list, now);
-            let changed = list.len() != i.list.len();
-            all.push((Index { path: i.path, list }, changed));
+            let changed = list.len() != i.list.len() || i.gone != was;
+            all.push((Index { list, ..i }, changed));
         }
         let mut uses: HashMap<String, (u64, u32)> = HashMap::new();
         for v in all.iter().flat_map(|(i, _)| &i.list) {
@@ -288,9 +335,10 @@ impl Store {
         }
         let mut total: u64 = uses.values().map(|u| u.0).sum();
         if total > most {
-            let mut old: Vec<(i64, usize, String)> = all.iter().enumerate().flat_map(|(n, (i, _))| i.list[..i.list.len().saturating_sub(1)].iter().map(move |v| (v.at, n, v.hash.clone()))).collect();
+            let mut old: Vec<(i64, usize, i64, String)> =
+                all.iter().enumerate().flat_map(|(n, (i, _))| i.list[..i.list.len().saturating_sub(1)].iter().enumerate().map(move |(k, v)| (until(&i.list, k), n, v.at, v.hash.clone()))).collect();
             old.sort();
-            for (at, n, hash) in old {
+            for (_, n, at, hash) in old {
                 if total <= most {
                     break;
                 }
@@ -306,7 +354,10 @@ impl Store {
             }
         }
         for (i, _) in all.iter().filter(|(_, c)| *c) {
-            let _ = self.keep_index(i);
+            unsure |= self.keep_index(i).is_err();
+        }
+        if unsure {
+            return;
         }
         for d in std::fs::read_dir(self.0.join("objects")).into_iter().flatten().flatten() {
             for o in std::fs::read_dir(d.path()).into_iter().flatten().flatten() {
@@ -507,17 +558,56 @@ mod tests {
     #[test]
     fn states_get_thinner_with_age_and_the_latest_stays() {
         let now = 1_000 * DAY + 5 * 3600 * 1000;
-        let v = |at| Version { at, size: 1, hash: at.to_string() };
+        let v = |at| Version { at, kept: at, size: 1, hash: at.to_string() };
         let hour = 3600 * 1000;
         let mut l = vec![v(now - 200 * DAY)];
         l.extend((0..4).map(|i| v(now - 30 * DAY + i * 60_000)));
         l.extend((0..4).map(|i| v(now - 3 * DAY + i * 60_000)));
         l.push(v(now - 3 * DAY + 2 * hour));
         l.extend((0..5).map(|i| v(now - hour + i)));
+        // (a state's day is the day it was written over)
         let t = thin(&l, now);
-        assert_eq!(t.len(), 1 + 2 + 5);
-        assert_eq!(t[0].at, now - 30 * DAY + 3 * 60_000, "the last of that day");
+        assert_eq!(t.len(), 1 + 1 + 1 + 1 + 5);
+        assert_eq!(t[0].at, now - 30 * DAY + 2 * 60_000, "the last of that day");
         assert_eq!(thin(&[v(now - 500 * DAY)], now).len(), 1);
+        // a document of long ago, written over now: as it was until now is there
+        let l = [v(now - 100 * DAY), v(now)];
+        assert_eq!(thin(&l, now), l);
+        assert_eq!(thin(&l, now + 91 * DAY).len(), 1);
+    }
+
+    #[test]
+    fn what_an_unreadable_index_names_stays_and_what_nobody_keeps_goes_in_time() {
+        let (w, s) = place("index");
+        let now = ms(SystemTime::now());
+        let (a, b) = (w.join("a.txt"), w.join("b.txt"));
+        put(&a, "a", now - 200 * DAY);
+        put(&b, "b", now - 200 * DAY);
+        s.add(&w).unwrap();
+        put(&a, "a2", now);
+        s.note(&a).unwrap();
+        assert_eq!(s.earlier(&a).len(), 1);
+        let count = || std::fs::read_dir(s.0.join("objects")).unwrap().flatten().flat_map(|d| std::fs::read_dir(d.path()).unwrap().flatten()).count();
+        for d in std::fs::read_dir(s.0.join("objects")).unwrap().flatten() {
+            for o in std::fs::read_dir(d.path()).unwrap().flatten() {
+                std::fs::File::options().write(true).open(o.path()).unwrap().set_modified(SystemTime::now() - Duration::from_secs(300)).unwrap();
+            }
+        }
+        std::fs::write(s.index_file(&a), "{ half").unwrap();
+        s.sweep(now, MOST_BYTES);
+        assert_eq!(count(), 3);
+        // the next change makes a new index, and the damaged one still guards what it named
+        put(&a, "a3", now + 5);
+        s.note(&a).unwrap();
+        s.sweep(now, MOST_BYTES);
+        assert_eq!(count(), 4);
+        // left: it goes, though not at once
+        s.leave(&w).unwrap();
+        s.sweep(now, MOST_BYTES);
+        assert_eq!(s.index(&b).list.len(), 1);
+        s.sweep(now + 91 * DAY, MOST_BYTES);
+        assert!(!s.index_file(&b).exists());
+        let _ = std::fs::remove_dir_all(w.parent().unwrap());
     }
 
     #[test]
