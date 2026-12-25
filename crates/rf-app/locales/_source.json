@@ -19425,5 +19425,12 @@
   "key": "en az {size} olabiliyor, daha büyük bir boyut seç",
   "tr": "en az {size} olabiliyor, daha büyük bir boyut seç",
   "en": "the smallest it can be is {size}, choose a larger size"
+ },
+ {
+  "id": "e15c2827",
+  "key": "Bağlantı bekleniyor",
+  "tr": "Bağlantı bekleniyor",
+  "en": "Waiting for the connection",
+  "note": "a download whose network is away goes on by itself when it is back"
  }
 ]

@@ -255,7 +255,17 @@ fn answers(r: &Rpc) -> bool {
 
 /// The running add-on, if it is running (it is not started: a page that only looks must not start it). Blocking: off the UI thread.
 pub fn running() -> Option<Rpc> {
-    read_rpc(&data_dir()?).filter(answers)
+    read_rpc(&data_dir()?).filter(answers).or_else(|| read_rpc(&elsewhere()?).filter(answers))
+}
+
+/// The folder of the user's one MoonGet when another app started it with a folder of its own (MoonGet writes it down). A copy of
+/// MoonFiles with settings of its own keeps to its own.
+fn elsewhere() -> Option<PathBuf> {
+    if std::env::var_os("MOONFILES_CONFIG_DIR").is_some_and(|d| !d.is_empty()) {
+        return None;
+    }
+    let b = std::fs::read(foolmoon_core::shared::path("moonget.at")).ok()?;
+    String::from_utf8(b).ok().map(PathBuf::from).filter(|p| p.is_absolute())
 }
 
 /// "Bağlantıdan indir…": asks for a link (one on the clipboard is filled in) and downloads it into `dir` with MoonGet.
@@ -285,7 +295,7 @@ pub fn ask_link(dir: PathBuf, window: &mut gpui_kit::Window, cx: &mut gpui_kit::
 /// The running add-on, started first when it is not running. Blocking (up to ~15 s the first time): call it off the UI thread.
 pub fn connect() -> Result<Rpc, Unavailable> {
     let dir = data_dir().ok_or(Unavailable::NoAnswer("no data folder".into()))?;
-    if let Some(r) = read_rpc(&dir).filter(answers) {
+    if let Some(r) = running() {
         return Ok(r);
     }
     let exe = crate::addons::program(ID).ok_or(Unavailable::NotInstalled)?;
@@ -585,6 +595,12 @@ pub fn download_source(source: Source, dir: PathBuf, cx: &mut gpui_kit::App) {
                     .and_then(|p| p.file_name())
                     .map(|n| n.to_string_lossy().into_owned())
                     .or_else(|| v.pointer("/bittorrent/info/name").and_then(Value::as_str).map(str::to_string));
+                // the network is away: it waits for it and goes on by itself
+                let name = if v.get("hdWaiting").and_then(Value::as_bool) == Some(true) {
+                    Some(format!("{} · {}", name.unwrap_or_default(), crate::t!("Bağlantı bekleniyor")))
+                } else {
+                    name
+                };
                 // a magnet still getting its file list says so, instead of standing at 0 with nothing going on
                 let name = if crate::downloads_view::is_searching(&v) {
                     Some(match name {
@@ -648,7 +664,9 @@ pub fn download_source(source: Source, dir: PathBuf, cx: &mut gpui_kit::App) {
                         offered = true;
                     }
                 }
-                match s.status.as_str() {
+                // (a torrent that is all there and goes on sharing is done: the Downloads page shows what it shares)
+                let shares = v.get("hdSeeding").and_then(Value::as_bool) == Some(true);
+                match if shares { "complete" } else { s.status.as_str() } {
                     "complete" => {
                         // the Downloads page's "Finished" list (the add-on forgets it once its result is taken)
                         let torrent = v.get("hdKind").and_then(Value::as_str) == Some("torrent");

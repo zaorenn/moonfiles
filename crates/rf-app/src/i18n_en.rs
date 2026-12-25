@@ -291,6 +291,7 @@ pub const EN: &[(&str, &str)] = &[
     ("Geri Dönüşüm Kutusu ve MoonGet listede", "Recycle Bin and MoonGet in the list"),
     ("Eklenti güncelleniyor:", "Updating add-on:"),
     ("Eşler aranıyor…", "Looking for peers…"),
+    ("Bağlantı bekleniyor", "Waiting for the connection"),
     ("Eklentileri kendiliğinden güncelle", "Update add-ons automatically"),
     ("Yeni sürüm çıkınca kendiliğinden kurulur; MoonGet bir şey indiriyorsa indirme bitene kadar bekler. Kapalıyken yeni sürüm durum çubuğunda haber verilir.", "A new version is installed by itself; while MoonGet is downloading something, it waits until the download ends. When off, the status bar tells you a new version is there."),
     ("Eklentinin yeni sürümünü kur", "Install the add-on's new version"),

@@ -65,6 +65,8 @@ pub struct Live {
     pub choosing: bool,
     /// A finished torrent that goes on sharing until its ratio or time limit (MoonGet issue 5), and what it has sent.
     pub seeding: bool,
+    /// The network is away: it goes on by itself.
+    pub waiting: bool,
     pub uploaded: u64,
     pub eta: Option<u64>,
     /// A magnet whose file list is still asked of the peers (nothing to show in numbers yet).
@@ -115,6 +117,7 @@ pub fn live_of(v: &Value) -> Live {
         error: v.get("errorMessage").and_then(Value::as_str).unwrap_or_default().to_string(),
         choosing: v.get("hdChoice").and_then(Value::as_bool) == Some(true),
         seeding: v.get("hdSeeding").and_then(Value::as_bool) == Some(true),
+        waiting: v.get("hdWaiting").and_then(Value::as_bool) == Some(true),
         uploaded: num(v, "uploadLength"),
         eta,
         searching: is_searching(v),
@@ -144,6 +147,10 @@ fn fetch(rpc: &Option<Rpc>) -> (Option<Rpc>, Option<Vec<Live>>) {
         if let Ok(Value::Array(a)) = r.call(m, p) {
             all.extend(a);
         }
+    }
+    // those that failed stand among them with their reason, to be tried again or taken out
+    if let Ok(Value::Array(a)) = r.call("aria2.tellStopped", vec![json!(0), json!(1000)]) {
+        all.extend(a.into_iter().filter(|v| v["status"] == "error"));
     }
     let list = all
         .iter()
@@ -513,6 +520,8 @@ fn live_row(d: &Live, p: &Palette, me: WeakEntity<DownloadsView>) -> AnyElement 
         seeding_caption(d)
     } else if failed {
         d.error.clone()
+    } else if d.waiting {
+        t!("Bağlantı bekleniyor").to_string()
     } else if d.torrent {
         format!("{} {}", d.links, t!("eş"))
     } else {
@@ -531,7 +540,13 @@ fn live_row(d: &Live, p: &Palette, me: WeakEntity<DownloadsView>) -> AnyElement 
         let _ = m1.update(cx, |v, cx| v.command(method, g1.clone(), cx));
     });
     let cancel = icon_button(("dl-cancel", hash_of(&d.gid)), L::X, t!("İptal"), p).on_click(move |_, _, cx| {
-        let _ = m2.update(cx, |v, cx| v.command("aria2.remove", g2.clone(), cx));
+        // (one that failed is taken out of the list as well)
+        let _ = m2.update(cx, |v, cx| {
+            v.command("aria2.remove", g2.clone(), cx);
+            if failed {
+                v.command("aria2.removeDownloadResult", g2.clone(), cx);
+            }
+        });
     });
     h_flex()
         .px_2()
