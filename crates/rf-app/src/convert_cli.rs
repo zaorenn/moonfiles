@@ -27,6 +27,10 @@ pub enum Target {
     Video(VideoTarget),
     /// A document of the document family (`--to pdf` or `--to docx`).
     Document(DocFormat),
+    /// Pictures as a drawing (`--to svg`).
+    Svg,
+    /// The files made to fit this many bytes, as what they are (`--fit 16mb`).
+    Fit(u64),
 }
 
 /// What the command line asks for.
@@ -49,7 +53,8 @@ pub struct Job {
     pub dpi: u32,
 }
 
-const USAGE: &str = "usage: MoonFiles convert <files...> --to <png|jpg|webp|avif|jxl|bmp|tif|gif|ico|qoi|md|html|txt|csv|tsv|xlsx|ods|json|mp3|m4a|flac|wav|mp4|hevc|av1|pdf|docx> [--quality 1-100] [--max <pixels>] [--metadata remove|keep|nolocation] [--first-frame] [--semicolon] [--compact] [--separate] [--dpi <n>]
+const USAGE: &str = "usage: MoonFiles convert <files...> --to <png|jpg|webp|avif|jxl|bmp|tif|gif|ico|qoi|md|html|txt|csv|tsv|xlsx|ods|json|mp3|m4a|flac|wav|mp4|hevc|av1|pdf|docx|svg> [--quality 1-100] [--max <pixels>] [--metadata remove|keep|nolocation] [--first-frame] [--semicolon] [--compact] [--separate] [--dpi <n>]
+   smaller: MoonFiles convert <files...> --fit <16mb|500kb> (a video, picture, PDF or sound that is no larger than that)
    video: --to <mp4|hevc|av1|m4a|mp3|wav|gif|png|jpg> [--res <1080|720|480>] [--fps <1-30>] [--at <seconds>]
    audio: --to <mp3|m4a|flac|wav> [--bitrate <kbps>] [--rate <Hz>] [--channels 1|2] [--bits 16|24] [--no-tags]";
 
@@ -76,8 +81,16 @@ pub fn parse(args: &[String]) -> Result<Job, String> {
                     .or_else(|| AudioFormat::of_ext(&ext).map(Target::Audio))
                     .or_else(|| VideoTarget::of_key(&ext).map(Target::Video))
                     .or_else(|| (ext == "pdf").then_some(Target::Document(DocFormat::Pdf)))
-                    .or_else(|| (ext == "docx").then_some(Target::Document(DocFormat::Docx)));
+                    .or_else(|| (ext == "docx").then_some(Target::Document(DocFormat::Docx)))
+                    .or_else(|| (ext == "svg").then_some(Target::Svg));
                 format = Some(target.ok_or_else(|| format!("unknown format: {v}"))?);
+            }
+            "--fit" => {
+                let v = value("--fit")?;
+                let low = v.to_ascii_lowercase();
+                let (number, unit) = if let Some(n) = low.strip_suffix("kb") { (n, 1024.0) } else { (low.trim_end_matches("mb"), rf_convert::fit::MB as f64) };
+                let bytes = number.trim().parse::<f64>().ok().map(|n| n * unit).filter(|b| (10_000.0..1e13).contains(b));
+                format = Some(Target::Fit(bytes.ok_or_else(|| format!("--fit takes a size like 16mb or 500kb, not {v}"))? as u64));
             }
             "--quality" => {
                 let v = value("--quality")?;
@@ -139,7 +152,7 @@ pub fn parse(args: &[String]) -> Result<Job, String> {
             s => files.push(PathBuf::from(s)),
         }
     }
-    let format = format.ok_or("--to is missing")?;
+    let format = format.ok_or("--to (or --fit) is missing")?;
     if files.is_empty() {
         return Err("no files given".into());
     }
@@ -162,7 +175,8 @@ pub fn run(args: &[String]) -> i32 {
     };
     // relative names are the terminal's folder's
     let here = std::env::current_dir().unwrap_or_default();
-    let files: Vec<PathBuf> = job.files.iter().map(|f| if f.is_absolute() { f.clone() } else { here.join(f) }).collect();
+    // (put together again part by part: Windows' own readers do not take a name with a / in it)
+    let files: Vec<PathBuf> = job.files.iter().map(|f| here.join(f).components().collect()).collect();
     let lines = convert_all(&job, &files);
     let failed = lines.iter().filter(|(ok, _)| !ok).count();
     for (_, line) in &lines {
@@ -261,6 +275,17 @@ fn convert_all(job: &Job, files: &[PathBuf]) -> Vec<(bool, String)> {
     let never = AtomicBool::new(false);
     let ext = |f: &PathBuf| rf_convert::ext_of(f);
     let mut lines = Vec::new();
+    // (each file by the helper process)
+    let helped = |f: &PathBuf, verb: crate::convert_helper::Verb, max: u64| match crate::convert_helper::ask(verb, f, max, &never, &|_| {}) {
+        Ok(done) => match done.file {
+            Some(new) => done_line(f, &[new], &done.notes),
+            None => (true, format!("{}: small enough as it is", f.display())),
+        },
+        Err(e) => failed_line(f, &e),
+    };
+    if let Target::Fit(max) = job.format {
+        return files.iter().map(|f| helped(f, crate::convert_helper::Verb::Fit, max)).collect();
+    }
     let (videos, files): (Vec<PathBuf>, Vec<PathBuf>) = files.iter().cloned().partition(|f| rf_convert::is_video(&ext(f)));
     match video_target(job.format) {
         Some(target) => {
@@ -275,7 +300,7 @@ fn convert_all(job: &Job, files: &[PathBuf]) -> Vec<(bool, String)> {
         }
     }
     // a document of the family, each beside itself
-    let document = |f: &PathBuf, to: DocFormat, lines: &mut Vec<(bool, String)>| match rf_convert::convert_document_file(f, to) {
+    let document = |f: &PathBuf, to: DocFormat, lines: &mut Vec<(bool, String)>| match crate::convert_documents::convert_document(f, to, &never, &|_| {}) {
         Ok(done) => lines.push(done_line(f, &done.files, &done.notes)),
         Err(e) => lines.push(failed_line(f, &e)),
     };
@@ -287,6 +312,8 @@ fn convert_all(job: &Job, files: &[PathBuf]) -> Vec<(bool, String)> {
         ..PictureOptions::default()
     };
     match job.format {
+        Target::Fit(_) => {}
+        Target::Svg => lines.extend(files.iter().map(|f| helped(f, crate::convert_helper::Verb::Svg, 0))),
         Target::Video(_) => {
             for f in &files {
                 lines.push(failed_line(f, &anyhow::anyhow!("not a video the converter takes")));

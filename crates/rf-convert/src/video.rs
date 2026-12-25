@@ -218,11 +218,14 @@ pub struct VideoOptions {
     pub gif_side: u32,
     /// Where in the video the picture is taken, in seconds (a time past the end gives the last frame).
     pub at_secs: f64,
+    /// The exact numbers of an MP4 that has to fit a size (see `fit`), in place of the quality and the short side. Not told to the
+    /// helper process of the plain conversions.
+    pub plan: Option<crate::fit::Plan>,
 }
 
 impl Default for VideoOptions {
     fn default() -> Self {
-        Self { short_side: None, quality: VideoQuality::Medium, fps: 10, gif_side: 480, at_secs: 0.0 }
+        Self { short_side: None, quality: VideoQuality::Medium, fps: 10, gif_side: 480, at_secs: 0.0, plan: None }
     }
 }
 
@@ -369,6 +372,7 @@ impl VideoJob {
                 fps: fps.parse::<u32>().ok()?.clamp(1, 30),
                 gif_side: gif_side.parse::<u32>().ok()?.clamp(16, 4096),
                 at_secs: at_ms.parse::<u64>().ok()? as f64 / 1000.0,
+                plan: None,
             },
         })
     }
@@ -552,7 +556,7 @@ mod tests {
             source: PathBuf::from(r"C:\a b\clip.mkv"),
             dest: PathBuf::from(r"C:\a b\clip.mp4"),
             target: VideoTarget::Mp4Hevc,
-            options: VideoOptions { short_side: Some(720), quality: VideoQuality::High, fps: 15, gif_side: 640, at_secs: 12.5 },
+            options: VideoOptions { short_side: Some(720), quality: VideoQuality::High, fps: 15, gif_side: 640, at_secs: 12.5, plan: None },
         };
         assert_eq!(VideoJob::from_args(&job.to_args()), Some(job));
         let mut args = VideoJob {

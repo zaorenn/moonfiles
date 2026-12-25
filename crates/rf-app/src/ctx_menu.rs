@@ -765,6 +765,10 @@ impl FolderView {
         if mp.convert && !in_archive && let Some(rows) = convert_rows(items) {
             v.push(Item::sub(t!("Dönüştür"), icon(L::Replace), rows));
         }
+        // a video, photo, PDF or sound made small enough for where it is going
+        if mp.convert && !in_archive && crate::convert_documents::can_fit(items) {
+            v.push(Item::sub(t!("Boyutu küçült"), icon(L::Shrink), crate::convert_documents::fit_menu(items)));
+        }
         // a .torrent file, with MoonGet installed: downloaded next to it
         if items.len() == 1
             && items[0].extension().is_some_and(|e| e.eq_ignore_ascii_case("torrent"))
@@ -1494,13 +1498,19 @@ pub(crate) fn convert_rows(items: &[PathBuf]) -> Option<Vec<Item>> {
         let mut rows = convert_menu(items, &targets);
         // (pictures can also be one PDF: the rows go above the "Shift+click" hint)
         let at = rows.len().saturating_sub(2);
-        rows.splice(at..at, picture_pdf_rows(items));
+        rows.splice(at..at, picture_svg_row(items).into_iter().chain(picture_pdf_rows(items)));
         return Some(rows);
     }
     let archive_targets = archive_convert_targets(items);
     if !archive_targets.is_empty() {
         // archives: into another archive format, each beside itself (the converter's step 1e)
         return Some(archive_convert_menu(items, &archive_targets));
+    }
+    // PDFs: a Word document, or a picture a page
+    if crate::convert_documents::all_pdf(items) {
+        let mut rows = document_menu(items, &[rf_convert::DocFormat::Docx]);
+        rows.extend(pdf_pages_menu(items));
+        return Some(rows);
     }
     // text files: plain text, Markdown and HTML into one another; documents: Markdown, HTML and text into PDF and DOCX; DOCX, EPUB
     // and ODT into text
@@ -1513,9 +1523,6 @@ pub(crate) fn convert_rows(items: &[PathBuf]) -> Option<Vec<Item>> {
             doc_targets.into_iter().filter(|f| text_targets.is_empty() || matches!(f, rf_convert::DocFormat::Pdf | rf_convert::DocFormat::Docx)).collect();
         rows.extend(document_menu(items, &rest));
         return Some(rows);
-    }
-    if crate::convert_documents::all_pdf(items) {
-        return Some(pdf_pages_menu(items));
     }
     // tables and data: CSV, XLSX, ODS, JSON... into one another, or into an HTML or a Markdown table
     let table_targets = table_convert_targets(items);
@@ -1680,13 +1687,20 @@ fn audio_options_dialog(items: Vec<PathBuf>, format: rf_convert::AudioFormat, wi
 }
 
 
+/// Pictures as a drawing that stays sharp at any size; not for the camera's own formats, which hold photographs.
+fn picture_svg_row(items: &[PathBuf]) -> Option<Item> {
+    let fits = |p: &PathBuf| matches!(rf_convert::ext_of(p).as_str(), "png" | "jpg" | "jpeg" | "jpe" | "jfif" | "bmp" | "webp" | "gif" | "tif" | "tiff" | "ico" | "qoi" | "tga");
+    let list = items.to_vec();
+    items.iter().all(fits).then(|| Item::action(t!("SVG (çizim)"), icon(L::FileImage), move |_, cx| crate::convert_documents::convert_pictures_to_svg(cx, list.clone())))
+}
+
 /// The document family's rows (PDF, DOCX, and text from a DOCX / EPUB / ODT): one conversion of each selected file, beside it.
 fn document_menu(items: &[PathBuf], targets: &[rf_convert::DocFormat]) -> Vec<Item> {
     targets
         .iter()
         .map(|&format| {
             let items = items.to_vec();
-            Item::action(format.label().to_string(), icon(L::FileText), move |_, cx| crate::convert_documents::convert_documents(cx, items.clone(), format))
+            Item::action(if format == rf_convert::doc::DocFormat::Docx { "Word (DOCX)".to_string() } else { format.label().to_string() }, icon(L::FileText), move |_, cx| crate::convert_documents::convert_documents(cx, items.clone(), format))
         })
         .collect()
 }

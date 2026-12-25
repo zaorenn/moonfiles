@@ -19347,5 +19347,83 @@
   "key": "FoolMoon'un Uygulamalar sayfasını aç",
   "tr": "FoolMoon'un Uygulamalar sayfasını aç",
   "en": "Open FoolMoon's Apps page"
+ },
+ {
+  "id": "08c36f7a",
+  "key": "Küçültülüyor:",
+  "tr": "Küçültülüyor:",
+  "en": "Making smaller:"
+ },
+ {
+  "id": "c85e3ec4",
+  "key": "Boyutu küçült",
+  "tr": "Boyutu küçült",
+  "en": "Make smaller"
+ },
+ {
+  "id": "ddcec948",
+  "key": "E-posta",
+  "tr": "E-posta",
+  "en": "Email"
+ },
+ {
+  "id": "fe322e9c",
+  "key": "Başka bir boyut...",
+  "tr": "Başka bir boyut...",
+  "en": "Another size..."
+ },
+ {
+  "id": "f45191f4",
+  "key": "En fazla",
+  "tr": "En fazla",
+  "en": "At most"
+ },
+ {
+  "id": "5e215526",
+  "key": "zaten bu boyuttan küçük",
+  "tr": "zaten bu boyuttan küçük",
+  "en": "already smaller than that"
+ },
+ {
+  "id": "deea6f15",
+  "key": "panoya kopyalandı",
+  "tr": "panoya kopyalandı",
+  "en": "copied to the clipboard"
+ },
+ {
+  "id": "b70d971d",
+  "key": "SVG (çizim)",
+  "tr": "SVG (çizim)",
+  "en": "SVG (drawing)"
+ },
+ {
+  "id": "dd2adabd",
+  "key": "bu boyuta sığmıyor, daha büyük bir boyut seç",
+  "tr": "bu boyuta sığmıyor, daha büyük bir boyut seç",
+  "en": "it does not fit into this size, choose a larger one"
+ },
+ {
+  "id": "0a11e7e2",
+  "key": "hareketli resimler küçültülemiyor",
+  "tr": "hareketli resimler küçültülemiyor",
+  "en": "moving pictures cannot be made smaller"
+ },
+ {
+  "id": "d1ec9683",
+  "key": "fotoğraf gibi duruyor, çizimi afiş gibi oldu",
+  "tr": "fotoğraf gibi duruyor, çizimi afiş gibi oldu",
+  "en": "it looks like a photo, so its drawing is like a poster"
+ },
+ {
+  "id": "e032e8a8",
+  "key": "Word ya da LibreOffice bulunamadı, sade bir PDF yapıldı",
+  "tr": "Word ya da LibreOffice bulunamadı, sade bir PDF yapıldı",
+  "en": "Word or LibreOffice was not found, a plain PDF was made"
+ },
+ {
+  "id": "2d27401e",
+  "key": "en az {size} olabiliyor, daha büyük bir boyut seç",
+  "tr": "en az {size} olabiliyor, daha büyük bir boyut seç",
+  "en": "the smallest it can be is {size}, choose a larger size"
  }
 ]

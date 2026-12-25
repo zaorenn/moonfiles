@@ -103,6 +103,126 @@ fn dirs_of(sources: &[PathBuf]) -> Vec<PathBuf> {
     sources.iter().filter_map(|p| p.parent().map(|d| d.to_path_buf())).collect()
 }
 
+/// One document into `format` beside itself. A PDF read as a document, and a word-processor file printed as a PDF, are made by the
+/// helper process (`convert_helper`); the rest is our own quick work.
+pub fn convert_document(source: &std::path::Path, format: DocFormat, cancel: &std::sync::atomic::AtomicBool, progress: &dyn Fn(u32)) -> anyhow::Result<rf_convert::Converted> {
+    use crate::convert_helper::{Verb, ask};
+    let verb = match (rf_convert::ext_of(source).as_str(), format) {
+        ("pdf", DocFormat::Docx) => Verb::Docx,
+        ("docx" | "odt", DocFormat::Pdf) => Verb::Pdf,
+        // (the readers are our own safe Rust; a panic in one still ends only this file where panics unwind)
+        _ => return std::panic::catch_unwind(|| rf_convert::convert_document_file(source, format)).unwrap_or_else(|_| Err(anyhow::anyhow!("the file could not be read"))),
+    };
+    let made = ask(verb, source, 0, cancel, progress)?;
+    Ok(rf_convert::Converted { files: made.file.into_iter().collect(), notes: made.notes })
+}
+
+/// Pictures as drawings (SVG), each beside itself, traced by the helper process.
+pub fn convert_pictures_to_svg(cx: &mut App, sources: Vec<PathBuf>) {
+    let title = format!("{} {} → SVG", t!("Dönüştürülüyor:"), named(&sources));
+    let dirs = dirs_of(&sources);
+    job(cx, title, dirs, move |t| {
+        let mut report = Report::new();
+        let n = sources.len() as u32;
+        for (i, source) in sources.iter().enumerate() {
+            let name = rf_core::history::display_name(source);
+            (t.on_progress)(n, i as u32, Some(name.clone()));
+            match crate::convert_helper::ask(crate::convert_helper::Verb::Svg, source, 0, &t.cancel, &|_| {}) {
+                Err(_) if t.cancel.load(Ordering::Relaxed) => {
+                    report.complete = false;
+                    break;
+                }
+                Ok(done) => report.note(&name, sources.len() > 1, &done.notes),
+                Err(e) => {
+                    log::warn!("convert to SVG: {}: {e:#}", source.display());
+                    report.failed.push((name, format!("{e:#}")));
+                }
+            }
+        }
+        Ok(report)
+    });
+}
+
+/// Files made to fit `max` bytes, each beside itself, then put on the clipboard: they are wanted where the size is asked for. A file
+/// that fits already is left as it is and goes on the clipboard itself.
+pub fn fit_files(cx: &mut App, sources: Vec<PathBuf>, max: u64) {
+    let title = format!("{} {} → {}", t!("Küçültülüyor:"), named(&sources), rf_convert::fit::size_name(max));
+    let dirs = dirs_of(&sources);
+    job(cx, title, dirs, move |t| {
+        let mut report = Report::new();
+        let n = sources.len() as u32;
+        let mut ready: Vec<PathBuf> = Vec::new();
+        for (i, source) in sources.iter().enumerate() {
+            let name = rf_core::history::display_name(source);
+            let share = |p: u32| (t.on_progress)(n * 1000, i as u32 * 1000 + p, Some(name.clone()));
+            share(0);
+            match crate::convert_helper::ask(crate::convert_helper::Verb::Fit, source, max, &t.cancel, &share) {
+                Err(_) if t.cancel.load(Ordering::Relaxed) => {
+                    report.complete = false;
+                    break;
+                }
+                Ok(done) => {
+                    report.note(&name, sources.len() > 1, &done.notes);
+                    if done.file.is_none() {
+                        report.note(&name, sources.len() > 1, &[t!("zaten bu boyuttan küçük").to_string()]);
+                    }
+                    ready.push(done.file.unwrap_or_else(|| source.clone()));
+                }
+                Err(e) => {
+                    log::warn!("fit into {max}: {}: {e:#}", source.display());
+                    report.failed.push((name, format!("{e:#}")));
+                }
+            }
+        }
+        if report.complete && !ready.is_empty() {
+            report.notes.push(t!("panoya kopyalandı").to_string());
+            rf_win::sta::run_clipboard(move |owner| {
+                if let Err(e) = rf_win::clipboard::set_files(owner, &ready, rf_win::fileops::Transfer::Copy) {
+                    log::warn!("clipboard: {e:#}");
+                }
+            });
+        }
+        Ok(report)
+    });
+}
+
+/// Whether every item can be made to fit a size (told by the names alone).
+pub fn can_fit(items: &[PathBuf]) -> bool {
+    !items.is_empty() && items.iter().all(|p| rf_convert::fit::kind_of(&rf_convert::ext_of(p)).is_some())
+}
+
+/// The sizes the other-size dialog offers, in megabytes.
+const SIZES: [u32; 7] = [1, 3, 5, 8, 25, 50, 100];
+
+/// "Boyutu küçült": the places people run into a limit, then any other size.
+pub fn fit_menu(items: &[PathBuf]) -> Vec<crate::fluent_menu::Item> {
+    use crate::fluent_menu::{Item, MenuIcon};
+    let mut rows: Vec<Item> = [("WhatsApp".to_string(), 16u64), ("Discord".to_string(), 10), (t!("E-posta").to_string(), 20)]
+        .into_iter()
+        .map(|(name, mb)| {
+            let items = items.to_vec();
+            Item::action(format!("{name} ({mb} MB)"), MenuIcon::None, move |_, cx| fit_files(cx, items.clone(), mb * rf_convert::fit::MB))
+        })
+        .collect();
+    rows.push(Item::Separator);
+    let items = items.to_vec();
+    rows.push(Item::action(t!("Başka bir boyut..."), MenuIcon::None, move |window, cx| fit_dialog(items.clone(), window, cx)));
+    rows
+}
+
+fn fit_dialog(items: Vec<PathBuf>, window: &mut Window, cx: &mut App) {
+    use crate::prompt::{Button, Choice, Kind};
+    let size = std::rc::Rc::new(std::cell::Cell::new(2usize));
+    let choices = vec![Choice { label: t!("En fazla").into(), options: SIZES.iter().map(|s| SharedString::from(format!("{s} MB"))).collect(), selected: size.clone() }];
+    let message = format!("{}: {}", t!("Seçili"), crate::i18n::items(items.len()));
+    let go = Button::new(t!("Boyutu küçült"), Kind::Primary, move |_, _, cx| {
+        fit_files(cx, items.clone(), SIZES.get(size.get()).copied().unwrap_or(5) as u64 * rf_convert::fit::MB);
+        Ok(())
+    });
+    let cancel = Button::new(t!("İptal"), Kind::Normal, |_, _, _| Ok(()));
+    crate::prompt::show_with(t!("Boyutu küçült").to_string(), Some(message), None, choices, vec![go, cancel], window, cx);
+}
+
 /// Document files into `format` (PDF, DOCX, or text from a DOCX / EPUB / ODT), each beside itself, one after another.
 pub fn convert_documents(cx: &mut App, sources: Vec<PathBuf>, format: DocFormat) {
     let title = format!("{} {} → {}", t!("Dönüştürülüyor:"), named(&sources), format.label());
@@ -117,9 +237,12 @@ pub fn convert_documents(cx: &mut App, sources: Vec<PathBuf>, format: DocFormat)
             }
             let name = rf_core::history::display_name(source);
             (t.on_progress)(n, i as u32, Some(name.clone()));
-            // (the readers are our own safe Rust; a panic in one still ends only this file where panics unwind)
-            let result = std::panic::catch_unwind(|| rf_convert::convert_document_file(source, format)).unwrap_or_else(|_| Err(anyhow::anyhow!("the file could not be read")));
-            match result {
+            let share = |p: u32| (t.on_progress)(n * 1000, i as u32 * 1000 + p, Some(name.clone()));
+            match convert_document(source, format, &t.cancel, &share) {
+                Err(_) if t.cancel.load(Ordering::Relaxed) => {
+                    report.complete = false;
+                    break;
+                }
                 Ok(done) => report.note(&name, sources.len() > 1, &done.notes),
                 Err(e) => {
                     log::warn!("convert to {}: {}: {e:#}", format.label(), source.display());
@@ -258,9 +381,11 @@ mod tests {
     #[test]
     fn the_menu_gets_the_targets_that_make_sense() {
         assert_eq!(doc_targets(&[p("a.md"), p("b.txt")]), [DocFormat::Pdf, DocFormat::Docx]);
-        assert_eq!(doc_targets(&[p("a.DOCX")]), [DocFormat::Txt, DocFormat::Md, DocFormat::Html]);
-        assert_eq!(doc_targets(&[p("a.epub"), p("b.odt")]), [DocFormat::Txt, DocFormat::Md, DocFormat::Html]);
-        assert!(doc_targets(&[p("a.md"), p("b.docx")]).is_empty());
+        assert_eq!(doc_targets(&[p("a.DOCX")]), [DocFormat::Pdf, DocFormat::Txt, DocFormat::Md, DocFormat::Html]);
+        assert_eq!(doc_targets(&[p("a.epub"), p("b.odt")]), [DocFormat::Pdf, DocFormat::Txt, DocFormat::Md, DocFormat::Html]);
+        assert_eq!(doc_targets(&[p("a.pdf")]), [DocFormat::Docx]);
+        assert_eq!(doc_targets(&[p("a.md"), p("b.docx")]), [DocFormat::Pdf]);
+        assert!(doc_targets(&[p("a.pdf"), p("b.docx")]).is_empty());
         assert!(doc_targets(&[p("a.png")]).is_empty());
         assert!(doc_targets(&[]).is_empty());
         assert!(all_pdf(&[p("a.pdf"), p("B.PDF")]));

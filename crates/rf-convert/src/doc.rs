@@ -35,6 +35,7 @@ impl DocFormat {
             "docx" => Some(DocFormat::Docx),
             "epub" => Some(DocFormat::Epub),
             "odt" => Some(DocFormat::Odt),
+            "pdf" => Some(DocFormat::Pdf),
             _ => None,
         }
     }
@@ -68,9 +69,8 @@ impl DocFormat {
     fn targets(self) -> &'static [DocFormat] {
         match self {
             DocFormat::Txt | DocFormat::Md | DocFormat::Html => &[DocFormat::Pdf, DocFormat::Docx],
-            DocFormat::Docx | DocFormat::Epub => &[DocFormat::Txt, DocFormat::Md, DocFormat::Html],
-            DocFormat::Odt => &[DocFormat::Txt, DocFormat::Md, DocFormat::Html],
-            DocFormat::Pdf => &[],
+            DocFormat::Docx | DocFormat::Epub | DocFormat::Odt => &[DocFormat::Pdf, DocFormat::Txt, DocFormat::Md, DocFormat::Html],
+            DocFormat::Pdf => &[DocFormat::Docx],
         }
     }
 }
@@ -266,10 +266,12 @@ mod tests {
     #[test]
     fn targets_follow_the_source_and_a_mixed_selection_gets_what_all_share() {
         assert_eq!(document_targets(["md"]), [DocFormat::Pdf, DocFormat::Docx]);
-        assert_eq!(document_targets(["docx"]), [DocFormat::Txt, DocFormat::Md, DocFormat::Html]);
-        assert_eq!(document_targets(["epub", "docx"]), [DocFormat::Txt, DocFormat::Md, DocFormat::Html]);
-        assert_eq!(document_targets(["odt", "epub"]), [DocFormat::Txt, DocFormat::Md, DocFormat::Html]);
-        assert!(document_targets(["md", "docx"]).is_empty(), "nothing both can become");
+        assert_eq!(document_targets(["pdf"]), [DocFormat::Docx]);
+        assert_eq!(document_targets(["docx"]), [DocFormat::Pdf, DocFormat::Txt, DocFormat::Md, DocFormat::Html]);
+        assert_eq!(document_targets(["epub", "docx"]), [DocFormat::Pdf, DocFormat::Txt, DocFormat::Md, DocFormat::Html]);
+        assert_eq!(document_targets(["odt", "epub"]), [DocFormat::Pdf, DocFormat::Txt, DocFormat::Md, DocFormat::Html]);
+        assert_eq!(document_targets(["md", "docx"]), [DocFormat::Pdf]);
+        assert!(document_targets(["pdf", "docx"]).is_empty(), "nothing both can become");
         assert!(document_targets(["md", "png"]).is_empty());
         assert!(document_targets(Vec::<&str>::new()).is_empty());
     }
@@ -312,7 +314,7 @@ text ![a picture](pic.png) and ![web](https://example.com/x.png)
         assert_eq!(again.files, [dir.join("doc (2).docx")]);
         // a pair that is not offered is an error, and nothing is written for it
         assert!(convert_document_file(&dir.join("doc.md"), DocFormat::Epub).is_err());
-        assert!(convert_document_file(&dir.join("doc.docx"), DocFormat::Pdf).is_err());
+        assert!(convert_document_file(&dir.join("doc.docx"), DocFormat::Pdf).is_ok());
         if crate::pdf::system_fonts().is_some() {
             let pdf = convert_document_file(&dir.join("doc.md"), DocFormat::Pdf).unwrap();
             assert!(std::fs::read(&pdf.files[0]).unwrap().starts_with(b"%PDF-1.5"));

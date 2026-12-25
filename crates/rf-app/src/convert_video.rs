@@ -234,6 +234,7 @@ pub fn options_from_rows(res: usize, quality: usize, fps: usize, side: usize, ti
         fps: GIF_FPS.get(fps).copied().unwrap_or(d.fps),
         gif_side: GIF_SIDES.get(side).copied().unwrap_or(d.gif_side),
         at_secs: FRAME_TIMES.get(time).copied().unwrap_or(d.at_secs),
+        plan: None,
     }
 }
 

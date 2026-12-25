@@ -367,10 +367,15 @@ fn transcode(job: &VideoJob, rep: &mut dyn Reporter) -> Result<()> {
     let (reader, streams) = open(&job.source)?;
     let vidx = streams.video.ok_or_else(|| anyhow!("this file has no picture"))?;
     let native = unsafe { reader.GetNativeMediaType(vidx, 0)? };
-    let info = real_rate(&job.source, video_info(&native)?);
+    let mut info = real_rate(&job.source, video_info(&native)?);
     let duration = duration_100ns(&reader);
     let (sw, sh) = info.upright();
-    let (w, h) = video::fit_short_side(sw, sh, job.options.short_side);
+    let plan = job.options.plan;
+    let (w, h) = video::fit_short_side(sw, sh, plan.map_or(job.options.short_side, |p| p.short_side));
+    if let Some(slower) = plan.and_then(|p| p.fps) {
+        (info.fps_num, info.fps_den) = video::nice_rate(slower);
+    }
+    let sound = if plan.is_some() { video::VideoQuality::Low } else { job.options.quality };
     let fps = info.fps();
 
     // the sound: taken along when Windows can decode it, said when not
@@ -387,7 +392,7 @@ fn transcode(job: &VideoJob, rep: &mut dyn Reporter) -> Result<()> {
     unsafe { reader.SetCurrentMediaType(vidx, None, &video_type(&MFVideoFormat_NV12, w, h, &info)?) }
         .context("Windows cannot change this video's size and colours for the encoder")?;
 
-    let writer = create_writer(&job.dest, &writer_attributes(&MFTranscodeContainerType_MPEG4, true)?)?;
+    let writer = create_writer(&job.dest, &writer_attributes(&MFTranscodeContainerType_MPEG4, !plan.is_some_and(|p| p.software))?)?;
     let share = if av1 {
         video::AV1_SHARE
     } else if hevc {
@@ -395,7 +400,7 @@ fn transcode(job: &VideoJob, rep: &mut dyn Reporter) -> Result<()> {
     } else {
         1.0
     };
-    let bitrate = video::video_bitrate_share(w, h, fps, job.options.quality, share);
+    let bitrate = plan.map_or_else(|| video::video_bitrate_share(w, h, fps, job.options.quality, share), |p| p.video_bps);
     let mut lanes = Vec::new();
     unsafe {
         let out = video_type(if av1 { &MFVideoFormat_AV1 } else if hevc { &MFVideoFormat_HEVC } else { &MFVideoFormat_H264 }, w, h, &info)?;
@@ -410,7 +415,7 @@ fn transcode(job: &VideoJob, rep: &mut dyn Reporter) -> Result<()> {
             .with_context(|| if av1 { "this PC's AV1 encoder does not take this video" } else if hevc { "this PC's HEVC encoder does not take this video" } else { "Windows' H.264 encoder does not take this video" })?;
         lanes.push(Lane { reader_idx: vidx, sink_idx: sink_v, video: true, ended: false });
         if let Some((aidx, pcm)) = audio {
-            let sink_a = writer.AddStream(&aac_type(pcm, job.options.quality)?)?;
+            let sink_a = writer.AddStream(&aac_type(pcm, sound)?)?;
             writer.SetInputMediaType(sink_a, &pcm_type(pcm.rate, pcm.channels)?, None).context("Windows' AAC encoder does not take this sound")?;
             lanes.push(Lane { reader_idx: aidx, sink_idx: sink_a, video: false, ended: false });
         }
@@ -419,6 +424,27 @@ fn transcode(job: &VideoJob, rep: &mut dyn Reporter) -> Result<()> {
     check(rep, 0.0)?;
     pump(&reader, &writer, &mut lanes, duration, rep)?;
     finish(&writer, rep)
+}
+
+/// What there is to know of a video before it is made to fit a size.
+#[derive(Clone, Copy, Debug)]
+pub struct Probe {
+    pub secs: f64,
+    /// As it is shown, upright (0 for a file of sound only).
+    pub width: u32,
+    pub height: u32,
+    pub fps: f64,
+    pub sound: bool,
+}
+
+pub fn probe(source: &Path) -> Result<Probe> {
+    let (reader, streams) = open(source)?;
+    let secs = duration_100ns(&reader) as f64 / 1e7;
+    let sound = streams.audio.is_some();
+    let Some(vidx) = streams.video else { return Ok(Probe { secs, width: 0, height: 0, fps: 0.0, sound }) };
+    let info = real_rate(source, video_info(&unsafe { reader.GetNativeMediaType(vidx, 0)? })?);
+    let (width, height) = info.upright();
+    Ok(Probe { secs, width, height, fps: info.fps(), sound })
 }
 
 /// `info` with the frame rate the pictures really come at, when the file's own statement is far from it (see

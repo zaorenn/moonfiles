@@ -3162,5 +3162,18 @@
  "6391aa62": "Win+E, der Desktop, Ordner, die anstelle des Explorers und anderer Programme geöffnet werden: Sie öffnen sich in einem neuen Tab des geöffneten Fensters oder in einem eigenen Fenster.",
  "1208ad41": "Eine Leiste, solange ein Fenster maximiert ist",
  "3b7db618": "Immer eine Leiste",
- "73e85597": "Mit einer Leiste verschmelzen die drei Inseln zu einer Leiste über den gesamten Bildschirm: nur solange ein Fenster maximiert ist oder immer. Wie die Leiste aussieht, legt „Dock-Hintergrund bei maximiertem Fenster“ fest. Sie funktioniert, wenn „Fenster nicht unter das Dock schieben“ eingeschaltet ist, und sie verbirgt sich weiterhin im Vollbildmodus und bei automatisch ausgeblendetem Dock."
+ "73e85597": "Mit einer Leiste verschmelzen die drei Inseln zu einer Leiste über den gesamten Bildschirm: nur solange ein Fenster maximiert ist oder immer. Wie die Leiste aussieht, legt „Dock-Hintergrund bei maximiertem Fenster“ fest. Sie funktioniert, wenn „Fenster nicht unter das Dock schieben“ eingeschaltet ist, und sie verbirgt sich weiterhin im Vollbildmodus und bei automatisch ausgeblendetem Dock.",
+ "08c36f7a": "Wird verkleinert:",
+ "c85e3ec4": "Verkleinern",
+ "ddcec948": "E-Mail",
+ "fe322e9c": "Andere Größe...",
+ "f45191f4": "Höchstens",
+ "5e215526": "bereits kleiner",
+ "deea6f15": "in die Zwischenablage kopiert",
+ "b70d971d": "SVG (Zeichnung)",
+ "dd2adabd": "passt nicht in diese Größe, bitte eine größere wählen",
+ "0a11e7e2": "animierte Bilder können nicht verkleinert werden",
+ "d1ec9683": "sieht wie ein Foto aus, die Zeichnung wirkt daher wie ein Plakat",
+ "e032e8a8": "Word oder LibreOffice wurde nicht gefunden, es wurde ein einfaches PDF erstellt",
+ "2d27401e": "kleiner als {size} geht nicht, bitte eine größere Größe wählen"
 }

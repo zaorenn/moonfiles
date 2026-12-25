@@ -128,6 +128,8 @@ pub mod convert;
 pub mod convert_audio;
 pub mod convert_video;
 pub mod convert_documents;
+pub mod fit;
+pub mod office;
 pub mod device_eject;
 pub mod scrollbars;
 pub mod sendto;

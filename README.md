@@ -10,6 +10,10 @@
 - **Peek.** Space on a file shows it: pictures, video, sound, PDF, text and code, Markdown, fonts, e-mail, 3D models.
 - **Earlier versions of your files.** In the folders you choose, every file you change is kept as it was before, thinner the older it
   gets, within 2 GB on your own disk. Properties > Earlier versions brings one back or puts a copy beside it.
+- **Makes a file fit.** Right click > Make smaller > WhatsApp (16 MB), Discord (10 MB), e-mail or any size: a video, photo, sound or PDF comes
+  out as good as that size allows, beside the original, and is on the clipboard to be pasted.
+- **Turns files into what you need.** PDF into Word with its tables, columns and pictures; Word into PDF as Word or LibreOffice prints it, whichever you
+  have; a logo into SVG; pictures, video, sound, tables and archives into one another. All on your PC, nothing is uploaded.
 - **Search** over all drives from its own index. FoolMoon's launcher asks the same index, so nothing is indexed twice.
 - **Its settings are in FoolMoon too**: Settings > Apps changes them from there, at once while it runs and at its next start otherwise.
 - **Where the space goes.** A map of a drive, and the duplicates on it.
@@ -70,6 +74,10 @@ Windows için, Rust ile yazılmış, ekran kartıyla çizilen bir dosya yönetic
 - **Ayarları FoolMoon'da da var**: Ayarlar > Uygulamalar'dan değişir; uygulama açıksa hemen, kapalıysa bir sonraki açılışında uygulanır.
 - **Dosyalarının eski hâlleri.** Seçtiğin klasörlerde değiştirdiğin her dosyanın önceki hâli, eskidikçe seyrelerek, diskinde en
   çok 2 GB içinde saklanır. Özellikler > Eski hâller birini geri getirir ya da yanına kopyasını koyar.
+- **Dosyayı sığdırır.** Sağ tık > Boyutu küçült > WhatsApp (16 MB), Discord (10 MB), e-posta ya da istediğin boyut: video, fotoğraf, ses ya da
+  PDF o boyuta sığan en iyi kalitede aslının yanına çıkar ve yapıştırılmaya hazır olarak panoya kopyalanır.
+- **Dosyayı ihtiyacın olana çevirir.** PDF'i tabloları, sütunları ve resimleriyle Word'e; Word'ü, hangisi varsa Word ya da LibreOffice'in yazdırdığı
+  hâliyle PDF'e; logoyu SVG'ye; resim, video, ses, tablo ve arşivleri birbirine. Hepsi senin bilgisayarında, hiçbir şey yüklenmez.
 - **Arama** bütün sürücülerde, kendi dizininden. FoolMoon'un arama çubuğu da aynı dizine sorar; hiçbir şey iki kez dizinlenmez.
 - **Yer nereye gitti?** Sürücünün haritası ve içindeki kopyalar.
 - **Yandaki bilgisayara gönder**: yerel ağdan, şifreli, bulutsuz.

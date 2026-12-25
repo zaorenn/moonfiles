@@ -3162,5 +3162,18 @@
  "6391aa62": "Win+E, a área de trabalho, pastas abertas no lugar do Explorador e de outros programas: elas abrem em uma nova guia da janela aberta ou em uma janela própria.",
  "1208ad41": "Uma barra com a janela maximizada",
  "3b7db618": "Sempre uma barra",
- "73e85597": "Com uma barra, as três ilhas se unem em uma única barra em toda a largura da tela: apenas quando uma janela está maximizada, ou sempre. A aparência da barra vem de \"Plano de fundo do Dock quando maximizado\". Funciona enquanto \"Impedir que janelas fiquem sob o Dock\" está ativado, e ainda se oculta em tela cheia e quando o Dock está oculto automaticamente."
+ "73e85597": "Com uma barra, as três ilhas se unem em uma única barra em toda a largura da tela: apenas quando uma janela está maximizada, ou sempre. A aparência da barra vem de \"Plano de fundo do Dock quando maximizado\". Funciona enquanto \"Impedir que janelas fiquem sob o Dock\" está ativado, e ainda se oculta em tela cheia e quando o Dock está oculto automaticamente.",
+ "08c36f7a": "Reduzindo:",
+ "c85e3ec4": "Reduzir tamanho",
+ "ddcec948": "E-mail",
+ "fe322e9c": "Outro tamanho...",
+ "f45191f4": "No máximo",
+ "5e215526": "já é menor",
+ "deea6f15": "copiado para a área de transferência",
+ "b70d971d": "SVG (desenho)",
+ "dd2adabd": "não cabe neste tamanho, escolha um maior",
+ "0a11e7e2": "imagens animadas não podem ser reduzidas",
+ "d1ec9683": "parece uma foto, então o desenho ficou como um pôster",
+ "e032e8a8": "Word ou LibreOffice não encontrado, um PDF simples foi criado",
+ "2d27401e": "o mínimo possível é {size}, escolha um tamanho maior"
 }

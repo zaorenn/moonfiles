@@ -7,6 +7,7 @@ mod state_api;
 mod convert_audio;
 mod convert_cli;
 mod convert_defaults;
+mod convert_helper;
 mod convert_ring;
 mod convert_table;
 mod convert_video;
@@ -1021,6 +1022,12 @@ pub fn main() {
     if convert_video_helper::is_arg(std::env::args().nth(1).as_deref()) {
         let rest: Vec<String> = std::env::args().skip(2).collect();
         std::process::exit(convert_video_helper::run(&rest));
+    }
+    // `--convert-helper <verb> <file> <bytes>`: one file made to fit a size, a PDF into Word, a document into PDF, a picture into a
+    // drawing, in a process of its own, nothing else (see convert_helper)
+    if convert_helper::is_arg(std::env::args_os().nth(1).as_deref()) {
+        let rest: Vec<_> = std::env::args_os().skip(2).collect();
+        std::process::exit(convert_helper::run(&rest));
     }
     // `--cursor-blur`: the pointer motion blur's helper, nothing else (see cursor_blur): no settings, no logging, a window of its own
     // that clicks fall through; it reads its settings on stdin and ends with it

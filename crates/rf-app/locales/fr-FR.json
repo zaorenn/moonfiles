@@ -3162,5 +3162,18 @@
  "6391aa62": "Win+E, le Bureau, les dossiers ouverts à la place de l'Explorateur et d'autres programmes : ils s'ouvrent dans un nouvel onglet de la fenêtre ouverte, ou dans une fenêtre à part.",
  "1208ad41": "Une seule barre quand une fenêtre est agrandie",
  "3b7db618": "Toujours une seule barre",
- "73e85597": "Avec une seule barre, les trois îlots se réunissent en une barre sur tout l'écran : seulement lorsqu'une fenêtre est agrandie, ou toujours. L'aspect de la barre vient de « Fond du Dock en mode agrandi ». Cela fonctionne lorsque « Empêcher les fenêtres de passer sous le Dock » est activé, et la barre reste masquée en plein écran et quand le Dock se masque automatiquement."
+ "73e85597": "Avec une seule barre, les trois îlots se réunissent en une barre sur tout l'écran : seulement lorsqu'une fenêtre est agrandie, ou toujours. L'aspect de la barre vient de « Fond du Dock en mode agrandi ». Cela fonctionne lorsque « Empêcher les fenêtres de passer sous le Dock » est activé, et la barre reste masquée en plein écran et quand le Dock se masque automatiquement.",
+ "08c36f7a": "Réduction :",
+ "c85e3ec4": "Réduire la taille",
+ "ddcec948": "E-mail",
+ "fe322e9c": "Autre taille...",
+ "f45191f4": "Au plus",
+ "5e215526": "déjà plus petit",
+ "deea6f15": "copié dans le presse-papiers",
+ "b70d971d": "SVG (dessin)",
+ "dd2adabd": "ne tient pas dans cette taille, choisissez-en une plus grande",
+ "0a11e7e2": "les images animées ne peuvent pas être réduites",
+ "d1ec9683": "cela ressemble à une photo, le dessin fait donc penser à une affiche",
+ "e032e8a8": "Word ou LibreOffice introuvable, un PDF simple a été créé",
+ "2d27401e": "le minimum possible est {size}, choisissez une taille plus grande"
 }

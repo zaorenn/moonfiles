@@ -279,3 +279,23 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+#[cfg(test)]
+mod steps {
+    use super::*;
+
+    /// Every step a sound can be brought down to is one the encoder really has: a step it lacks would come out larger than asked.
+    #[test]
+    fn the_encoders_have_the_small_sizes() {
+        startup();
+        for format in [AudioFormat::Mp3, AudioFormat::M4a] {
+            // (Windows without the media features has neither)
+            let Ok((types, _)) = encoder_types(format) else { continue };
+            for kbps in rf_convert::fit::SOUND_STEPS.into_iter().filter(|k| *k <= 192) {
+                let (channels, rate) = crate::fit::sound_shape(kbps);
+                let i = pick_output(&types, rate.unwrap_or(48_000), channels.unwrap_or(2), kbps * 1000, rate.is_some()).unwrap();
+                assert!(types[i].bps <= kbps * 1000, "{} {kbps}: {:?}", format.label(), types[i]);
+            }
+        }
+    }
+}
