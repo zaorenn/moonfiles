@@ -1,4 +1,4 @@
-//! AV1 GPU decoding compared with ffmpeg's software decoder (libdav1d): every sample of every
+//! AV1 GPU decoding compared with ffmpeg's software decoder (libaom): every sample of every
 //! shown frame, in order, has to match. Clips are made with ffmpeg + SVT-AV1 / libaom into a temp
 //! folder (nothing is kept in git); tests skip with a message when ffmpeg or a GPU decoder is
 //! missing.
@@ -30,6 +30,21 @@ impl<'a> Clip<'a> {
     fn svt(name: &'a str, args: &'a [&'a str]) -> Self {
         Self { name, size: "640x360", secs: 3, pix_fmt: "yuv420p", encoder: "libsvtav1", args, vf: "" }
     }
+}
+
+/// Whether this PC's ffmpeg has the encoder: some builds come without SVT-AV1 or rav1e.
+fn has_encoder(name: &str) -> bool {
+    Command::new("ffmpeg").args(["-v", "error", "-h", &format!("encoder={name}")]).output().is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains(&format!("Encoder {name} ")))
+}
+
+/// A clip any AV1 encoder will do for: libaom's, where SVT-AV1 is missing.
+fn any_av1<'a>(name: &'a str, svt: &'a [&'a str], aom: &'a [&'a str]) -> Clip<'a> {
+    let mut c = Clip::svt(name, svt);
+    if !has_encoder("libsvtav1") {
+        c.encoder = "libaom-av1";
+        c.args = aom;
+    }
+    c
 }
 
 /// Makes (once) a clip of noisy test pattern; the container comes from the extension.
@@ -89,7 +104,7 @@ fn compare(clip: &Path) -> Option<Report> {
     let info = dec.info().clone();
     let ten = info.bit_depth == 10;
     let mut ff = Command::new("ffmpeg")
-        .args(["-v", "error", "-noautorotate", "-c:v", "libdav1d", "-i"])
+        .args(["-v", "error", "-noautorotate", "-c:v", "libaom-av1", "-i"])
         .arg(clip)
         .args(["-noautoscale", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", if ten { "p010le" } else { "nv12" }, "-"])
         .stdout(Stdio::piped())
@@ -147,6 +162,10 @@ fn check_path(name: &str, clip: &Path, frames: usize) {
 fn check(c: Clip, frames: usize) {
     if !have_ffmpeg() {
         eprintln!("skipped: ffmpeg not found");
+        return;
+    }
+    if !has_encoder(c.encoder) {
+        eprintln!("skipped: this ffmpeg has no {}", c.encoder);
         return;
     }
     let clip = make_clip(&c);
@@ -269,7 +288,7 @@ fn decode_speed_1080p() {
     if !have_ffmpeg() {
         return;
     }
-    let mut c = Clip::svt("av1_svt_1080p.mp4", &["-b:v", "6M", "-g", "120"]);
+    let mut c = any_av1("av1_svt_1080p.mp4", &["-b:v", "6M", "-g", "120"], &["-b:v", "6M", "-g", "120", "-cpu-used", "8", "-row-mt", "1", "-tiles", "2x2"]);
     c.size = "1920x1080";
     c.secs = 6;
     let clip = make_clip(&c);
@@ -297,7 +316,7 @@ fn seek_to_a_key_frame() {
     if !have_ffmpeg() {
         return;
     }
-    let clip = make_clip(&Clip::svt("av1_svt_seek.mp4", &["-b:v", "1M", "-g", "30"]));
+    let clip = make_clip(&any_av1("av1_svt_seek.mp4", &["-b:v", "1M", "-g", "30"], &["-b:v", "1M", "-g", "30", "-cpu-used", "8"]));
     let mut dec = match VideoDecoder::open(&clip) {
         Ok(d) => d,
         Err(rustdecoder::Error::Gpu(m)) => {

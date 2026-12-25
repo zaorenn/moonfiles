@@ -271,9 +271,9 @@ fn damaged_frames_do_not_panic() {
 #[test]
 fn prores_interlaced() {
     check(vec![
-        Spec { name: "ks_hq_tff", size: (640, 360), enc: &["-c:v", "prores_ks", "-profile:v", "3", "-flags", "+ilme+ildct", "-top", "1"], pix_fmt: "yuv422p10le", ref_fmt: "yuv422p10le", frames: 3 },
-        Spec { name: "ks_hq_bff", size: (640, 360), enc: &["-c:v", "prores_ks", "-profile:v", "3", "-flags", "+ilme+ildct", "-top", "0"], pix_fmt: "yuv422p10le", ref_fmt: "yuv422p10le", frames: 3 },
-        Spec { name: "ks_hq_tff", size: (1920, 1080), enc: &["-c:v", "prores_ks", "-profile:v", "3", "-flags", "+ilme+ildct", "-top", "1"], pix_fmt: "yuv422p10le", ref_fmt: "yuv422p10le", frames: 2 },
+        Spec { name: "ks_hq_tff", size: (640, 360), enc: &["-c:v", "prores_ks", "-profile:v", "3", "-flags", "+ilme+ildct", "-vf", "setfield=tff"], pix_fmt: "yuv422p10le", ref_fmt: "yuv422p10le", frames: 3 },
+        Spec { name: "ks_hq_bff", size: (640, 360), enc: &["-c:v", "prores_ks", "-profile:v", "3", "-flags", "+ilme+ildct", "-vf", "setfield=bff"], pix_fmt: "yuv422p10le", ref_fmt: "yuv422p10le", frames: 3 },
+        Spec { name: "ks_hq_tff", size: (1920, 1080), enc: &["-c:v", "prores_ks", "-profile:v", "3", "-flags", "+ilme+ildct", "-vf", "setfield=tff"], pix_fmt: "yuv422p10le", ref_fmt: "yuv422p10le", frames: 2 },
     ]);
 }
 

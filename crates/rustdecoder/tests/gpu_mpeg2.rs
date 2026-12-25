@@ -170,7 +170,7 @@ fn mpeg2_progressive_ps_b_frames() {
 
 #[test]
 fn mpeg2_interlaced_ps_b_frames() {
-    check(Clip { name: "m2_int_b.mpg", size: "720x576", secs: 2, args: &["mpeg2video", "-b:v", "6M", "-g", "12", "-bf", "2", "-flags", "+ilme+ildct", "-top", "1"], mux: &["-f", "vob"] }, 50, 12);
+    check(Clip { name: "m2_int_b.mpg", size: "720x576", secs: 2, args: &["mpeg2video", "-b:v", "6M", "-g", "12", "-bf", "2", "-flags", "+ilme+ildct", "-vf", "noise=alls=5:allf=t,setfield=tff"], mux: &["-f", "vob"] }, 50, 12);
 }
 
 #[test]

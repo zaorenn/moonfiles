@@ -72,7 +72,7 @@ const X264_INTRA: &[&str] = &["-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "1
 const MPEG2: &[&str] = &["-c:v", "mpeg2video", "-pix_fmt", "yuv420p", "-g", "6", "-bf", "2"];
 const D10: &[&str] = &[
     "-c:v", "mpeg2video", "-pix_fmt", "yuv422p", "-b:v", "50M", "-minrate", "50M", "-maxrate", "50M", "-bufsize", "2000k", "-rc_init_occupancy", "2000k", "-dc", "10",
-    "-flags", "+ildct+low_delay", "-top", "1", "-g", "1", "-non_linear_quant", "1", "-intra_vlc", "1", "-qmax", "3", "-qmin", "1", "-ps", "1",
+    "-flags", "+ildct+low_delay", "-vf", "setfield=tff", "-g", "1", "-non_linear_quant", "1", "-intra_vlc", "1", "-qmax", "3", "-qmin", "1", "-ps", "1",
 ];
 const PCM24: &[&str] = &["-c:a", "pcm_s24le", "-ar", "48000"];
 const PCM16: &[&str] = &["-c:a", "pcm_s16le", "-ar", "48000"];

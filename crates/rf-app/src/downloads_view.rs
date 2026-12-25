@@ -114,7 +114,7 @@ pub fn live_of(v: &Value) -> Live {
         links: num(v, "connections"),
         segments,
         map: v.get("hdMap").and_then(Value::as_str).unwrap_or_default().to_string(),
-        error: v.get("errorMessage").and_then(Value::as_str).unwrap_or_default().to_string(),
+        error: crate::moonget::said(v.get("errorMessage").and_then(Value::as_str).unwrap_or_default()),
         choosing: v.get("hdChoice").and_then(Value::as_bool) == Some(true),
         seeding: v.get("hdSeeding").and_then(Value::as_bool) == Some(true),
         waiting: v.get("hdWaiting").and_then(Value::as_bool) == Some(true),

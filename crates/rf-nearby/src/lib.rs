@@ -810,6 +810,17 @@ impl Inner {
         Some((ticket, rx))
     }
 
+    /// Whether a pairing with `peer` asks this side's user, or does so within a few seconds.
+    pub(crate) async fn pairing_comes(&self, peer: &str) -> bool {
+        for _ in 0..100 {
+            if self.pairings.lock().unwrap_or_else(|e| e.into_inner()).get(peer).is_some_and(|w| !w.tx.is_closed()) {
+                return true;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        false
+    }
+
     /// Ends the wait `ticket` with `peer` (when it is still the one waiting).
     pub(crate) fn end_pairing(&self, peer: &str, ticket: u64) {
         let mut map = self.pairings.lock().unwrap_or_else(|e| e.into_inner());

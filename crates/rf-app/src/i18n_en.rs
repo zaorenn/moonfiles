@@ -3561,5 +3561,15 @@ pub const EN: &[(&str, &str)] = &[
     ("Notlar ve günlük: hızlı notlar ve belgeler bu bilgisayarda tutulur.", "Notes and a journal: quick notes and documents, kept on this PC."),
     ("FoolMoon Launcher çalışırken hızlı arama (Alt+Space) ve web aramaları onun tarafından yönetilir. HyperSearch ayarlarını kullanmak için Launcher'ı kapatın.", "While FoolMoon Launcher runs, it handles the quick search (Alt+Space) and web searches. Close the launcher to use the HyperSearch settings."),
     ("Launcher'ı Aç", "Open the launcher"),
+    ("Sunucu dosyayı vermedi.", "The server did not give the file."),
+    ("Bağlantı koptu ve bu sunucu kaldığı yerden devam etmeye izin vermiyor. Baştan indir.", "The connection was lost, and this server does not let a download go on. Start it again."),
+    ("İnen dosya beklenenden farklı çıktı. Bozulmuş ya da değiştirilmiş olabilir, o yüzden kullanma.", "The file is not the expected one. It may be damaged or changed, so do not use it."),
+    ("Sunucudaki dosya indirme başladıktan sonra değişmiş. Baştan indir.", "The file on the server changed after the download began. Start it again."),
+    ("Sunucu dosyanın yanlış yerini gönderdi. Baştan indir.", "The server sent the wrong part of the file. Start it again."),
+    ("Torrent doğrulanamadı. Kaldırıp yeniden ekle.", "The torrent could not be checked. Remove it and add it again."),
+    ("Bu geçerli bir magnet bağlantısı ya da .torrent adresi değil.", "This is not a valid magnet link or .torrent address."),
+    ("Bu bir .torrent dosyası değil.", "This is not a .torrent file."),
+    ("Sunucu bu dosyanın indirilmesine izin vermedi.", "The server did not allow this download."),
+    ("Sunucu şu an çok yoğun. Biraz sonra yeniden dene.", "The server is busy now. Try again in a while."),
 ];
 

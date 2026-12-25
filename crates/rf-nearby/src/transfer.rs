@@ -1253,7 +1253,18 @@ async fn pair(
         conn.close(6u32.into(), b"too many pairings; try again in a minute");
         bail!("too many pairings were tried");
     }
-    let code = agree(conn, send, recv, side).await?;
+    let code = match agree(conn, send, recv, side).await {
+        Ok(c) => c,
+        // both started at once and the other device was quicker to step back from this one: the one both pick is on its way
+        Err(e) => {
+            let crossed = matches!(conn.close_reason(), Some(quinn::ConnectionError::ApplicationClosed(c)) if c.error_code == quinn::VarInt::from_u32(3));
+            if crossed && inner.pairing_comes(peer_id).await {
+                log::info!("nearby: pairing with {peer_id} started both ways at once; the other one goes on");
+                return Ok(());
+            }
+            return Err(e);
+        }
+    };
     let Some((ticket, rx)) = inner.ask_pairing(peer_id, outgoing) else {
         log::info!("nearby: pairing with {peer_id} started both ways at once; the other one goes on");
         conn.close(3u32.into(), b"pairing crossed");

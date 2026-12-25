@@ -10,6 +10,8 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use crate::t;
+
 pub const ID: &str = "moonget";
 
 /// The message a second launch (`moonfiles.exe --hd-follow=<gid>`, started by the add-on's browser host) sends to the running
@@ -385,8 +387,38 @@ pub fn seen(v: &Value) -> Seen {
         total: num("totalLength"),
         done: num("completedLength"),
         speed: num("downloadSpeed"),
-        error: v.get("errorMessage").and_then(Value::as_str).unwrap_or_default().to_string(),
+        error: said(v.get("errorMessage").and_then(Value::as_str).unwrap_or_default()),
         path,
+    }
+}
+
+/// What went wrong, in the user's language: MoonGet's engines say it in English (downloads) or Turkish (torrents). What is not
+/// known here, such as Windows' own words, stays as it came.
+pub fn said(raw: &str) -> String {
+    let is = |s: &str| raw.starts_with(s);
+    let http = || raw.split_once("HTTP ").and_then(|(_, r)| r.get(..3)).filter(|r| r.bytes().all(|b| b.is_ascii_digit())).map(|n| format!(" (HTTP {n})")).unwrap_or_default();
+    if is("the server refused the download") {
+        format!("{}{}", t!("Sunucu bu dosyanın indirilmesine izin vermedi."), http())
+    } else if is("the server is busy") {
+        format!("{}{}", t!("Sunucu şu an çok yoğun. Biraz sonra yeniden dene."), http())
+    } else if is("the server gave no file") {
+        format!("{}{}", t!("Sunucu dosyayı vermedi."), http())
+    } else if is("the connection was lost, and this server cannot go on") {
+        t!("Bağlantı koptu ve bu sunucu kaldığı yerden devam etmeye izin vermiyor. Baştan indir.").to_string()
+    } else if is("the file arrived different from the expected one") {
+        t!("İnen dosya beklenenden farklı çıktı. Bozulmuş ya da değiştirilmiş olabilir, o yüzden kullanma.").to_string()
+    } else if is("the file on the server is not the one that was started") {
+        t!("Sunucudaki dosya indirme başladıktan sonra değişmiş. Baştan indir.").to_string()
+    } else if is("the server answered another range") {
+        t!("Sunucu dosyanın yanlış yerini gönderdi. Baştan indir.").to_string()
+    } else if is("Torrent doğrulanamadı") {
+        t!("Torrent doğrulanamadı. Kaldırıp yeniden ekle.").to_string()
+    } else if is("Magnet linki veya adres boş") || is("Geçerli bir magnet linki") {
+        t!("Bu geçerli bir magnet bağlantısı ya da .torrent adresi değil.").to_string()
+    } else if is("Bu bir .torrent dosyası değil") {
+        t!("Bu bir .torrent dosyası değil.").to_string()
+    } else {
+        raw.to_string()
     }
 }
 
@@ -722,6 +754,14 @@ mod tests {
     use super::*;
 
     /// A download taken from the browser keeps its address, not its GID; a link or a torrent file keeps what it was started with.
+    #[test]
+    fn what_went_wrong_is_said_in_the_users_words() {
+        assert_eq!(said("the server refused the download (HTTP 403)"), format!("{} (HTTP 403)", t!("Sunucu bu dosyanın indirilmesine izin vermedi.")));
+        assert_eq!(said("Bu bir .torrent dosyası değil"), t!("Bu bir .torrent dosyası değil."));
+        assert_eq!(said("There is not enough space on the disk. (os error 112)"), "There is not enough space on the disk. (os error 112)");
+        assert_eq!(said(""), "");
+    }
+
     #[test]
     fn a_download_from_the_browser_keeps_its_address_not_its_id() {
         let status = json!({ "files": [{ "uris": [{ "uri": "https://example.com/a/photo.jpg", "status": "used" }] }] });
