@@ -84,6 +84,10 @@ A RELEASE is always the key it is (`switcher::hook::translate`): the chord finds
 identity, so Ctrl pressed between a swallowed Tab and its release cannot make the release pass and leave a stale mark that would swallow
 the release of a later, plain Tab.
 
+With no Explorer, or while Explorer hangs (`explorer_load::hung`, looked at with every beat), these are ours as well: Win+M (every
+window down), Win+P (Windows' panel for a second screen), Win+K (devices) and Win+U (accessibility); Win+S, Win+A and Win+N whatever
+the settings say, for nothing else answers them.
+
 ## The rules, and the test that pins each (rf-win `winkey::layer::tests` unless noted)
 
 | Rule | Test |

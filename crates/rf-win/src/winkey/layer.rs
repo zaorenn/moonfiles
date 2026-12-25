@@ -1136,8 +1136,8 @@ mod tests {
         r.feed.push_raw(KEY_E, SCAN_E, 0, false);
         r.feed.push_raw(VK_LSHIFT, 0x2A, 0, false);
         r.win_up(VK_LWIN);
-        // Win+L, Win+K (Win+Tab is ours with no Explorer since issue 2731: see `win_and_tab_opens_the_switcher_only_with_no_explorer`)
-        for key in [0x4C, 0x4B] {
+        // Win+L, Win+H (Win+Tab is ours with no Explorer since issue 2731: see `win_and_tab_opens_the_switcher_only_with_no_explorer`)
+        for key in [0x4C, 0x48] {
             r.win_down(VK_LWIN);
             assert!(!r.feed.push_raw(key, 0x1E, 0, true));
             r.feed.push_raw(key, 0x1E, 0, false);

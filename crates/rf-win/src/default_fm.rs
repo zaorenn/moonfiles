@@ -442,8 +442,12 @@ mod tests {
         // the open verb lost while the explore verb is ours: written again whole (issue 97)
         let _ = base.remove_tree(r"Folder\shell\open\command");
         assert!(!is_enabled(&root));
-        assert!(heal(&std::env::current_exe().unwrap().display().to_string(), &root));
-        assert!(is_enabled(&root));
+        // (named like the app: "ours" is told by the name, and the build folder of the tests may be called anything)
+        let fake = std::env::temp_dir().join(format!("moonfiles-whole-{}.exe", std::process::id()));
+        std::fs::write(&fake, b"MZ").unwrap();
+        let healed = heal(&fake.display().to_string(), &root);
+        let _ = std::fs::remove_file(&fake);
+        assert!(healed && is_enabled(&root));
         disable(&root).unwrap();
         assert!(!is_enabled(&root));
         assert_eq!(verb_command(&root, &format!(r"{RECYCLE_BIN_CLSID}\shell\open")), None);

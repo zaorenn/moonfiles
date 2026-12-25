@@ -66,6 +66,9 @@ pub trait Processes {
     /// Does a top-level window of the running host not answer?
     fn host_hung(&mut self) -> bool;
     fn kill_host(&mut self);
+    /// Ends the host of this session, whoever started it (asked first, then by force). True when none is left. Explorer does not take
+    /// the desktop over while one is there: it holds the taskbar's and the desktop's windows.
+    fn end_stray_host(&mut self, launch: &HostLaunch) -> bool;
     /// A host that this process did not start but the state file says is still running (`--panic` after its guard
     /// died or hung): `kill_host` ends it, but only if the process with this id really runs `image`, because a
     /// process id can be reused. Without a call to this, `kill_host` ends only a host this process started.

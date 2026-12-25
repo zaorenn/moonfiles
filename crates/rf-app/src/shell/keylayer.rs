@@ -60,12 +60,22 @@ pub fn wanted(s: &Settings) -> (bool, bool) {
 
 /// Whether the replacement-shell chords are ours: the Windows-key switch is on and Explorer is absent
 /// (`mode` is what the host last saw; `None` leaves them to Windows).
-pub fn combos_wanted(win_key: bool, mode: Option<ShellMode>) -> bool {
-    win_key && mode == Some(ShellMode::Shell)
+///
+/// `hung`: Explorer is there and does not answer. The keys are dead then too, so they are ours until it answers again (2026-12-25:
+/// Win+R at a frozen Explorer ended it, and nothing opened).
+pub fn combos_wanted(win_key: bool, mode: Option<ShellMode>, hung: bool) -> bool {
+    win_key && (mode == Some(ShellMode::Shell) || hung)
 }
 
-fn windows_switcher_takes_full_screen(fullscreen: bool, mode: Option<ShellMode>) -> bool {
-    fullscreen && mode != Some(ShellMode::Shell)
+/// Whether Explorer hung at the last beat.
+static EXPLORER_HUNG: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn explorer_hung() -> bool {
+    EXPLORER_HUNG.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+fn windows_switcher_takes_full_screen(fullscreen: bool, mode: Option<ShellMode>, hung: bool) -> bool {
+    fullscreen && !hung && mode != Some(ShellMode::Shell)
 }
 
 /// The one line the host writes when the layer is ready (or its state changed): what each key now does. Never names a key code.
@@ -107,6 +117,12 @@ pub trait Actions {
     fn open_quick_search(&mut self);
     /// Win+I: Windows Settings, which only Explorer opens for that key (issue 2279).
     fn open_windows_settings(&mut self);
+    /// Win+M: every window down.
+    fn minimize_all(&mut self);
+    /// Win+P: Windows' panel for a second screen (a program of its own).
+    fn project(&mut self);
+    /// A page of Windows Settings (Win+K, Win+U).
+    fn settings_page(&mut self, uri: &'static str);
     /// Win+X: the Start button's menu of system tools, which only Explorer opens for that key. False when there is no Dock to open it.
     fn open_system_menu(&mut self) -> bool;
     /// Win+Tab with no Explorer: our window switcher, open until a window is chosen (Explorer's Task View is not there). False when
@@ -210,6 +226,25 @@ pub fn handle(p: Posted, log_only: bool, shared: &Shared, a: &mut dyn Actions) {
                 a.open_windows_settings();
                 a.log("win+i: opened Windows Settings");
             }
+        }
+        Posted::WinCombo(c @ (Combo::MinimizeAll | Combo::Project | Combo::Connect | Combo::Accessibility)) => {
+            let what = match c {
+                Combo::MinimizeAll => "win+m: minimize all",
+                Combo::Project => "win+p: the second screen",
+                Combo::Connect => "win+k: devices",
+                _ => "win+u: accessibility",
+            };
+            if log_only {
+                a.log(&format!("{what} (log only)"));
+                return;
+            }
+            match c {
+                Combo::MinimizeAll => a.minimize_all(),
+                Combo::Project => a.project(),
+                Combo::Connect => a.settings_page("ms-settings:connecteddevices"),
+                _ => a.settings_page("ms-settings:easeofaccess"),
+            }
+            a.log(what);
         }
         Posted::WinCombo(Combo::App(n)) => {
             if log_only {
@@ -375,6 +410,22 @@ impl Actions for GpuiActions<'_> {
         toggle_show_desktop();
     }
 
+    fn minimize_all(&mut self) {
+        minimize_everything();
+    }
+
+    fn project(&mut self) {
+        std::thread::spawn(|| {
+            if let Err(e) = std::process::Command::new("DisplaySwitch.exe").spawn() {
+                log::warn!("win+p: Windows' project panel did not start: {e}");
+            }
+        });
+    }
+
+    fn settings_page(&mut self, uri: &'static str) {
+        crate::dock::panel_parts::open_uri(uri);
+    }
+
     fn open_run_dialog(&mut self) -> bool {
         rf_win::shell::open_run_dialog()
     }
@@ -453,9 +504,19 @@ impl Actions for GpuiActions<'_> {
 
 /// Our Show Desktop. The driver remembers which windows it minimized, so it lives as long as the process; the work is done on a thread
 /// of its own (it enumerates every window and asks each to minimize or restore, without waiting).
+static DRIVER: parking_lot::Mutex<Option<rf_win::desktop::showdesktop::Driver<rf_win::desktop::showdesktop::SystemOps>>> = parking_lot::Mutex::new(None);
+
+/// Win+M: the windows go down; Win+D afterwards brings them back, for the driver remembers them.
+fn minimize_everything() {
+    use rf_win::desktop::showdesktop::{Driver, SystemOps};
+    let spawned = std::thread::Builder::new().name("rf-minimize-all".into()).spawn(|| DRIVER.lock().get_or_insert_with(|| Driver::new(SystemOps)).minimize_all());
+    if let Err(e) = spawned {
+        log::warn!("win+m: the thread did not start: {e}");
+    }
+}
+
 pub(crate) fn toggle_show_desktop() {
     use rf_win::desktop::showdesktop::{Driver, SystemOps};
-    static DRIVER: parking_lot::Mutex<Option<Driver<SystemOps>>> = parking_lot::Mutex::new(None);
     let spawned = std::thread::Builder::new().name("rf-show-desktop".into()).spawn(|| {
         // Over Explorer's own desktop (no cover of ours): Explorer's Show Desktop. Ours minimizes the windows that have a minimize box
         // and then raises OUR desktop above the rest; without our desktop there was nothing to raise, so a program with no minimize
@@ -578,7 +639,7 @@ fn apply(cx: &mut App, role: Role) {
     if !cx.has_global::<KeysHost>() {
         start(cx);
     }
-    let combos = role == Role::Dock && combos_wanted(win, super::live::current());
+    let combos = role == Role::Dock && combos_wanted(win, super::live::current(), explorer_hung());
     let win_search = cx.try_global::<Settings>().is_some_and(|s| s.dock_win_search);
     let host = cx.global_mut::<KeysHost>();
     host.service.set_combos(combos);
@@ -587,12 +648,13 @@ fn apply(cx: &mut App, role: Role) {
     // (the dock stands in for Windows' taskbar, whose Win+1 .. Win+9 then do nothing: issue 91, beside Explorer too)
     host.service.set_digits(role == Role::Dock && win && dock_enabled);
     // (Win+S and Win+Q only when asked for: Windows' search is what they always opened)
-    host.service.set_search(role == Role::Dock && win && dock_enabled && win_search);
+    // (with no Explorer there is no other search, quick settings or notification panel: ours whatever the settings say)
+    host.service.set_search(role == Role::Dock && win && dock_enabled && (win_search || combos));
     // (Win+A and Win+N, beside Explorer too: its Quick Settings and notification panel are not the dock's. Each only while the dock's
     // own panel is on, as the dock's own buttons open it only then)
     let (own_cc, own_notes) = cx.try_global::<Settings>().map_or((false, false), |s| (s.dock_own_control_centre, s.dock_own_notifications));
     let host = cx.global_mut::<KeysHost>();
-    host.service.set_panels(role == Role::Dock && win && dock_enabled && own_cc, role == Role::Dock && win && dock_enabled && own_notes);
+    host.service.set_panels(role == Role::Dock && win && dock_enabled && (own_cc || combos), role == Role::Dock && win && dock_enabled && (own_notes || combos));
     let log_only = host.log_only;
     match host.service.set_wanted(win, alt) {
         Ok(()) => {
@@ -683,7 +745,12 @@ fn beat_once(cx: &mut App) -> bool {
     if !cx.has_global::<KeysHost>() {
         return false;
     }
-    let fullscreen = windows_switcher_takes_full_screen(crate::dock::is_fullscreen(cx), super::live::current());
+    let hung = rf_win::shellhost::explorer_load::hung();
+    if EXPLORER_HUNG.swap(hung, std::sync::atomic::Ordering::Relaxed) != hung {
+        log::warn!("keys: Explorer {}", if hung { "does not answer; its keys are ours until it does" } else { "answers again" });
+        shell_changed(cx);
+    }
+    let fullscreen = windows_switcher_takes_full_screen(crate::dock::is_fullscreen(cx), super::live::current(), hung);
     if matches!(cx.global_mut::<KeysHost>().service.heartbeat(fullscreen), Beat::GaveUp) {
         log::debug!("keys: the layer has given up");
     }
@@ -730,6 +797,7 @@ mod tests {
 
     #[derive(Default)]
     struct Fake {
+        others: Vec<&'static str>,
         started: u32,
         windows_started: u32,
         /// Whether our Start panel can open.
@@ -790,6 +858,15 @@ mod tests {
 
         fn open_windows_settings(&mut self) {
             self.settings += 1;
+        }
+        fn minimize_all(&mut self) {
+            self.others.push("minimize");
+        }
+        fn project(&mut self) {
+            self.others.push("project");
+        }
+        fn settings_page(&mut self, uri: &'static str) {
+            self.others.push(uri);
         }
         fn dock_app(&mut self, n: u8) {
             self.apps.push(n);
@@ -1129,19 +1206,31 @@ mod tests {
     #[test]
     fn the_chords_are_ours_only_with_the_switch_on_and_no_explorer_as_the_shell() {
         use rf_win::shellhost::ShellMode::{Beside, Shell};
-        assert!(combos_wanted(true, Some(Shell)));
-        assert!(!combos_wanted(true, Some(Beside)), "Explorer answers them itself");
-        assert!(!combos_wanted(true, None), "the host has not looked yet: left to Windows");
-        assert!(!combos_wanted(false, Some(Shell)), "the switch is off");
+        assert!(combos_wanted(true, Some(Shell), false));
+        assert!(!combos_wanted(true, Some(Beside), false), "Explorer answers them itself");
+        assert!(combos_wanted(true, Some(Beside), true), "Explorer does not answer: its keys would be dead");
+        assert!(!combos_wanted(true, None, false), "the host has not looked yet: left to Windows");
+        assert!(!combos_wanted(false, Some(Shell), false), "the switch is off");
+    }
+
+    #[test]
+    fn the_keys_explorer_left_behind_do_what_they_did() {
+        let shared = Shared::new(Arc::new(Clock::real()), false);
+        let mut a = Fake::default();
+        for c in [Combo::MinimizeAll, Combo::Project, Combo::Connect, Combo::Accessibility] {
+            handle(Posted::WinCombo(c), false, &shared, &mut a);
+            handle(Posted::WinCombo(c), true, &shared, &mut a);
+        }
+        assert_eq!(a.others, vec!["minimize", "project", "ms-settings:connecteddevices", "ms-settings:easeofaccess"]);
     }
 
     #[test]
     fn a_full_screen_program_keeps_alt_tab_for_windows_only_while_explorer_is_there() {
         use rf_win::shellhost::ShellMode::{Beside, Shell};
-        assert!(windows_switcher_takes_full_screen(true, Some(Beside)), "Explorer's switcher takes a game out of full screen");
-        assert!(windows_switcher_takes_full_screen(true, None), "the host has not looked yet: left to Windows, as before");
-        assert!(!windows_switcher_takes_full_screen(true, Some(Shell)), "as the shell nothing else answers Alt+Tab: ours opens");
-        assert!(!windows_switcher_takes_full_screen(false, Some(Beside)) && !windows_switcher_takes_full_screen(false, Some(Shell)));
+        assert!(windows_switcher_takes_full_screen(true, Some(Beside), false), "Explorer's switcher takes a game out of full screen");
+        assert!(windows_switcher_takes_full_screen(true, None, false), "the host has not looked yet: left to Windows, as before");
+        assert!(!windows_switcher_takes_full_screen(true, Some(Shell), false), "as the shell nothing else answers Alt+Tab: ours opens");
+        assert!(!windows_switcher_takes_full_screen(false, Some(Beside), false) && !windows_switcher_takes_full_screen(false, Some(Shell), false));
     }
 
     #[test]

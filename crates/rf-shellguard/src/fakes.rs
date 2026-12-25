@@ -138,6 +138,10 @@ impl Processes for ScriptProcs {
     fn kill_host(&mut self) {
         self.rec.borrow_mut().push("procs.kill_host".into());
     }
+    fn end_stray_host(&mut self, _launch: &HostLaunch) -> bool {
+        self.rec.borrow_mut().push("procs.end_stray_host".into());
+        true
+    }
     fn adopt_host(&mut self, pid: u32, _image: &std::path::Path) {
         self.rec.borrow_mut().push(format!("procs.adopt_host {pid}"));
     }

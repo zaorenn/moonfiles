@@ -96,6 +96,14 @@ impl Runner<'_, '_> {
         });
     }
 
+    fn end_stray_host(&mut self) -> bool {
+        let gone = self.sys.procs.end_stray_host(&self.cfg.launch);
+        if !gone {
+            (self.log)("a host this guard did not start is still there");
+        }
+        gone
+    }
+
     /// Performs one action and returns the event that reports it.
     fn exec(&mut self, action: &Action) -> Option<Event> {
         (self.log)(&format!("action: {}", action.describe()));
@@ -118,6 +126,7 @@ impl Runner<'_, '_> {
                     }
                 });
             }
+            Action::EndStrayHost => self.end_stray_host(),
             Action::SignalShellReady => self.sys.session.signal_shell_ready().map_err(|e| (self.log)(&format!("ShellReadyEvent: {e}"))).is_ok(),
             Action::ReleaseIdentity => {
                 self.sys.session.release_identity();
@@ -164,13 +173,16 @@ impl Runner<'_, '_> {
                 }
             },
             Action::ProbeExplorer => self.sys.procs.explorer_shell_up(0),
-            Action::StartExplorer => match self.sys.procs.start_explorer() {
-                Ok(()) => true,
-                Err(e) => {
-                    (self.log)(&format!("explorer.exe did not start: {e}"));
-                    false
+            Action::StartExplorer => {
+                self.end_stray_host();
+                match self.sys.procs.start_explorer() {
+                    Ok(()) => true,
+                    Err(e) => {
+                        (self.log)(&format!("explorer.exe did not start: {e}"));
+                        false
+                    }
                 }
-            },
+            }
             Action::WaitExplorerUp { ms } => self.sys.procs.explorer_shell_up(*ms),
             Action::SelfTest => self.sys.procs.host_self_test(&self.cfg.launch),
             Action::WriteState(p) => self.update(|f| {

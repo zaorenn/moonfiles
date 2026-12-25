@@ -3550,6 +3550,8 @@ pub const EN: &[(&str, &str)] = &[
     ("FoolMoon indirir, denetler ve kurar", "FoolMoon downloads, checks and installs it"),
     ("Güncelleme var", "Update available"),
     ("FoolMoon'un Uygulamalar sayfasını aç", "Open FoolMoon's Apps page"),
+    ("Windows Gezgini dolmak üzere", "Windows Explorer is nearly full"),
+    ("Yenilenmezse bilgisayar donabilir. Yenilemek birkaç saniye sürer, açık klasörler geri gelir.", "If it is not restarted, the PC may freeze. It takes a few seconds, and open folders come back."),
     ("FoolMoon bu bilgisayarda çalışmıyor", "FoolMoon is not running on this PC"),
 ];
 

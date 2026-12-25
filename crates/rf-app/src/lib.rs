@@ -1085,6 +1085,11 @@ pub fn main() {
     if std::env::args().nth(1).as_deref() == Some("--shell-restart") {
         std::process::exit(shell_restart_cli(std::env::args().skip(2).collect()));
     }
+    // `--shell-stop`: the guard ends the host that is there, one that hangs too, before it starts its own or Explorer
+    if std::env::args().nth(1).as_deref() == Some("--shell-stop") {
+        let gone = std::env::current_exe().is_ok_and(|me| rf_win::single_instance::stop_or_end(dock::control::APP, &me, 5000));
+        std::process::exit(if gone { 0 } else { 1 });
+    }
     // The start at sign-in: the dock first, before anything of the app's own is prepared (see `dock::control::start_early`). One
     // line in the log says how long after Explorer this process came, so that a slow sign-in can be read from the log afterwards.
     // Not for a test copy that runs beside the real app.
@@ -1378,6 +1383,10 @@ pub fn main() {
             None => {
                 // (this used to end the process without a word)
                 shell::exits::log_exit(shell::exits::Exit::AnotherHost, "");
+                // (started by the guard: it ends the other one and starts this again, instead of counting a crash)
+                if std::env::var_os(rf_win::shellhost::ready::VAR).is_some() {
+                    std::process::exit(EXIT_ANOTHER);
+                }
                 return;
             }
         }
@@ -1706,6 +1715,8 @@ pub fn main() {
 
 /// The host's exit code that asks the guard to start it again without counting a crash (`rf_shellguard::machine::EXIT_RESTART`).
 const EXIT_RESTART: i32 = 77;
+/// The exit code of a host the guard started while another one runs (`rf_shellguard::machine::EXIT_ANOTHER`).
+const EXIT_ANOTHER: i32 = 79;
 
 /// A host that ended for a `restart` message starts again. Started by the guard (the Windows shell): exit code [`EXIT_RESTART`], and
 /// the guard starts the installed host again. WHY NOT a new process of our own there: the guard starts one too, and two hosts of one

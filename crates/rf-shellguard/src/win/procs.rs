@@ -431,6 +431,27 @@ impl Processes for RealProcesses {
         }
     }
 
+    /// The host's own program does it (`--shell-stop`): it knows the pipe and the process behind it, this small guard does not.
+    fn end_stray_host(&mut self, launch: &HostLaunch) -> bool {
+        // (a stand-in run must not end the user's real host)
+        if self.explorer_stand_in.is_some() {
+            return true;
+        }
+        let Ok(mut c) = Command::new(&launch.exe).arg("--shell-stop").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).creation_flags(CREATE_NO_WINDOW).spawn() else {
+            return false;
+        };
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_secs(12) {
+            if let Ok(Some(s)) = c.try_wait() {
+                return s.success();
+            }
+            sleep_ms(50);
+        }
+        let _ = c.kill();
+        let _ = c.wait();
+        false
+    }
+
     fn adopt_host(&mut self, pid: u32, image: &Path) {
         if pid != 0 && pid != std::process::id() {
             self.adopted = Some((pid, image.to_path_buf()));

@@ -20,7 +20,7 @@ fn boot(f: Facts, now: Millis) -> (State, Vec<Action>) {
 }
 
 fn running_state(pid: u32, since: Millis, crashes: Vec<Crash>) -> State {
-    State { phase: Phase::Running { pid, since, hung_ticks: 0 }, crashes, last_seen: since, build: Some("26300.1".into()) }
+    State { phase: Phase::Running { pid, since, hung_ticks: 0 }, crashes, last_seen: since, build: Some("26300.1".into()), strays: 0 }
 }
 
 fn with_phase(phase: Phase) -> State {
@@ -29,7 +29,7 @@ fn with_phase(phase: Phase) -> State {
         Phase::Starting { since, .. } | Phase::Running { since, .. } | Phase::Backoff { since, .. } => *since,
         _ => 0,
     };
-    State { phase, crashes: vec![], last_seen, build: None }
+    State { phase, crashes: vec![], last_seen, build: None, strays: 0 }
 }
 
 fn crash(at: Millis, uptime_ms: Millis) -> Crash {

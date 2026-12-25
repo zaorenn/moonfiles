@@ -326,6 +326,55 @@ pub fn send_to(app: &str, message: &str) -> bool {
     send(&names_for(app).1, message)
 }
 
+/// The process that serves the pipe of `app`, also when it hangs (Windows itself knows who made the pipe). `None`: nobody does.
+pub fn holder(app: &str) -> Option<u32> {
+    use windows::Win32::System::Pipes::GetNamedPipeServerProcessId;
+    let w = wide(&names_for(app).1);
+    // SAFETY: a handle opened, asked and closed here.
+    unsafe {
+        for _ in 0..BUSY_TRIES {
+            match CreateFileW(PCWSTR(w.as_ptr()), GENERIC_WRITE.0, FILE_SHARE_NONE, None, OPEN_EXISTING, FILE_FLAGS_AND_ATTRIBUTES(0), None) {
+                Ok(h) => {
+                    let mut pid = 0u32;
+                    let ok = GetNamedPipeServerProcessId(h, &mut pid).is_ok();
+                    let _ = CloseHandle(h);
+                    return (ok && pid != 0).then_some(pid);
+                }
+                Err(e) if e.code() == ERROR_PIPE_BUSY.to_hresult() => {
+                    let _ = WaitNamedPipeW(PCWSTR(w.as_ptr()), BUSY_WAIT_MS);
+                }
+                Err(_) => return None,
+            }
+        }
+    }
+    None
+}
+
+/// Asks the instance of `app` to `stop`, waits up to `ms` for its process to end, then ends it, but only if it runs `image`. True
+/// when it is gone (or none was there).
+pub fn stop_or_end(app: &str, image: &std::path::Path, ms: u32) -> bool {
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_NAME_FORMAT, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, QueryFullProcessImageNameW, TerminateProcess};
+    let Some(pid) = holder(app).filter(|p| *p != std::process::id()) else { return true };
+    // SAFETY: the handle is opened, used and closed here; `buf` holds `len` units.
+    unsafe {
+        let Ok(h) = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return holder(app).is_none() };
+        send_to(app, "stop");
+        let mut gone = WaitForSingleObject(h, ms) == WAIT_OBJECT_0;
+        if !gone {
+            let mut buf = [0u16; 1024];
+            let mut len = buf.len() as u32;
+            let named = QueryFullProcessImageNameW(h, PROCESS_NAME_FORMAT(0), windows::core::PWSTR(buf.as_mut_ptr()), &mut len).is_ok();
+            let path = std::path::PathBuf::from(String::from_utf16_lossy(&buf[..len as usize]));
+            if named && path.as_os_str().eq_ignore_ascii_case(image.as_os_str()) {
+                let _ = TerminateProcess(h, 1);
+                gone = WaitForSingleObject(h, 3000) == WAIT_OBJECT_0;
+            }
+        }
+        let _ = CloseHandle(h);
+        gone
+    }
+}
+
 /// How long one wait for a free instance of a busy pipe may take, and how many such waits a send makes.
 const BUSY_WAIT_MS: u32 = 200;
 const BUSY_TRIES: u32 = 5;
@@ -563,5 +612,21 @@ mod app_tests {
         };
         dies.join().unwrap();
         assert!(wait_until_gone(&what));
+    }
+
+    #[test]
+    fn the_process_behind_a_pipe_is_known_and_nobody_is_nobody() {
+        let app = format!("rf-test-holder-{}", std::process::id());
+        assert_eq!(holder(&app), None);
+        assert!(stop_or_end(&app, std::path::Path::new("x.exe"), 10), "none was there");
+        serve_app(&app, |_| {});
+        for _ in 0..100 {
+            if holder(&app).is_some() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(holder(&app), Some(std::process::id()));
+        assert!(stop_or_end(&app, std::path::Path::new("x.exe"), 10), "never itself");
     }
 }

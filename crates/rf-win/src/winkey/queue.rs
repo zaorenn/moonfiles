@@ -50,6 +50,11 @@ const CODE_COMBO_TASK_VIEW: u32 = 23;
 /// Win+A and Win+N: the dock's control centre and notification panel.
 const CODE_COMBO_CONTROL_CENTRE: u32 = 24;
 const CODE_COMBO_NOTIFICATIONS: u32 = 25;
+/// Win+M, Win+P, Win+K and Win+U with no Explorer.
+const CODE_COMBO_MINIMIZE_ALL: u32 = 26;
+const CODE_COMBO_PROJECT: u32 = 27;
+const CODE_COMBO_CONNECT: u32 = 28;
+const CODE_COMBO_ACCESSIBILITY: u32 = 29;
 
 fn effect_code(e: Effect) -> u32 {
     match e {
@@ -101,6 +106,10 @@ impl Posted {
             Posted::WinCombo(Combo::TaskView) => CODE_COMBO_TASK_VIEW,
             Posted::WinCombo(Combo::ControlCentre) => CODE_COMBO_CONTROL_CENTRE,
             Posted::WinCombo(Combo::Notifications) => CODE_COMBO_NOTIFICATIONS,
+            Posted::WinCombo(Combo::MinimizeAll) => CODE_COMBO_MINIMIZE_ALL,
+            Posted::WinCombo(Combo::Project) => CODE_COMBO_PROJECT,
+            Posted::WinCombo(Combo::Connect) => CODE_COMBO_CONNECT,
+            Posted::WinCombo(Combo::Accessibility) => CODE_COMBO_ACCESSIBILITY,
             Posted::Chord { effect, seq } => (u32::from(seq) << 16) | (CODE_CHORD + effect_code(effect)),
         }
     }
@@ -123,6 +132,10 @@ impl Posted {
             CODE_COMBO_TASK_VIEW => Some(Posted::WinCombo(Combo::TaskView)),
             CODE_COMBO_CONTROL_CENTRE => Some(Posted::WinCombo(Combo::ControlCentre)),
             CODE_COMBO_NOTIFICATIONS => Some(Posted::WinCombo(Combo::Notifications)),
+            CODE_COMBO_MINIMIZE_ALL => Some(Posted::WinCombo(Combo::MinimizeAll)),
+            CODE_COMBO_PROJECT => Some(Posted::WinCombo(Combo::Project)),
+            CODE_COMBO_CONNECT => Some(Posted::WinCombo(Combo::Connect)),
+            CODE_COMBO_ACCESSIBILITY => Some(Posted::WinCombo(Combo::Accessibility)),
             c @ CODE_COMBO_APP..=14 => Some(Posted::WinCombo(Combo::App((c - CODE_COMBO_APP) as u8))),
             c if c >= CODE_CHORD => effect_of(c - CODE_CHORD).map(|effect| Posted::Chord { effect, seq: (v >> 16) as u16 }),
             _ => None,
@@ -223,6 +236,10 @@ mod tests {
         assert_eq!(Posted::decode(Posted::WinCombo(Combo::NextLayout).encode()), Some(Posted::WinCombo(Combo::NextLayout)));
         assert!(Posted::WinCombo(Combo::NextLayout).encode() < CODE_CHORD, "the layout key stays below the chords' codes");
         assert_eq!(Posted::decode(Posted::WinCombo(Combo::Settings).encode()), Some(Posted::WinCombo(Combo::Settings)));
+        for c in [Combo::MinimizeAll, Combo::Project, Combo::Connect, Combo::Accessibility] {
+            assert_eq!(Posted::decode(Posted::WinCombo(c).encode()), Some(Posted::WinCombo(c)));
+            assert!(Posted::WinCombo(c).encode() < CODE_CHORD);
+        }
         assert!(Posted::WinCombo(Combo::Settings).encode() < CODE_CHORD, "Win+I stays below the chords' codes");
         for view in [View::Emoji, View::Clipboard] {
             let p = Posted::WinCombo(Combo::InputPanel(view));

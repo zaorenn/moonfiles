@@ -82,6 +82,36 @@ fn a_host_that_keeps_crashing_ends_in_explorer_and_the_switch_turns_off() {
     assert_eq!(count(&w, "procs.start_explorer"), 1);
 }
 
+/// 2026-12-25: Explorer crashed while MoonFiles ran beside it. The guard's hosts met that one and left, which counted as a crash
+/// loop; Explorer could not come up either, for the old host held its windows. Nobody was the shell.
+#[test]
+fn a_host_that_is_already_there_is_ended_and_replaced_without_counting_a_crash() {
+    let mut w = world();
+    w.procs.waits.extend([(0, Wait::HostExited { pid: 101, code: crate::machine::EXIT_ANOTHER }), ready(102), (5_000, Wait::Extra)]);
+    w.hotkey.pressed.push_back(true);
+    w.procs.explorer_up.extend([false, true]);
+    let (report, _) = go(&mut w, false);
+    assert_eq!(report.outcome, Some(Outcome::FellBack(Reason::Escape)), "it ran until the user left it");
+    assert_eq!(count(&w, "procs.spawn_host"), 2);
+    let calls = w.calls();
+    let ended = calls.iter().position(|c| c == "procs.end_stray_host").unwrap();
+    let second = calls.iter().rposition(|c| c.starts_with("procs.spawn_host")).unwrap();
+    assert!(ended < second, "{calls:?}");
+    assert!(w.store.file.crashes().is_empty());
+}
+
+#[test]
+fn a_host_that_keeps_meeting_another_one_ends_in_explorer_and_nothing_of_ours_is_left_in_its_way() {
+    let mut w = world();
+    w.procs.waits.extend((101..105).map(|pid| (0, Wait::HostExited { pid, code: crate::machine::EXIT_ANOTHER })));
+    w.procs.explorer_up.extend([false, true]);
+    let (report, _) = go(&mut w, false);
+    assert_eq!(report, RunReport { outcome: Some(Outcome::FellBack(Reason::CrashLoop)), exit_code: 0 });
+    let calls = w.calls();
+    let explorer = calls.iter().position(|c| c == "procs.start_explorer").unwrap();
+    assert_eq!(calls[explorer - 1], "procs.end_stray_host", "{calls:?}");
+}
+
 #[test]
 fn a_host_that_cannot_be_started_at_all_ends_in_explorer() {
     let mut w = world();

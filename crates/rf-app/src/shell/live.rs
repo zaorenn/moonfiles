@@ -30,6 +30,7 @@ use rf_win::shellhost::shellhook::ShellHook;
 use rf_win::shellhost::workarea::{Done, ShellState, SystemSetter, SystemShell, WorkAreaKeeper};
 
 use crate::settings::Settings;
+use crate::t;
 
 /// The environment variable that keeps the host from setting the work area itself when no shell is running (`0`).
 pub const ENV_WORK_AREA: &str = "MOONFILES_SET_WORKAREA";
@@ -87,9 +88,49 @@ static MINIMIZED: Mutex<Option<MinimizedKeeper>> = Mutex::new(None);
 
 /// The host's start, after its windows exist: brings the parts in line with the mode it started in.
 pub fn start(cx: &mut App) {
+    watch_explorer(cx);
     sync_keys(cx);
     sync_minimized();
     sync_work_area(cx);
+}
+
+/// Looks once a minute how full Explorer is, and offers to start it again before it breaks (see `explorer_load`).
+fn watch_explorer(cx: &mut App) {
+    use rf_win::shellhost::explorer_load::{Load, Say, Watch, look};
+    cx.spawn(async move |cx| {
+        let mut w = Watch::default();
+        loop {
+            cx.background_executor().timer(std::time::Duration::from_secs(60)).await;
+            let Some(l) = look() else { continue };
+            let Load { pid, gdi, user } = l;
+            match w.feed(l) {
+                Say::Nothing => {}
+                Say::Log => log::info!("Explorer: {gdi} drawing objects, {user} windows and menus of 10000"),
+                Say::Full => {
+                    log::warn!("Explorer is nearly full: {gdi} drawing objects, {user} windows and menus of 10000");
+                    offer_restart(pid);
+                }
+            }
+        }
+    })
+    .detach();
+}
+
+fn offer_restart(pid: u32) {
+    let (title, line, yes) = (t!("Windows Gezgini dolmak üzere"), t!("Yenilenmezse bilgisayar donabilir. Yenilemek birkaç saniye sürer, açık klasörler geri gelir."), t!("Yeniden başlat"));
+    let buttons = [rf_win::toast_post::Button { label: yes.to_string(), argument: "explorer:restart".into() }];
+    let toast = rf_win::toast_post::Toast { tag: "explorer-full", title: &title, lines: &[&line], launch: "explorer:none", buttons: &buttons, stays: true };
+    let shown = rf_win::toast_post::show(crate::installer::APP_ID, &toast, move |arg| {
+        if arg == "explorer:restart" {
+            std::thread::spawn(move || match rf_win::shellhost::explorer_load::restart(pid) {
+                Ok(()) => log::info!("Explorer was started again"),
+                Err(e) => log::warn!("Explorer was not started again: {e}"),
+            });
+        }
+    });
+    if let Err(e) = shown {
+        log::warn!("Explorer is nearly full, and the notice could not be shown: {e}");
+    }
 }
 
 /// `SystemEvent::ShellChanged`: the shell window is another one now, the mode is `mode`.

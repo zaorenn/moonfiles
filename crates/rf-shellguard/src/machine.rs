@@ -42,6 +42,12 @@ pub const EXIT_LEAVE: i32 = 78;
 pub const EXIT_CLEAN: i32 = 0;
 /// Host exit code meaning "restart me" (settings applied, update installed): restarted without counting as a crash.
 pub const EXIT_RESTART: i32 = 77;
+/// Host exit code meaning "another host of this session is already there". Explorer ended while MoonFiles ran beside it, and Windows
+/// started this guard in its place: the host it starts meets the one that ran beside Explorer. That one is ended and this guard's
+/// takes its place. Counted as a crash until 2026-12-25: twice in a row, and the user was left without MoonFiles AND without Explorer.
+pub const EXIT_ANOTHER: i32 = 79;
+/// How often the other host is ended before it counts as a crash after all.
+const MAX_STRAYS: u8 = 2;
 
 const MAX_CRASHES: usize = 32;
 
@@ -144,6 +150,8 @@ pub struct Message {
 pub enum Action {
     /// Create the session's `ShellReadyEvent` (not yet signalled). Idempotent.
     ClaimIdentity,
+    /// End a host of this session that this guard did not start (see `EXIT_ANOTHER`).
+    EndStrayHost,
     StartHost,
     /// Signal `ShellReadyEvent`: the desktop is usable.
     SignalShellReady,
@@ -167,6 +175,7 @@ pub enum Action {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActionKind {
     ClaimIdentity,
+    EndStrayHost,
     StartHost,
     SignalShellReady,
     ReleaseIdentity,
@@ -187,6 +196,7 @@ impl Action {
     pub fn kind(&self) -> ActionKind {
         match self {
             Action::ClaimIdentity => ActionKind::ClaimIdentity,
+            Action::EndStrayHost => ActionKind::EndStrayHost,
             Action::StartHost => ActionKind::StartHost,
             Action::SignalShellReady => ActionKind::SignalShellReady,
             Action::ReleaseIdentity => ActionKind::ReleaseIdentity,
@@ -208,6 +218,7 @@ impl Action {
     pub fn describe(&self) -> String {
         match self {
             Action::ClaimIdentity => "create the session's ShellReadyEvent (not signalled yet)".into(),
+            Action::EndStrayHost => "end the host that ran beside Explorer".into(),
             Action::StartHost => "start the shell host".into(),
             Action::SignalShellReady => "signal ShellReadyEvent (the desktop is usable)".into(),
             Action::ReleaseIdentity => "release the shell identity (before Explorer starts)".into(),
@@ -429,11 +440,13 @@ pub struct State {
     /// The last `now` seen, to notice a clock that went backwards.
     pub(crate) last_seen: Millis,
     pub(crate) build: Option<String>,
+    /// How many hosts of somebody else's were ended so far (see `EXIT_ANOTHER`).
+    pub(crate) strays: u8,
 }
 
 impl State {
     pub fn new() -> State {
-        State { phase: Phase::Init, crashes: Vec::new(), last_seen: 0, build: None }
+        State { phase: Phase::Init, crashes: Vec::new(), last_seen: 0, build: None, strays: 0 }
     }
 
     pub fn is_done(&self) -> bool {
@@ -645,6 +658,12 @@ pub fn step(mut st: State, ev: Event, now: Millis) -> (State, Vec<Action>) {
             st.phase = Phase::Running { pid, since, hung_ticks: 0 };
             let ready = Persist::Ready { build: st.build.clone(), crashes: st.crashes.clone() };
             (st, vec![Action::SignalShellReady, Action::WriteState(ready)])
+        }
+        (Phase::Starting { pid, .. } | Phase::Running { pid, .. }, Event::HostExited { pid: p, code: EXIT_ANOTHER }) if p == pid && st.strays < MAX_STRAYS => {
+            st.strays += 1;
+            let (st, mut actions) = launch(st);
+            actions.insert(0, Action::EndStrayHost);
+            (st, actions)
         }
         (Phase::Starting { pid, since }, Event::HostExited { pid: p, .. }) if p == pid => crashed(st, now, now.saturating_sub(since)),
         (Phase::Starting { since, .. }, Event::Tick { .. }) => {

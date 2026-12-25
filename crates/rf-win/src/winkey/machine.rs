@@ -58,6 +58,14 @@ pub enum Combo {
     /// Win+Tab: Explorer's Task View, which nothing answers with no Explorer (issue 2731): our window switcher, opened to stay. Taken
     /// only while no Explorer is the shell.
     TaskView,
+    /// Win+M: every window down. This and the three after it are Explorer's too; taken only while no Explorer is the shell.
+    MinimizeAll,
+    /// Win+P: Windows' panel for a second screen.
+    Project,
+    /// Win+K: wireless screens and devices.
+    Connect,
+    /// Win+U: Settings' accessibility page.
+    Accessibility,
 }
 
 pub const VK_E: u32 = 0x45;
@@ -73,6 +81,10 @@ pub const VK_Q: u32 = 0x51;
 pub const VK_A: u32 = 0x41;
 pub const VK_N: u32 = 0x4E;
 pub const VK_TAB: u32 = 0x09;
+pub const VK_M: u32 = 0x4D;
+pub const VK_P: u32 = 0x50;
+pub const VK_K: u32 = 0x4B;
+pub const VK_U: u32 = 0x55;
 pub const VK_SHIFT: u32 = 0x10;
 pub const VK_LSHIFT: u32 = 0xA0;
 pub const VK_RSHIFT: u32 = 0xA1;
@@ -95,6 +107,10 @@ const fn combo_of(vk: u32, input_panels: bool) -> Option<Combo> {
         VK_V if input_panels => Some(Combo::InputPanel(View::Clipboard)),
         VK_SPACE if input_panels => Some(Combo::NextLayout),
         VK_TAB if input_panels => Some(Combo::TaskView),
+        VK_M if input_panels => Some(Combo::MinimizeAll),
+        VK_P if input_panels => Some(Combo::Project),
+        VK_K if input_panels => Some(Combo::Connect),
+        VK_U if input_panels => Some(Combo::Accessibility),
         // (Win+Shift+S is the snip: a held Shift keeps it out of here)
         VK_S | VK_Q => Some(Combo::Search),
         VK_A => Some(Combo::ControlCentre),

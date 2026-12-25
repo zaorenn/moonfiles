@@ -9,9 +9,11 @@
 //! | `appcmd`, `shellhook` | media and volume keys nobody answered, taken only when no shell owns the shell window | fake outputs; the hook is not run |
 //! | `minimized` | minimized windows hidden (`ARW_HIDE`) while no shell exists, put back when the host ends; behind two locks | fake metrics and fake look |
 //! | `workarea` | the work area set by the host itself, only with no shell at all, behind three locks | fake setter and fake look |
+//! | `explorer_load` | how full Explorer is (Windows' 10,000 objects), and starting it again before it breaks | plain data |
 //! | `probe` | the report `MoonFiles --shell-probe` prints | in-memory registry, plain data |
 
 pub mod appcmd;
+pub mod explorer_load;
 pub mod input_panel;
 pub mod minimized;
 pub mod mode;
