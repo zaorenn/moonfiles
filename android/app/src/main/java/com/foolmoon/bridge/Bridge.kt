@@ -30,6 +30,10 @@ object Bridge {
     val transfers = mutableStateListOf<Transfer>()
     /** A pairing waiting for the user: (peer, six digits). */
     val code = mutableStateOf<Pair<String, String>?>(null)
+    /** The pairing began with a link from outside the app (another app, a web page): its digits are typed from the computer's screen, not just agreed to. */
+    val typed = mutableStateOf(false)
+    /** A link from outside that asks to pair, until the user says that it is their own wish. */
+    val invited = mutableStateOf<String?>(null)
     /** A pairing on its way, before its digits came: the computer's name. */
     val pairing = mutableStateOf<String?>(null)
     /** A short line for the user ("Eşleşti", "Gönderildi"). */
@@ -95,6 +99,7 @@ object Bridge {
     }
 
     fun pair(peer: String, name: String, address: String? = null) {
+        if (address == null) typed.value = false
         pairing.value = name.ifEmpty { "…" }
         val r = request("do" to "pair", "peer" to peer, "address" to address)
         if (!r.optBoolean("ok")) pairing.value = null
@@ -104,6 +109,7 @@ object Bridge {
     fun pairLink(link: String, main: android.os.Handler): Boolean {
         if (!Core.loaded) return false
         val p = Core.pairLink(link)?.let(::JSONObject) ?: return false
+        invited.value = null
         pairing.value = p.optString("name").ifEmpty { "…" }
         Thread {
             var left = 80
@@ -113,8 +119,11 @@ object Bridge {
         return true
     }
 
-    fun confirm(yes: Boolean) {
-        val (peer, _) = code.value ?: return
+    /** [digits]: what was typed, where that is asked for. */
+    fun confirm(yes: Boolean, digits: String = "") {
+        val (peer, right) = code.value ?: return
+        if (yes && typed.value && digits != right) return
+        typed.value = false
         code.value = null
         if (!yes) pairing.value = null
         request("do" to "confirm", "peer" to peer, "yes" to yes)
@@ -164,12 +173,14 @@ object Bridge {
         // (each sending has a folder of its own: a second one must not take the first one's files away)
         val dir = File(context.cacheDir, "send/${System.currentTimeMillis()}-${batch.incrementAndGet()}").apply { mkdirs() }
         val paths = JSONArray()
+        var missed = 0
         for (uri in uris) {
             val out = free(dir, nameOf(context, uri))
             try {
-                context.contentResolver.openInputStream(uri)?.use { i -> out.outputStream().use { i.copyTo(it, 256 * 1024) } } ?: continue
+                context.contentResolver.openInputStream(uri)?.use { i -> out.outputStream().use { i.copyTo(it, 256 * 1024) } } ?: throw java.io.IOException()
             } catch (e: Exception) {
                 out.delete()
+                missed++
                 continue
             }
             paths.put(out.absolutePath)
@@ -183,12 +194,12 @@ object Bridge {
             dir.deleteRecursively()
             return false
         }
-        sending[r.optLong("transfer")] = Sent(dir, if (paths.length() == 1) File(paths.getString(0)).name else context.resources.getQuantityString(R.plurals.n_files, paths.length(), paths.length()), dir.walk().sumOf { if (it.isFile) it.length() else 0 }, pc.name, photo)
+        sending[r.optLong("transfer")] = Sent(dir, if (paths.length() == 1) File(paths.getString(0)).name else context.resources.getQuantityString(R.plurals.n_files, paths.length(), paths.length()), dir.walk().sumOf { if (it.isFile) it.length() else 0 }, pc.name, photo, missed)
         return true
     }
 
-    /** [photo]: the number of the last new photo in it, when it went by itself. */
-    class Sent(val dir: File, val name: String, val bytes: Long, val to: String, val photo: Long)
+    /** [photo]: the number of the last new photo in it, when it went by itself. [missed]: files that could not be read and stayed here. */
+    class Sent(val dir: File, val name: String, val bytes: Long, val to: String, val photo: Long, val missed: Int = 0)
 
     /** What is being sent, by the core's number for it. */
     val sending = java.util.concurrent.ConcurrentHashMap<Long, Sent>()

@@ -273,10 +273,20 @@ pub fn pair_link(link: &str) -> Option<(String, String, String)> {
         }
     }
     let a = a?;
-    // an address and a port, nothing else (the QR could be anybody's)
-    a.parse::<std::net::SocketAddr>().ok()?;
+    // an address in the user's own network and a port, nothing else: the code, or a link on a web page, could be anybody's
+    if !at_home(a.parse::<std::net::SocketAddr>().ok()?.ip()) {
+        return None;
+    }
     let id = id.filter(|i| !i.is_empty() && i.len() <= 128 && i.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))?;
     Some((a, id, n.chars().take(64).collect()))
+}
+
+/// An address no one outside can have: a home network's, a cable's between two devices, or a private network's of the user's own. Pure.
+fn at_home(ip: std::net::IpAddr) -> bool {
+    match ip.to_canonical() {
+        std::net::IpAddr::V4(v) => v.is_private() || v.is_link_local() || (v.octets()[0] == 100 && v.octets()[1] & 0xc0 == 64),
+        std::net::IpAddr::V6(v) => v.segments()[0] & 0xfe00 == 0xfc00 || v.segments()[0] & 0xffc0 == 0xfe80,
+    }
 }
 
 /// The text of a QR code in a picture given as brightness, a byte a pixel and `stride` bytes a row. Pure.
@@ -404,6 +414,12 @@ mod tests {
         );
         assert_eq!(pair_link("foolmoon://pair?a=evil.example.com:443&id=x"), None, "a name, not an address");
         assert_eq!(pair_link("foolmoon://pair?a=10.0.0.2:1&id=a/b"), None);
+        for far in ["8.8.8.8:443", "%5B2606:4700::1%5D:443", "172.32.0.1:1", "127.0.0.1:1", "%5B::ffff:8.8.8.8%5D:1"] {
+            assert_eq!(pair_link(&format!("foolmoon://pair?a={far}&id=x")), None, "{far} is not in the user's own network");
+        }
+        for near in ["10.0.0.2:1", "172.16.3.4:1", "169.254.1.2:1", "100.100.1.1:1", "%5Bfe80::1%5D:1", "%5Bfd00::1%5D:1"] {
+            assert!(pair_link(&format!("foolmoon://pair?a={near}&id=x")).is_some(), "{near}");
+        }
         assert_eq!(pair_link("https://pair?a=10.0.0.2:1&id=a"), None);
     }
 

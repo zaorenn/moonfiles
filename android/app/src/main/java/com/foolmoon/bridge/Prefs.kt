@@ -23,6 +23,9 @@ object Prefs {
     /** New photos go to the computer by themselves; [photoMark]: the last one that went. */
     lateinit var photos: Flag
     lateinit var photoMark: Word
+    /** The numbers of the last pictures that were dealt with, and the number nothing before is looked at. */
+    lateinit var photoDone: Word
+    lateinit var photoFloor: Word
     /** "pc" (as the computer looks), "system", "night", "black" or "day". */
     lateinit var look: Word
     /** The computer's look as it last came. */
@@ -47,6 +50,8 @@ object Prefs {
         song = Flag("song", true)
         photos = Flag("photos", false)
         photoMark = Word("photo_mark", "")
+        photoDone = Word("photo_done", "")
+        photoFloor = Word("photo_floor", "")
         look = Word("look", "pc")
         pcLook = Word("pc_look", "")
         target = Word("target", "")

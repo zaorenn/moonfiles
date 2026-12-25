@@ -195,4 +195,11 @@
         <item quantity="one">%1$d file</item>
         <item quantity="other">%1$d files</item>
     </plurals>
+    <string name="type_code">A link asked for this. Type the six digits that %1$s shows.</string>
+    <string name="wrong_code">These are not the digits on the computer.</string>
+    <string name="invited">A link wants to pair this phone with a computer</string>
+    <string name="invited_text">A paired computer sees your notifications and files. Go on only if you scanned the code on your own computer yourself. If a web page or a message opened this, say no.</string>
+    <string name="sent_some">Sent, but %1$d could not be read</string>
+    <string name="reply_lost">Your answer was not sent: the notification is gone from the phone</string>
+    <string name="unlock_first">Unlock the phone first</string>
 </resources>

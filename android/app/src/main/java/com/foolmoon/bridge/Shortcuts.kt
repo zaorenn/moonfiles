@@ -54,12 +54,6 @@ class ClipActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Prefs.open(this)
-        // text marked in another app: "Bilgisayara gönder"
-        val marked = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
-        if (marked != null) {
-            done = true
-            Shortcuts.whenJoined(this, { Bridge.clip(marked) }) { say(if (it) R.string.clip_sent else R.string.no_pc) }
-        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

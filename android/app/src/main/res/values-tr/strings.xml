@@ -194,4 +194,11 @@
     <plurals name="n_files">
         <item quantity="other">%1$d dosya</item>
     </plurals>
+    <string name="type_code">Bunu bir bağlantı istedi. %1$s ekranındaki altı rakamı yaz.</string>
+    <string name="wrong_code">Bilgisayardaki rakamlar bunlar değil.</string>
+    <string name="invited">Bir bağlantı bu telefonu bir bilgisayarla eşleştirmek istiyor</string>
+    <string name="invited_text">Eşleşen bilgisayar bildirimlerini ve dosyalarını görür. Yalnızca kendi bilgisayarındaki kodu sen okuttuysan devam et. Bunu bir site ya da mesaj açtıysa hayır de.</string>
+    <string name="sent_some">Gönderildi, ama %1$d tanesi okunamadı</string>
+    <string name="reply_lost">Cevabın gitmedi: bildirim telefonda kapanmış</string>
+    <string name="unlock_first">Önce telefonun kilidini aç</string>
 </resources>

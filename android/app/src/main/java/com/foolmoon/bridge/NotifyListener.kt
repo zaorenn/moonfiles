@@ -183,24 +183,31 @@ class NotifyListener : NotificationListenerService() {
     // ---- what the computer asks
 
     fun reply(key: String, text: String) {
-        val a = told[key]?.reply ?: return
+        val a = told[key]?.reply ?: return lost(text)
         val i = Intent().addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
         val b = Bundle()
         for (r in a.remoteInputs) if (r.allowFreeFormInput) b.putCharSequence(r.resultKey, text)
         RemoteInput.addResultsToIntent(a.remoteInputs, i, b)
         if (Build.VERSION.SDK_INT >= 28) RemoteInput.setResultsSource(i, RemoteInput.SOURCE_FREE_FORM_INPUT)
-        send(a.actionIntent, i)
+        if (!send(a.actionIntent, i)) lost(text)
+    }
+
+    /** The notification has gone meanwhile, and with it the way to answer: the computer is told, with the words that did not go. */
+    private fun lost(text: String) {
+        Bridge.tellAll(JSONObject().put("type", "notify").put("app", getString(R.string.app_name)).put("title", getString(R.string.reply_lost)).put("body", Bridge.cut(text, 4000)).put("key", "").put("reply", false).put("actions", JSONArray()).put("kind", ""))
     }
 
     fun press(key: String, index: Int) {
         send(told[key]?.buttons?.getOrNull(index) ?: return, null)
     }
 
-    private fun send(p: PendingIntent, fill: Intent?) {
+    private fun send(p: PendingIntent, fill: Intent?): Boolean {
         try {
             val o = if (Build.VERSION.SDK_INT >= 34) ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle() else null
             p.send(this, 0, fill, null, null, null, o)
+            return true
         } catch (_: PendingIntent.CanceledException) {
+            return false
         }
     }
 

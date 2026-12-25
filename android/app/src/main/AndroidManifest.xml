@@ -74,6 +74,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="*/*" />
             </intent-filter>
+            <!-- text marked in another app: shown first, sent with a button -->
+            <intent-filter android:label="@string/to_pc">
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -81,21 +87,14 @@
             </intent-filter>
         </activity>
 
-        <!-- reads the clipboard for the tile, the widget and the notification; and takes text marked in another app -->
+        <!-- reads the clipboard for the app's own tile, widget and notification. Not open to other apps: they could put words on the PC's clipboard with it -->
         <activity
             android:name=".ClipActivity"
             android:excludeFromRecents="true"
-            android:exported="true"
-            android:label="@string/to_pc"
+            android:exported="false"
             android:noHistory="true"
             android:taskAffinity=""
-            android:theme="@style/Moon.None">
-            <intent-filter>
-                <action android:name="android.intent.action.PROCESS_TEXT" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-            </intent-filter>
-        </activity>
+            android:theme="@style/Moon.None" />
 
         <service
             android:name=".BridgeService"

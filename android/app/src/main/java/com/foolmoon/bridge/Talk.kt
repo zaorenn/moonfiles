@@ -98,9 +98,9 @@ object Talk {
         if (i >= 0) all[i] = all[i].copy(answer = c.getString(if (error.contains("is off")) R.string.talk_off else R.string.no_pc), failed = true)
     }
 
-    /** What the computer answered: to the last one that waits. */
+    /** What the computer answered: to the one whose words it repeats, else to the one that waits longest (it answers them in turn). */
     fun answer(title: String, body: String) {
-        val i = all.indexOfLast { it.answer == null }
+        val i = all.indexOfFirst { it.answer == null && title.isNotBlank() && (it.text == title.trim() || it.text.startsWith(title.trim().trimEnd('…'))) }.takeIf { it >= 0 } ?: all.indexOfFirst { it.answer == null }
         val text = body.ifBlank { title }
         if (i >= 0) all[i] = all[i].copy(answer = text)
         else all += Said(title, text, false, System.currentTimeMillis(), 0, "")
@@ -203,7 +203,10 @@ object News {
 class NewsReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         when (i.action) {
-            "allow" -> News.allow(c, Ask(i.getStringExtra("key") ?: return, i.getStringExtra("peer") ?: return, "", "", ""), i.getBooleanExtra("yes", false))
+            // (Android 11 and older press a button on the lock screen for anybody)
+            "allow" -> if (i.getBooleanExtra("yes", false) && c.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked) {
+                android.widget.Toast.makeText(c, R.string.unlock_first, android.widget.Toast.LENGTH_LONG).show()
+            } else News.allow(c, Ask(i.getStringExtra("key") ?: return, i.getStringExtra("peer") ?: return, "", "", ""), i.getBooleanExtra("yes", false))
             "say" -> RemoteInput.getResultsFromIntent(i)?.getCharSequence(News.INPUT)?.toString()?.let { News.saidInShade(c, it) }
         }
     }

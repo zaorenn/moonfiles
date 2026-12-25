@@ -46,7 +46,7 @@ class ShareActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (!Bridge.on.value) Bridge.start(this)
         val uris = streams(intent)
-        val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
+        val text = (intent.getStringExtra(Intent.EXTRA_TEXT) ?: intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString())?.trim().orEmpty()
         setContent { MoonTheme { Sheet(uris, text) } }
     }
 

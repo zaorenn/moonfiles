@@ -192,6 +192,7 @@ class BridgeService : Service() {
                 val ok = v.optBoolean("ok")
                 Bridge.code.value = null
                 Bridge.pairing.value = null
+                Bridge.typed.value = false
                 getSystemService(NotificationManager::class.java).cancel(ASK)
                 Bridge.note.value = getString(if (ok) R.string.paired_ok else R.string.paired_no)
                 Bridge.request("do" to "refresh")
@@ -263,10 +264,10 @@ class BridgeService : Service() {
         if (sent != null) {
             if (ok) Files.add(Item(sent.name, sent.bytes, now, sent.to, true, ""))
             if (ok && sent.photo > 0) {
-                Prefs.photoMark.value = sent.photo.toString()
+                Photos.went()
                 Photos.live?.soon()
             }
-            Bridge.note.value = getString(if (ok) R.string.sent else if (v.optBoolean("cancelled")) R.string.cancelled else R.string.not_sent)
+            Bridge.note.value = if (ok && sent.missed > 0) getString(R.string.sent_some, sent.missed) else getString(if (ok) R.string.sent else if (v.optBoolean("cancelled")) R.string.cancelled else R.string.not_sent)
             Thread { sent.dir.deleteRecursively() }.start()
             return
         }

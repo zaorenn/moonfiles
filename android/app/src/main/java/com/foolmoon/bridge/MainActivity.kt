@@ -121,9 +121,11 @@ class MainActivity : ComponentActivity() {
         }
         val link = i?.data?.toString() ?: return
         setIntent(Intent())
-        Prefs.wanted.value = true
-        if (!Bridge.on.value) Bridge.start(this)
-        Bridge.pairLink(link, Handler(Looper.getMainLooper()))
+        // any page and any app can send such a link: nothing is done before the user says so (Notch)
+        if (Core.loaded && Core.pairLink(link) != null) {
+            Prefs.wanted.value = true
+            Bridge.invited.value = link
+        }
     }
 
     /** A talk is held with the phone in the pocket of the hand: its volume keys turn the slides. */
