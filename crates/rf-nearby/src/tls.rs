@@ -77,6 +77,14 @@ fn transport() -> Arc<quinn::TransportConfig> {
     Arc::new(t)
 }
 
+/// For a remote control: a device that is gone is noticed within seconds, as the mouse and the keyboard here wait for it.
+pub fn live() -> Arc<quinn::TransportConfig> {
+    let mut t = quinn::TransportConfig::default();
+    t.keep_alive_interval(Some(std::time::Duration::from_secs(1)));
+    t.max_idle_timeout(Some(quinn::VarInt::from_u32(5_000).into()));
+    Arc::new(t)
+}
+
 pub fn server_config(me: &Identity) -> anyhow::Result<quinn::ServerConfig> {
     let mut tls = rustls::ServerConfig::builder_with_provider(provider())
         .with_protocol_versions(&[&rustls::version::TLS13])?

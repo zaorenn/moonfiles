@@ -2107,6 +2107,8 @@ pub struct Settings {
     pub ferry_beside: std::collections::BTreeMap<String, String>,
     /// What is copied here goes to the paired PCs too, as it does to the phones (off: a paired PC may be a friend's).
     pub ferry_clips: bool,
+    /// What is copied here goes to the paired phones (on).
+    pub ferry_phone_clips: bool,
 }
 
 /// Settings -> General: closing the window's only tab.
@@ -2591,6 +2593,7 @@ impl Default for Settings {
             ferry_remote: false,
             ferry_beside: Default::default(),
             ferry_clips: false,
+            ferry_phone_clips: true,
         }
     }
 }

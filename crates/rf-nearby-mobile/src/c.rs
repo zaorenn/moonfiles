@@ -70,7 +70,8 @@ mod tests {
         let a = moonbridge_call(req.as_ptr());
         let s = unsafe { CStr::from_ptr(a) }.to_str().unwrap().to_string();
         unsafe { moonbridge_free(a) };
-        assert_eq!(s, r#"{"error":"not started","ok":false}"#);
+        let v: serde_json::Value = serde_json::from_str(&s).unwrap();
+        assert!(v["error"] == "not started" && v["ok"] == false, "{s}");
         assert!(moonbridge_next(0).is_null());
     }
 }

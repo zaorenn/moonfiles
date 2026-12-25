@@ -550,21 +550,33 @@ impl DiskTree {
     pub fn regenerable(&self, i: u32) -> bool {
         let name = self.name(i);
         let low = name.to_ascii_lowercase();
+        let up = self.parent(i);
+        // in the temporary folder itself: only what nothing touched for a week (a program that runs now may be using the rest)
+        if up.is_some_and(|u| self.is_temp(u)) {
+            const WEEK: std::time::Duration = std::time::Duration::from_secs(7 * 86_400);
+            return std::fs::symlink_metadata(self.path(i)).and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().is_ok_and(|a| a > WEEK));
+        }
         if !self.is_dir(i) {
             return low.ends_with(".tmp") || low.ends_with(".dmp");
         }
-        let Some(up) = self.parent(i) else { return false };
+        let Some(up) = up else { return false };
         let beside = |f: &dyn Fn(&str) -> bool| self.children(up).any(|c| !self.is_dir(c) && f(&self.name(c).to_ascii_lowercase()));
         let above = |n: &str| std::iter::successors(self.parent(i), |&c| self.parent(c)).take(8).any(|c| self.name(c).eq_ignore_ascii_case(n));
         match low.as_str() {
-            "node_modules" | "__pycache__" | ".pytest_cache" | ".mypy_cache" | ".ruff_cache" | ".gradle" | ".next" | ".nuxt" | ".parcel-cache"
+            "node_modules" | "__pycache__" | ".pytest_cache" | ".mypy_cache" | ".ruff_cache" | ".next" | ".nuxt" | ".parcel-cache"
             | ".turbo" | ".svelte-kit" | "code cache" | "gpucache" | "shadercache" | "grshadercache" | "dawncache" | "inetcache" | "crashdumps" => true,
             "target" => beside(&|n| n == "cargo.toml"),
             "obj" => beside(&|n| n.ends_with(".csproj") || n.ends_with(".fsproj") || n.ends_with(".vbproj")),
-            "temp" => self.name(up).eq_ignore_ascii_case("local") || self.name(up).eq_ignore_ascii_case("windows"),
+            // a project's own; the one in the user's folder also holds settings and signing passwords
+            ".gradle" => beside(&|n| n.starts_with("build.gradle") || n.starts_with("settings.gradle")),
             "cache" | "caches" => above("appdata"),
             _ => false,
         }
+    }
+
+    /// The temporary folder of the user or of Windows.
+    fn is_temp(&self, i: u32) -> bool {
+        self.name(i).eq_ignore_ascii_case("temp") && self.parent(i).is_some_and(|u| ["local", "windows"].iter().any(|n| self.name(u).eq_ignore_ascii_case(n)))
     }
 
     /// How much of `i` could go without loss: what is regenerable in it, each such folder counted whole once.
@@ -735,16 +747,23 @@ mod tests {
         fs::write(root.join("app/node_modules/x/i.js"), vec![1u8; 500]).unwrap();
         fs::write(root.join("notes/target/plan.md"), vec![1u8; 70]).unwrap();
         fs::write(root.join("AppData/Local/Temp/a.log"), vec![1u8; 30]).unwrap();
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(9 * 86_400);
+        fs::File::options().write(true).open(root.join("AppData/Local/Temp/a.log")).unwrap().set_modified(old).unwrap();
+        fs::write(root.join("AppData/Local/Temp/now.tmp"), vec![1u8; 11]).unwrap();
+        fs::create_dir_all(root.join("app/.gradle")).unwrap();
+        fs::create_dir_all(root.join(".gradle")).unwrap();
+        fs::write(root.join("app/build.gradle.kts"), b"").unwrap();
+        fs::write(root.join(".gradle/gradle.properties"), vec![1u8; 13]).unwrap();
         fs::write(root.join("AppData/Roaming/Code/Cache/c"), vec![1u8; 20]).unwrap();
         fs::write(root.join("lib/obj/o"), vec![1u8; 9]).unwrap();
         fs::write(root.join("crash.dmp"), vec![1u8; 1]).unwrap();
         let t = build(&root);
         let at = |p: &str| t.find(&root.join(p)).unwrap();
-        for yes in ["app/target", "app/node_modules", "AppData/Local/Temp", "AppData/Roaming/Code/Cache", "crash.dmp"] {
+        for yes in ["app/target", "app/node_modules", "AppData/Local/Temp/a.log", "app/.gradle", "AppData/Roaming/Code/Cache", "crash.dmp"] {
             assert!(t.regenerable(at(yes)), "{yes}");
         }
         // a folder of notes that happens to be called target, and obj with no project beside it, are the user's
-        for no in ["notes/target", "lib/obj", "app", "app/target/debug", "AppData/Local"] {
+        for no in [".gradle", "AppData/Local/Temp", "AppData/Local/Temp/now.tmp", "notes/target", "lib/obj", "app", "app/target/debug", "AppData/Local"] {
             assert!(!t.regenerable(at(no)), "{no}");
         }
         assert_eq!(t.regenerable_in(0, Metric::Logical), 4000 + 500 + 30 + 20 + 1);

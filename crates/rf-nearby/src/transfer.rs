@@ -24,6 +24,9 @@ pub const PART: &str = ".ferrying";
 /// A transfer that moved less than this tells nothing about the speed.
 const SPEED_FROM_TRANSFER_MIN: u64 = 4 << 20;
 
+/// What stays free on the drive that takes files.
+const ROOM_LEFT: u64 = 64 << 20;
+
 // ------------------------------------------------------------------------------------------------------------------------- sending
 
 /// The offer's items for `paths`: files as they are, folders walked (an empty folder is an item of its own); given up as soon as `stop` says so. Blocking.
@@ -61,6 +64,14 @@ fn walk(path: &Path, rel: &str, items: &mut Vec<Item>, sources: &mut Vec<Option<
             walk(&c.path(), &child_rel, items, sources, stop)?;
         }
     } else {
+        // a file another program keeps to itself is known before anything is sent: in a folder it stays behind, alone it is the error
+        if let Err(e) = std::fs::File::open(path) {
+            if rel.contains('/') {
+                log::warn!("nearby: {} cannot be read and is not sent: {e}", path.display());
+                return Ok(());
+            }
+            return Err(e).with_context(|| format!("cannot open {}", path.display()));
+        }
         items.push(Item { path: rel, size: meta.len(), mode: mode_of(&meta), mtime, ..Default::default() });
         sources.push(Some(path.to_path_buf()));
     }
@@ -85,6 +96,10 @@ const ADDRESS_WAIT: Duration = Duration::from_secs(10);
 /// Connects to a device at one of `addrs`; with none (the device has announced no reachable address yet) it waits up to
 /// [`ADDRESS_WAIT`] for discovery to bring one.
 pub async fn connect(inner: &Inner, addrs: &[SocketAddr], peer_id: &str) -> anyhow::Result<quinn::Connection> {
+    connect_as(inner, inner.client.clone(), addrs, peer_id).await
+}
+
+async fn connect_as(inner: &Inner, client: quinn::ClientConfig, addrs: &[SocketAddr], peer_id: &str) -> anyhow::Result<quinn::Connection> {
     let mut addrs = addrs.to_vec();
     if addrs.is_empty() && !peer_id.is_empty() {
         let until = tokio::time::Instant::now() + ADDRESS_WAIT;
@@ -97,7 +112,7 @@ pub async fn connect(inner: &Inner, addrs: &[SocketAddr], peer_id: &str) -> anyh
     let mut last = anyhow!("the device has announced no address this computer can reach");
     for addr in &addrs {
         let attempt = async {
-            let connecting = inner.endpoint.connect_with(inner.client.clone(), *addr, "MoonFiles")?;
+            let connecting = inner.endpoint.connect_with(client.clone(), *addr, "MoonFiles")?;
             anyhow::Ok(connecting.await?)
         };
         match tokio::time::timeout(CONNECT, attempt).await {
@@ -273,7 +288,8 @@ pub async fn incoming(inner: Arc<Inner>, incoming: quinn::Incoming, before_hello
     let fp = crate::tls::peer_fingerprint(&conn).ok_or_else(|| anyhow!("no certificate"))?;
     let (mut ctl_send, mut ctl_recv) = tokio::time::timeout(Duration::from_secs(10), conn.accept_bi()).await??;
     // the hello within a time too (a private security report: a peer that opened a stream and sent nothing kept the connection forever)
-    let hello: Hello = tokio::time::timeout(Duration::from_secs(30), proto::read_frame(&mut ctl_recv)).await??;
+    let most = if inner.trusts(&fp) { proto::MAX_KNOWN } else { proto::MAX_STRANGER };
+    let hello: Hello = tokio::time::timeout(Duration::from_secs(30), proto::read_frame_within(&mut ctl_recv, most)).await??;
     // one of the few connections that may be waiting for their hello at once (`lib.rs`): this one is past it
     drop(before_hello);
     if hello.proto != proto::PROTOCOL || hello.id != crate::identity::id_of(&fp) {
@@ -409,7 +425,9 @@ const MOVE_RATE: u32 = 2000;
 /// the PC does. Moves that piled up while the network was slow go as one, so the pointer never lags behind the finger.
 pub async fn remote_send(inner: Arc<Inner>, addrs: Vec<SocketAddr>, peer_id: String, mut events: tokio::sync::mpsc::UnboundedReceiver<RemoteEvent>) -> Result<(), String> {
     let r = async {
-        let conn = connect(&inner, &addrs, &peer_id).await?;
+        let mut client = inner.client.clone();
+        client.transport_config(crate::tls::live());
+        let conn = connect_as(&inner, client, &addrs, &peer_id).await?;
         let fp = crate::tls::peer_fingerprint(&conn).ok_or_else(|| anyhow!("the device showed no certificate"))?;
         anyhow::ensure!(crate::identity::id_of(&fp) == peer_id, "another device answered at that address");
         anyhow::ensure!(inner.trusts(&fp), "the device is not paired");
@@ -593,6 +611,11 @@ async fn receive(
         .zip(&stages)
         .map(|(i, s)| if !i.is_file() { 0 } else { std::fs::metadata(s).map(|m| m.len()).ok().filter(|&l| l <= i.size).unwrap_or(0) })
         .collect();
+    let needs = total.saturating_sub(resume.iter().sum());
+    if inner.listener.room(dest.to_string_lossy().into_owned()).is_some_and(|free| free < needs.saturating_add(ROOM_LEFT)) {
+        proto::write_frame(ctl_send, &decline("there is not enough free space on the device")).await?;
+        bail!("not enough free space in {}", dest.display());
+    }
     proto::write_frame(ctl_send, &Answer { accept: true, reason: None, resume: resume.clone() }).await?;
     let started = std::time::Instant::now();
 
@@ -724,6 +747,8 @@ async fn receive(
                 continue;
             }
             let name = top.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            let (ears, at, from) = (inner.clone(), stage.to_string_lossy().into_owned(), hello.name.clone());
+            let _ = tokio::task::spawn_blocking(move || ears.listener.landing(at, from)).await;
             match settle(&stage, &dest, &name).await {
                 Ok(to) => tops.push(to.to_string_lossy().to_string()),
                 Err(e) => {

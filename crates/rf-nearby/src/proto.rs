@@ -9,6 +9,11 @@ use serde::{Deserialize, Serialize};
 pub const PROTOCOL: u32 = 1;
 /// The largest frame accepted (an offer of a great many files is the biggest one).
 const MAX_FRAME: usize = 64 << 20;
+/// The largest hello of a device that is not paired (an offer of some twenty thousand files): with the few connections that may be
+/// waiting at once, a stranger cannot make more than this many times that be kept.
+pub const MAX_STRANGER: usize = 4 << 20;
+/// The largest hello of a paired one.
+pub const MAX_KNOWN: usize = MAX_FRAME;
 /// How much of a frame is read (and set aside) at a time.
 const READ_STEP: usize = 64 << 10;
 

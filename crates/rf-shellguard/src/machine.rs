@@ -48,6 +48,8 @@ pub const EXIT_RESTART: i32 = 77;
 pub const EXIT_ANOTHER: i32 = 79;
 /// How often the other host is ended before it counts as a crash after all.
 const MAX_STRAYS: u8 = 2;
+/// How many "restart me" right after a start are free: an update asks for one or two (its settings, then the new program).
+pub(crate) const MAX_RESTARTS: u8 = 4;
 
 const MAX_CRASHES: usize = 32;
 
@@ -442,11 +444,13 @@ pub struct State {
     pub(crate) build: Option<String>,
     /// How many hosts of somebody else's were ended so far (see `EXIT_ANOTHER`).
     pub(crate) strays: u8,
+    /// "Restart me" said right after a start, in a row.
+    pub(crate) restarts: u8,
 }
 
 impl State {
     pub fn new() -> State {
-        State { phase: Phase::Init, crashes: Vec::new(), last_seen: 0, build: None, strays: 0 }
+        State { phase: Phase::Init, crashes: Vec::new(), last_seen: 0, build: None, strays: 0, restarts: 0 }
     }
 
     pub fn is_done(&self) -> bool {
@@ -665,6 +669,10 @@ pub fn step(mut st: State, ev: Event, now: Millis) -> (State, Vec<Action>) {
             actions.insert(0, Action::EndStrayHost);
             (st, actions)
         }
+        (Phase::Starting { pid, .. }, Event::HostExited { pid: p, code: EXIT_RESTART }) if p == pid && st.restarts < MAX_RESTARTS => {
+            st.restarts += 1;
+            launch(st)
+        }
         (Phase::Starting { pid, since }, Event::HostExited { pid: p, .. }) if p == pid => crashed(st, now, now.saturating_sub(since)),
         (Phase::Starting { since, .. }, Event::Tick { .. }) => {
             if now.saturating_sub(since) >= READY_DEADLINE_MS {
@@ -683,7 +691,14 @@ pub fn step(mut st: State, ev: Event, now: Millis) -> (State, Vec<Action>) {
                 EXIT_LEAVE => enter_fallback(st, Reason::UserExit),
                 // A restart request, or a clean exit nobody asked for, is free, unless the host does it
                 // again and again right after starting.
-                EXIT_RESTART | EXIT_CLEAN if up > FAST_CRASH_MS => launch(st),
+                EXIT_RESTART | EXIT_CLEAN if up > FAST_CRASH_MS => {
+                    st.restarts = 0;
+                    launch(st)
+                }
+                EXIT_RESTART if st.restarts < MAX_RESTARTS => {
+                    st.restarts += 1;
+                    launch(st)
+                }
                 _ => crashed(st, now, up),
             }
         }

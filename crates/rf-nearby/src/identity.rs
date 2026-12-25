@@ -23,8 +23,11 @@ impl Identity {
     /// The identity kept in `dir`, or a new one written there (the folder is made when missing).
     pub fn load_or_create(dir: &Path) -> anyhow::Result<Identity> {
         let (cert_path, key_path) = (dir.join(CERT_FILE), dir.join(KEY_FILE));
-        if let (Ok(cert), Ok(key)) = (std::fs::read(&cert_path), std::fs::read(&key_path)) {
-            return Ok(Identity::from_parts(CertificateDer::from(cert), key));
+        match (read(&cert_path)?, read(&key_path)?) {
+            (Some(cert), Some(key)) => return Ok(Identity::from_parts(CertificateDer::from(cert), key)),
+            (None, None) => {}
+            // (half an identity is none: a new one is made below)
+            _ => log::warn!("nearby: half of this device's identity is missing; a new one is made"),
         }
         std::fs::create_dir_all(dir).with_context(|| format!("cannot make {}", dir.display()))?;
         let key = rcgen::KeyPair::generate().context("cannot make a key")?;
@@ -45,6 +48,20 @@ impl Identity {
     pub fn key(&self) -> PrivateKeyDer<'static> {
         PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(self.key.clone()))
     }
+}
+
+/// The file's bytes; none when it was never written (or is empty). One that is there and cannot be read now is an error: a new identity
+/// in its place would end every pairing.
+fn read(path: &Path) -> anyhow::Result<Option<Vec<u8>>> {
+    for left in (0..5).rev() {
+        match std::fs::read(path) {
+            Ok(b) => return Ok((!b.is_empty()).then_some(b)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) if left == 0 => return Err(e).with_context(|| format!("cannot read {}", path.display())),
+            Err(_) => std::thread::sleep(std::time::Duration::from_millis(100)),
+        }
+    }
+    Ok(None)
 }
 
 /// SHA-256 of a certificate, lower-case hex.

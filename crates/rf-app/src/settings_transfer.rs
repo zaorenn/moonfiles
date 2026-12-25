@@ -33,6 +33,7 @@ pub const PROGRAM_KEYS: &[&str] = &[
     "ferry_auto_accept_trusted",
     "ferry_remote",
     "ferry_clips",
+    "ferry_phone_clips",
 ];
 
 /// What this PC keeps to itself: the history of searches and of the folders open, the sessions, the folders apps' dialogs start in,
@@ -195,6 +196,7 @@ s.recent_hidden = old.recent_hidden.clone();
                     s.ferry_auto_accept_trusted = old.ferry_auto_accept_trusted;
                     s.ferry_remote = old.ferry_remote;
                     s.ferry_clips = old.ferry_clips;
+                    s.ferry_phone_clips = old.ferry_phone_clips;
                 }
             });
             true

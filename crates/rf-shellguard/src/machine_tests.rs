@@ -20,7 +20,7 @@ fn boot(f: Facts, now: Millis) -> (State, Vec<Action>) {
 }
 
 fn running_state(pid: u32, since: Millis, crashes: Vec<Crash>) -> State {
-    State { phase: Phase::Running { pid, since, hung_ticks: 0 }, crashes, last_seen: since, build: Some("26300.1".into()), strays: 0 }
+    State { phase: Phase::Running { pid, since, hung_ticks: 0 }, crashes, last_seen: since, build: Some("26300.1".into()), strays: 0, restarts: 0 }
 }
 
 fn with_phase(phase: Phase) -> State {
@@ -29,7 +29,7 @@ fn with_phase(phase: Phase) -> State {
         Phase::Starting { since, .. } | Phase::Running { since, .. } | Phase::Backoff { since, .. } => *since,
         _ => 0,
     };
-    State { phase, crashes: vec![], last_seen, build: None, strays: 0 }
+    State { phase, crashes: vec![], last_seen, build: None, strays: 0, restarts: 0 }
 }
 
 fn crash(at: Millis, uptime_ms: Millis) -> Crash {
@@ -372,7 +372,8 @@ fn ready_moves_to_running_and_signals_the_shell_ready_event() {
 
 #[test]
 fn a_host_that_dies_before_ready_has_crashed_whatever_its_exit_code() {
-    for code in [0, 1, EXIT_RESTART, -1073741819] {
+    // (but for "restart me", which an update says a few times: see the next ones)
+    for code in [0, 1, -1073741819] {
         let (st, _) = boot(facts(), 0);
         let (st, _) = step(st, Event::HostStarted { pid: 9 }, 0);
         let (st, a) = step(st, Event::HostExited { pid: 9, code }, 500);
@@ -427,11 +428,20 @@ fn exit_codes_of_a_running_host() {
 }
 
 #[test]
-fn a_restart_request_right_after_start_counts_as_a_crash() {
-    for (uptime, counted) in [(FAST_CRASH_MS, true), (FAST_CRASH_MS + 1, false)] {
-        let (st, _) = step(up(0), Event::HostExited { pid: 7, code: EXIT_RESTART }, uptime);
-        assert_eq!(st.crashes.len() == 1, counted, "uptime {uptime}");
+fn restart_requests_right_after_start_are_free_a_few_times_then_crashes() {
+    for (before, uptime, counted) in [(0, 1, false), (MAX_RESTARTS - 1, FAST_CRASH_MS, false), (MAX_RESTARTS, FAST_CRASH_MS, true), (MAX_RESTARTS, FAST_CRASH_MS + 1, false)] {
+        let mut st = up(0);
+        st.restarts = before;
+        let (st, _) = step(st, Event::HostExited { pid: 7, code: EXIT_RESTART }, uptime);
+        assert_eq!(st.crashes.len() == 1, counted, "{before} before, uptime {uptime}");
+        if uptime > FAST_CRASH_MS {
+            assert_eq!(st.restarts, 0, "a decent run begins the count anew");
+        }
     }
+    // also before it was ready
+    let (st, _) = step(boot(facts(), 0).0, Event::HostStarted { pid: 9 }, 0);
+    let (st, a) = step(st, Event::HostExited { pid: 9, code: EXIT_RESTART }, 500);
+    assert!(st.crashes.is_empty() && st.restarts == 1 && a.contains(&Action::StartHost));
 }
 
 #[test]
@@ -600,7 +610,7 @@ fn a_host_that_exits_at_once_for_ever_ends_in_explorer_after_two_cycles() {
         let (booted, _) = boot(facts(), 5000);
         let (st, cycles) = run_cycles(booted, 5000, 0, Some(code));
         assert_eq!(fallback_reason(&st), Some(Reason::CrashLoop), "code {code}");
-        assert_eq!(cycles, 2, "code {code}");
+        assert_eq!(cycles, if code == EXIT_RESTART { 2 + MAX_RESTARTS as usize } else { 2 }, "code {code}");
     }
 }
 

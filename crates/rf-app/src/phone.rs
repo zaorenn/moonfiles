@@ -104,6 +104,31 @@ pub struct Wish {
     /// The device it goes to; empty: every paired phone in reach.
     pub peer: String,
     pub what: Want,
+    /// The word as it stands in the file: the launcher is asked whether it is its own.
+    pub raw: Value,
+}
+
+impl Wish {
+    /// Whether another program writing it could do harm: what only looks, or takes a permission back, needs no proof.
+    pub fn needs_proof(&self) -> bool {
+        match &self.what {
+            Want::Do(w) => !matches!(w.as_str(), "refresh" | "off" | "remote_off" | "clips_off" | "phone_clips_off") && !w.starts_with("no:"),
+            Want::Word(_) | Want::Files(_) => true,
+        }
+    }
+
+    /// The launcher says it wrote this. Blocking.
+    pub fn proven(&self) -> bool {
+        #[cfg(windows)]
+        {
+            let Some(exe) = foolmoon_core::apps::find(foolmoon_core::apps::LAUNCHER).map(|a| std::path::PathBuf::from(a.exe)) else { return false };
+            let ask = || foolmoon_core::pipe::ask_of(&foolmoon_core::pipe::said_name(), Some(&exe), &self.raw.to_string(), std::time::Duration::from_secs(3));
+            // (once more: the pipe may be with somebody else this moment)
+            ask().or_else(|_| ask()).is_ok_and(|a| a == "yes")
+        }
+        #[cfg(not(windows))]
+        false
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -134,7 +159,7 @@ pub fn wishes(file: &serde_json::Map<String, Value>, now: u64) -> Vec<Wish> {
             } else {
                 Want::Do(w.get("do")?.as_str()?.to_string())
             };
-            Some(Wish { id: s(w, "id"), peer: s(w, "peer"), what })
+            Some(Wish { id: s(w, "id"), peer: s(w, "peer"), what, raw: w.clone() })
         })
         .collect()
 }
@@ -270,6 +295,43 @@ pub fn keys_of(command: &str) -> Option<u16> {
     })
 }
 
+/// The most of a note that goes on one command line (Windows takes 32,767 characters, and quotes and line ends weigh double).
+const NOTE_PIECE: usize = 12_000;
+
+/// `text` in pieces of at most `most` characters, each ending at a line's or a word's end where there is one. Pure.
+pub fn pieces(text: &str, most: usize) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = text;
+    while let Some((end, _)) = rest.char_indices().nth(most) {
+        let cut = rest[..end].rfind('\n').or_else(|| rest[..end].rfind(' ')).filter(|c| *c > end / 2).unwrap_or(end);
+        out.push(rest[..cut].to_string());
+        rest = rest[cut..].trim_start_matches(['\n', ' ']);
+    }
+    if !rest.trim().is_empty() {
+        out.push(rest.to_string());
+    }
+    out
+}
+
+/// Sends a note to MoonNotes through the launcher, a long one in pieces. Without a launcher that takes it, it is kept as a text file in
+/// `folder`, so nothing that was said is lost. Blocking.
+pub fn to_notes(from: &str, at: &str, text: &str, folder: &std::path::Path) {
+    let exe = foolmoon_core::apps::find("launcher").map(|a| std::path::PathBuf::from(a.exe)).filter(|e| e.is_file());
+    let taken = exe.is_some_and(|exe| {
+        pieces(text, NOTE_PIECE).iter().all(|p| {
+            // (one after another, so they stand in order)
+            std::process::Command::new(&exe).args(["--note", from, at, p]).status().inspect_err(|e| log::warn!("MoonNotes: could not send a note: {e}")).is_ok_and(|s| s.success())
+        })
+    });
+    if !taken {
+        let _ = std::fs::create_dir_all(folder);
+        let name = format!("{} {}", crate::t!("Not"), foolmoon_core::shared::now_ms());
+        if let Err(e) = std::fs::write(folder.join(format!("{name}.txt")), text) {
+            log::warn!("a note could not be kept: {e}");
+        }
+    }
+}
+
 /// Takes a word from the paired device `peer`, called `name` (on the UI thread).
 pub fn take(peer: &str, name: &str, msg: BridgeMsg, cx: &mut App) {
     let now = foolmoon_core::shared::now_ms();
@@ -316,12 +378,8 @@ pub fn take(peer: &str, name: &str, msg: BridgeMsg, cx: &mut App) {
         BridgeMsg::Note { text } => {
             // into MoonNotes through the launcher, as "Send to MoonNotes" does, with the phone's name as the source
             let (text, name) = (text.clone(), name.to_string());
-            std::thread::spawn(move || {
-                let Some(exe) = foolmoon_core::apps::find("launcher").map(|a| std::path::PathBuf::from(a.exe)).filter(|e| e.is_file()) else { return };
-                if let Err(e) = std::process::Command::new(&exe).args(["--note", "phone", &name, &text]).spawn() {
-                    log::warn!("MoonNotes: could not send the phone's note: {e}");
-                }
-            });
+            let folder = crate::ferry::inbox_of(cx.global::<crate::settings::Settings>());
+            std::thread::spawn(move || to_notes("phone", &name, &text, &folder));
         }
         BridgeMsg::Download { url } => {
             let dir = crate::moonget::download_folder(&crate::settings::Settings::load()).or_else(dirs_downloads);
@@ -434,6 +492,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_long_note_is_sent_in_pieces_and_nothing_is_lost() {
+        assert_eq!(pieces("kısa not", 100), ["kısa not"]);
+        let long = "çok uzun bir satır\n".repeat(4000);
+        let p = pieces(&long, 12_000);
+        assert!(p.len() > 5 && p.iter().all(|p| p.chars().count() <= 12_000));
+        assert_eq!(p.join("\n").trim_end(), long.trim_end());
+        assert_eq!(pieces(&"x".repeat(25), 10).len(), 3, "one long word is cut");
+    }
+
+    #[test]
+    fn what_opens_this_pc_needs_the_launchers_word() {
+        let w = |w: Value| wishes(json!({ "words": [w] }).as_object().unwrap(), 10).remove(0).needs_proof();
+        for yes in ["on", "everyone", "remote_on", "clips_on", "pair", "yes:pair-a", "beside:left"] {
+            assert!(w(json!({ "at": 1, "do": yes })), "{yes}");
+        }
+        assert!(w(json!({ "at": 1, "files": ["C:/a"] })) && w(json!({ "at": 1, "msg": { "type": "ring", "on": true } })));
+        for no in ["refresh", "remote_off", "no:pair-a", "off"] {
+            assert!(!w(json!({ "at": 1, "do": no })), "{no}");
+        }
+    }
+
+    #[test]
     fn what_a_password_manager_marks_stays_here() {
         assert!(says_no(&[0, 0, 0, 0]) && says_no(&[]) && says_no(&[1]));
         assert!(!says_no(&[1, 0, 0, 0]) && !says_no(&[0, 1, 0, 0, 9]));
@@ -494,7 +574,7 @@ mod tests {
         let got = wishes(f.as_object().unwrap(), 110_000);
         assert_eq!(got.iter().map(|w| w.id.as_str()).collect::<Vec<_>>(), ["a", "f", "d"]);
         assert_eq!(got[0].what, Want::Word(BridgeMsg::Reply { key: "k".into(), text: "geliyorum".into() }));
-        assert_eq!(got[2], Wish { id: "d".into(), peer: String::new(), what: Want::Do("on".into()) });
+        assert_eq!(got[2], Wish { id: "d".into(), peer: String::new(), raw: got[2].raw.clone(), what: Want::Do("on".into()) });
         assert!(wishes(&serde_json::Map::new(), 0).is_empty());
         let m = with_answer(serde_json::Map::new(), "a", Some("did not answer"), 5);
         assert_eq!(m["answers"][0], json!({ "id": "a", "ok": false, "error": "did not answer", "at": 5 }));

@@ -85,6 +85,12 @@ impl NearbyListener for Listener {
     fn visibility_changed(&self, visibility: Visibility) {
         let _ = self.0.unbounded_send(Ev::Visibility(visibility));
     }
+    fn landing(&self, path: String, from: String) {
+        mark_tree(std::path::Path::new(&path), &format!("ferry://{from}"));
+    }
+    fn room(&self, folder: String) -> Option<u64> {
+        rf_win::drives::space_of(std::path::Path::new(&folder)).map(|(free, _)| free)
+    }
     fn status(&self, status: NetStatus) {
         let _ = self.0.unbounded_send(Ev::Status(status));
     }
@@ -330,6 +336,13 @@ fn follow_wishes(tx: mpsc::UnboundedSender<Ev>) {
             m.remove("words").is_some_and(|w| w.as_array().is_some_and(|a| !a.is_empty()))
         });
         for w in found {
+            // every program can write that file: what opens this PC is done only when the launcher says it wrote it
+            if w.needs_proof() && !w.proven() {
+                log::warn!("ferry: a word nobody vouches for is left out: {:?}", w.what);
+                let id = w.id.clone();
+                crate::phone::keep(move |m| crate::phone::with_answer(m, &id, Some(t!("Bu istek doğrulanamadı; FoolMoon'u güncelleyin.")), foolmoon_core::shared::now_ms()));
+                continue;
+            }
             let _ = tx.unbounded_send(Ev::Wish(w));
         }
     };
@@ -353,6 +366,8 @@ fn grant(w: crate::phone::Wish, cx: &mut App) {
             "remote_off" => settings::update(cx, |s| s.ferry_remote = false),
             "clips_on" => settings::update(cx, |s| s.ferry_clips = true),
             "clips_off" => settings::update(cx, |s| s.ferry_clips = false),
+            "phone_clips_on" => settings::update(cx, |s| s.ferry_phone_clips = true),
+            "phone_clips_off" => settings::update(cx, |s| s.ferry_phone_clips = false),
             "refresh" => {
                 if let Some(n) = cx.global::<Ferry>().nearby.clone() {
                     n.refresh();
@@ -485,7 +500,7 @@ fn name_of(s: &Settings) -> String {
     std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Windows PC".into())
 }
 
-fn inbox_of(s: &Settings) -> PathBuf {
+pub(crate) fn inbox_of(s: &Settings) -> PathBuf {
     let custom = s.ferry_inbox.trim();
     if !custom.is_empty() {
         return PathBuf::from(custom);
@@ -503,8 +518,9 @@ fn follow_for_phones(cx: &mut App) {
     crate::phone::follow_clipboard(cx, |text, cx| {
         let Some(f) = cx.try_global::<Ferry>() else { return };
         let Some(n) = f.nearby.clone() else { return };
-        let pcs = cx.global::<Settings>().ferry_clips;
-        for p in f.peers.iter().filter(|p| is_phone(p) || (pcs && p.trusted)) {
+        let s = cx.global::<Settings>();
+        let (pcs, phones) = (s.ferry_clips, s.ferry_phone_clips);
+        for p in f.peers.iter().filter(|p| if is_phone(p) { phones } else { pcs && p.trusted }) {
             let _ = n.bridge(p.id.clone(), rf_nearby::BridgeMsg::Clip { text: text.clone() });
         }
     });
@@ -1241,6 +1257,15 @@ pub(crate) fn page(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         t!("Cihazlarım bu bilgisayarı kullanabilsin"),
         Some(t!("Eşleştirdiğiniz telefon dokunmatik yüzey ve klavye olur; yan yana duran bilgisayarınızın faresi ve klavyesi buraya geçer. Kapalıyken yalnızca ortam tuşları, sunum ve kilitleme çalışır.")),
         switch_cx("ferry-remote", p, remote, move |cx| settings::update(cx, |s| s.ferry_remote = !remote)),
+    ));
+
+    let phone_clips = s.ferry_phone_clips;
+    v.push(card(
+        p,
+        L::Clipboard,
+        t!("Kopyaladığım metin telefonuma da gitsin"),
+        Some(t!("Burada kopyaladığınız metin, eşleştirdiğiniz telefonda da yapıştırılabilir.")),
+        switch_cx("ferry-phone-clips", p, phone_clips, move |cx| settings::update(cx, |s| s.ferry_phone_clips = !phone_clips)),
     ));
 
     let clips = s.ferry_clips;

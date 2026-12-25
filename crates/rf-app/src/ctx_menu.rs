@@ -2093,13 +2093,8 @@ pub(crate) fn note_of(paths: &[PathBuf]) -> String {
 }
 
 fn send_note(paths: &[PathBuf], at: &std::path::Path) {
-    let (text, at) = (note_of(paths), at.display().to_string());
-    std::thread::spawn(move || {
-        let Some(exe) = foolmoon_core::apps::find("launcher").map(|a| PathBuf::from(a.exe)).filter(|e| e.is_file()) else { return };
-        if let Err(e) = std::process::Command::new(&exe).args(["--note", "moonfiles", &at, &text]).spawn() {
-            log::warn!("MoonNotes: could not send through {}: {e}", exe.display());
-        }
-    });
+    let (text, at, folder) = (note_of(paths), at.display().to_string(), dirs::document_dir().unwrap_or_else(|| at.to_path_buf()));
+    std::thread::spawn(move || crate::phone::to_notes("moonfiles", &at, &text, &folder));
 }
 
 /// "Open in MoonTerm": the terminal add-on, started in `d`. Off the UI thread, as [`open_terminal`]; only where a terminal can start.

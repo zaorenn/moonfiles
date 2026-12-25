@@ -6935,7 +6935,7 @@ fn program_key_name(key: &str) -> &'static str {
         "app_icon" => t!("Uygulama simgesi"),
         "background_image" => t!("Arka plan resmi"),
         "dock_start_icon" => t!("Başlat düğmesi simgesi"),
-        "ferry_enabled" | "ferry_visibility" | "ferry_auto_accept_trusted" | "ferry_remote" | "ferry_clips" => t!("Ferry"),
+        "ferry_enabled" | "ferry_visibility" | "ferry_auto_accept_trusted" | "ferry_remote" | "ferry_clips" | "ferry_phone_clips" => t!("Ferry"),
         _ => t!("Tema klasörü"),
     }
 }

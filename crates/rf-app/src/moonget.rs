@@ -563,6 +563,7 @@ pub fn download_source(source: Source, dir: PathBuf, cx: &mut gpui_kit::App) {
             let mut asked = false;
             let mut offered = false;
             let mut mark = PartMark(None);
+            let mut silent: Option<Instant> = None;
             loop {
                 std::thread::sleep(Duration::from_millis(300));
                 if t.cancel.load(std::sync::atomic::Ordering::Relaxed) {
@@ -575,7 +576,15 @@ pub fn download_source(source: Source, dir: PathBuf, cx: &mut gpui_kit::App) {
                     let _ = rpc.call(if want_pause { "aria2.pause" } else { "aria2.unpause" }, vec![json!(gid)]);
                     paused = want_pause;
                 }
-                let Ok(v) = rpc.call("aria2.tellStatus", vec![json!(gid)]) else { continue };
+                let v = match rpc.call("aria2.tellStatus", vec![json!(gid)]) {
+                    Ok(v) => v,
+                    // (it was closed, or fell over: the card says so instead of turning for ever)
+                    Err(_) if silent.get_or_insert_with(Instant::now).elapsed() > Duration::from_secs(20) => {
+                        anyhow::bail!("{}", crate::t!("MoonGet kapandı. Açtığınızda indirme kaldığı yerden sürer."));
+                    }
+                    Err(_) => continue,
+                };
+                silent = None;
                 let s = seen(&v);
                 t.bytes.set(s.done, s.total.max(s.done));
                 // the unfinished file's icon in its folder shows how far it is (an HTTP download's, whose size is known)

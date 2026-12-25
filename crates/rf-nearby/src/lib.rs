@@ -188,6 +188,15 @@ pub trait NearbyListener: Send + Sync {
     fn remote_word(&self, peer: String, word: RemoteWord) {
         let _ = (peer, word);
     }
+    /// What `from` sent is all here and gets its name next: the last moment to mark it as come from another device.
+    fn landing(&self, path: String, from: String) {
+        let _ = (path, from);
+    }
+    /// The free bytes where `folder` lies, when they can be told: more is not taken.
+    fn room(&self, folder: String) -> Option<u64> {
+        let _ = folder;
+        None
+    }
     /// A word told with [`Nearby::bridge`] was taken (`error` is `None`) or not.
     fn bridge_sent(&self, id: u64, peer: String, error: Option<String>) {
         let _ = (id, peer, error);
