@@ -78,14 +78,91 @@ pub struct Shape {
     pub height: u8,
     /// The picture with the greeting and the clock at the top.
     pub band: bool,
+    /// How the home page is made up.
+    pub layout: Layout,
+    /// The user's folders (Documents, Downloads…).
+    pub places: Places,
+    /// The names over the sections.
+    pub headings: bool,
+}
+
+/// How the home page is made up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Layout {
+    /// The pinned grid, with the recommended files under it.
+    #[default]
+    Pins,
+    /// The same with every app in a list at its left.
+    ListLeft,
+    ListRight,
+    /// Only the list of every app.
+    List,
+    /// Every app as a tile.
+    Tiles,
+}
+
+/// Where the user's folders stand.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Places {
+    #[default]
+    None,
+    /// Small buttons beside the gear and the power button.
+    Row,
+    /// A column of their own at the right.
+    Column,
+}
+
+/// The list of every app beside the pins, and the folders' column, each with the gap beside it.
+pub const LIST_W: f32 = 232.0;
+pub const PLACES_W: f32 = 176.0;
+pub const PART_GAP: f32 = 28.0;
+/// The panel that is only a list.
+pub const LIST_ONLY_W: f32 = 380.0;
+
+pub fn layout_of(v: u8) -> Layout {
+    match v {
+        1 => Layout::ListLeft,
+        2 => Layout::ListRight,
+        3 => Layout::List,
+        4 => Layout::Tiles,
+        _ => Layout::Pins,
+    }
+}
+
+pub fn places_of(v: u8) -> Places {
+    match v {
+        1 => Places::Row,
+        2 => Places::Column,
+        _ => Places::None,
+    }
 }
 
 impl Shape {
-    pub const DEFAULT: Shape = Shape { cols: COLS as u8, icons: 100, names: true, height: 100, band: true };
+    pub const DEFAULT: Shape = Shape { cols: COLS as u8, icons: 100, names: true, height: 100, band: true, layout: Layout::Pins, places: Places::None, headings: true };
 
     /// Held to what the panel can draw.
     pub fn sane(self) -> Shape {
-        Shape { cols: self.cols.clamp(4, 8), icons: self.icons.clamp(75, 150), height: self.height.clamp(60, 125), ..self }
+        Shape { cols: self.cols.clamp(4, 8), icons: self.icons.clamp(75, 150), height: self.height.clamp(60, 160), ..self }
+    }
+
+    /// The list of every app stands beside the pins.
+    pub fn list_beside(self) -> bool {
+        matches!(self.layout, Layout::ListLeft | Layout::ListRight)
+    }
+
+    /// The home page has the pinned grid.
+    pub fn has_pins(self) -> bool {
+        !matches!(self.layout, Layout::List | Layout::Tiles)
+    }
+
+    /// The middle of the page: the grid, or the list where there is no grid.
+    pub fn main_w(self) -> f32 {
+        if self.layout == Layout::List { LIST_ONLY_W - 2.0 * SIDE_PAD } else { f32::from(self.cols) * self.cell_w() }
+    }
+
+    /// The row over a section.
+    pub fn head_h(self) -> f32 {
+        if self.headings { HEAD_H } else { 0.0 }
     }
 
     pub fn icon(self) -> f32 {
@@ -103,7 +180,9 @@ impl Shape {
     }
 
     pub fn panel_w(self) -> f32 {
-        2.0 * SIDE_PAD + f32::from(self.cols) * self.cell_w()
+        let list = if self.list_beside() { LIST_W + PART_GAP } else { 0.0 };
+        let places = if self.places == Places::Column { PLACES_W + PART_GAP } else { 0.0 };
+        2.0 * SIDE_PAD + self.main_w() + list + places
     }
 
     /// What the picture takes of the home page.
@@ -114,28 +193,17 @@ impl Shape {
     pub fn panel_max_h(self) -> f32 {
         (PANEL_MAX_H * f32::from(self.height) / 100.0).round() + self.band_cost()
     }
-
-    fn packed(self) -> u32 {
-        u32::from(self.cols) | u32::from(self.icons) << 8 | u32::from(self.height) << 16 | u32::from(self.names) << 24 | u32::from(self.band) << 25
-    }
-
-    fn unpacked(v: u32) -> Shape {
-        Shape { cols: v as u8, icons: (v >> 8) as u8, height: (v >> 16) as u8, names: v >> 24 & 1 == 1, band: v >> 25 & 1 == 1 }
-    }
 }
 
-/// The shape as the dock's process runs it (0: as it comes).
-static SHAPE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+/// The shape as the dock's process runs it.
+static SHAPE: std::sync::RwLock<Shape> = std::sync::RwLock::new(Shape::DEFAULT);
 
 pub fn set_shape(s: Shape) {
-    SHAPE.store(s.sane().packed(), std::sync::atomic::Ordering::Relaxed);
+    *SHAPE.write().unwrap_or_else(|e| e.into_inner()) = s.sane();
 }
 
 pub fn shape() -> Shape {
-    match SHAPE.load(std::sync::atomic::Ordering::Relaxed) {
-        0 => Shape::DEFAULT,
-        v => Shape::unpacked(v),
-    }
+    *SHAPE.read().unwrap_or_else(|e| e.into_inner())
 }
 
 /// Tiles in a row now.
@@ -178,7 +246,14 @@ fn panel_height_of(shape: Shape, room: f32) -> f32 {
 }
 
 /// How many rows the pins need on a page that also has "Önerilenler" (1 to [`ROWS`]): the panel opens lower by the rows it has no use for.
+/// (Not a panel that was made taller than it comes: its height is what was asked for.)
 static PIN_ROWS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(ROWS);
+
+/// The rows of pins there is room for beside the recommended files, `most` being what the panel holds as it comes.
+fn rows_for(shape: Shape, most: usize) -> usize {
+    let more = (PANEL_MAX_H * f32::from(shape.height) / 100.0 - PANEL_MAX_H).max(0.0);
+    most + (more / shape.tile_h()).floor() as usize
+}
 
 pub fn set_pin_rows(rows: usize) {
     PIN_ROWS.store(rows.clamp(1, ROWS), std::sync::atomic::Ordering::Relaxed);
@@ -187,7 +262,8 @@ pub fn set_pin_rows(rows: usize) {
 /// The panel's size (logical px) for `room` above the island.
 pub fn panel_size(room: Option<f32>) -> (f32, f32) {
     let shape = shape();
-    let spare = (ROWS - PIN_ROWS.load(std::sync::atomic::Ordering::Relaxed)) as f32 * shape.tile_h();
+    // (a list beside the pins, or in their place, has a use for all of it)
+    let spare = if shape.layout == Layout::Pins && shape.height <= 100 { (ROWS - PIN_ROWS.load(std::sync::atomic::Ordering::Relaxed)) as f32 * shape.tile_h() } else { 0.0 };
     (shape.panel_w(), panel_height_of(shape, room.unwrap_or(f32::NAN)).min(shape.panel_max_h() - spare))
 }
 
@@ -274,11 +350,11 @@ impl HomeLayout {
 }
 
 fn pinned_cost(rows: usize) -> f32 {
-    HEAD_H + rows as f32 * tile_h()
+    shape().head_h() + rows as f32 * tile_h()
 }
 
 fn rec_cost(rows: usize) -> f32 {
-    if rows == 0 { 0.0 } else { SECTION_GAP + HEAD_H + rows as f32 * REC_ROW_H }
+    if rows == 0 { 0.0 } else { SECTION_GAP + shape().head_h() + rows as f32 * REC_ROW_H }
 }
 
 /// The height the home page may fit itself to when the window is `h` high: the notice row, while there is one, is paid for first, so
@@ -295,7 +371,7 @@ pub fn page_room(h: f32, notice: bool) -> f32 {
 pub fn home_layout(h: f32, pins: usize, recs: usize) -> HomeLayout {
     let body = (h - CHROME_H).max(0.0);
     let mut rec_rows = recs.min(REC_MAX).div_ceil(REC_COLS);
-    let mut rows = if rec_rows == 0 { pins.div_ceil(cols()).clamp(ROWS, ROWS_ROOMY) } else { pins.div_ceil(cols()).clamp(1, ROWS) };
+    let mut rows = if rec_rows == 0 { pins.div_ceil(cols()).clamp(ROWS, rows_for(shape(), ROWS_ROOMY)) } else { pins.div_ceil(cols()).clamp(1, rows_for(shape(), ROWS)) };
     while pinned_cost(rows) + rec_cost(rec_rows) > body {
         if rows > 2 {
             rows -= 1;
@@ -315,7 +391,7 @@ pub fn home_layout(h: f32, pins: usize, recs: usize) -> HomeLayout {
 
 /// Page the pins rather than squeezing the alphabetical list out of the overview.
 pub fn overview_layout(h: f32, pins: usize) -> HomeLayout {
-    let max_rows = ((h - CHROME_H - HEAD_H * 2.0 - SECTION_GAP - 126.0) / tile_h()).floor().clamp(0.0, 2.0) as usize;
+    let max_rows = ((h - CHROME_H - shape().head_h() * 2.0 - SECTION_GAP - 126.0) / tile_h()).floor().clamp(0.0, 2.0) as usize;
     let rows = pins.div_ceil(cols()).min(max_rows.max(1));
     let per_page = rows.max(1) * cols();
     HomeLayout { rows, per_page, pages: pins.div_ceil(per_page).max(1), rec_rows: 0 }
@@ -494,13 +570,25 @@ mod tests {
 
     #[test]
     fn a_shape_survives_being_kept_and_a_wild_one_is_held_back() {
-        for s in [Shape::DEFAULT, Shape { cols: 4, icons: 150, names: false, height: 60, band: false }, Shape { cols: 8, icons: 75, names: true, height: 125, band: true }] {
-            assert_eq!(Shape::unpacked(s.packed()), s);
+        for s in [Shape::DEFAULT, Shape { cols: 4, icons: 150, names: false, height: 60, band: false, ..Shape::DEFAULT }, Shape { cols: 8, icons: 75, names: true, height: 160, band: true, layout: Layout::Tiles, places: Places::Column, headings: false }] {
             assert_eq!(s.sane(), s);
-            assert!(s.packed() != 0 && s.cell_w() > s.icon() + 12.0, "{s:?}: a tile holds its icon");
+            assert!(s.cell_w() > s.icon() + 12.0, "{s:?}: a tile holds its icon");
         }
         let wild = Shape { cols: 200, icons: 0, height: 255, ..Shape::DEFAULT }.sane();
-        assert_eq!((wild.cols, wild.icons, wild.height), (8, 75, 125));
+        assert_eq!((wild.cols, wild.icons, wild.height), (8, 75, 160));
+    }
+
+    #[test]
+    fn every_layout_has_its_width() {
+        let s = Shape::DEFAULT;
+        let w = |layout, places| Shape { layout, places, ..s }.panel_w();
+        assert!((w(Layout::ListLeft, Places::None) - PANEL_W - LIST_W - PART_GAP).abs() < 0.01);
+        assert_eq!(w(Layout::ListLeft, Places::None), w(Layout::ListRight, Places::None));
+        assert!((w(Layout::List, Places::None) - LIST_ONLY_W).abs() < 0.01, "a list alone has nothing to do with the tiles");
+        assert!((w(Layout::Pins, Places::Column) - PANEL_W - PLACES_W - PART_GAP).abs() < 0.01);
+        assert_eq!(w(Layout::Pins, Places::Row), w(Layout::Pins, Places::None), "the buttons take no width");
+        assert_eq!((layout_of(77), places_of(77)), (Layout::Pins, Places::None));
+        assert_eq!((Shape { headings: false, ..s }.head_h(), s.head_h()), (0.0, HEAD_H));
     }
 
     #[test]

@@ -646,6 +646,56 @@ pub(crate) fn entries() -> Vec<Entry> {
             Control::Switch(|s| s.dock_handle, |s, v| s.dock_handle = v),
         ),
         e(
+            "dock-panel-corner",
+            "dock_panel_corner",
+            General,
+            dock,
+            L::Square,
+            t!("Panellerin köşeleri"),
+            Some(t!("Başlat, bildirimler, denetim merkezi, takvim ve tepsi panelinin köşe yuvarlaklığı.")),
+            Control::Pick(|s| s.dock_panel_corner, |s, v| s.dock_panel_corner = v, panel_corner_choices),
+        ),
+        e(
+            "dock-panel-form",
+            "dock_panel_form",
+            General,
+            dock,
+            L::Square,
+            t!("Panellerdeki kutuların biçimi"),
+            Some(t!("Uygulama kutuları, düğmeler, bildirimler ve takvim günleri.")),
+            Control::Pick(|s| s.dock_panel_form, |s, v| s.dock_panel_form = v, || vec![(0, t!("Yumuşak").into()), (1, t!("Kare").into()), (2, t!("Yuvarlak").into())]),
+        ),
+        e(
+            "dock-panel-cards",
+            "dock_panel_cards",
+            General,
+            dock,
+            L::LayoutGrid,
+            t!("Bölümler kart üstünde"),
+            Some(t!("Panellerin her bölümü kendi kartında durur.")),
+            Control::Switch(|s| s.dock_panel_cards, |s, v| s.dock_panel_cards = v),
+        ),
+        e(
+            "dock-panel-edge",
+            "dock_panel_edge",
+            General,
+            dock,
+            L::Square,
+            t!("Panellerin çevresinde vurgu çizgisi"),
+            Some(t!("Vurgu renginizde ince bir çerçeve.")),
+            Control::Switch(|s| s.dock_panel_edge, |s, v| s.dock_panel_edge = v),
+        ),
+        e(
+            "dock-icon-plate",
+            "dock_icon_plate",
+            General,
+            dock,
+            L::LayoutGrid,
+            t!("Dock simgelerinin arkası"),
+            Some(t!("Her simge kendi yuvasında durur.")),
+            Control::Pick(|s| s.dock_icon_plate, |s, v| s.dock_icon_plate = v, || vec![(0, t!("Yok").into()), (1, t!("Yumuşak").into()), (2, t!("Yuvarlak").into()), (3, t!("Yuva").into())]),
+        ),
+        e(
             "dock-preview-size",
             "dock_preview_size",
             General,
@@ -795,7 +845,7 @@ pub(crate) fn entries() -> Vec<Entry> {
             L::Maximize,
             t!("Başlat'ın yüksekliği"),
             Some(t!("Ekrana sığmıyorsa panel kendiliğinden kısalır.")),
-            Control::Pick(|s| s.dock_start_height, |s, v| s.dock_start_height = v, || percent_choices(&[60, 75, 90, 100, 110, 125])),
+            Control::Pick(|s| s.dock_start_height, |s, v| s.dock_start_height = v, || percent_choices(&[60, 75, 90, 100, 110, 125, 145, 160])),
         ),
         e(
             "dock-start-names",
@@ -816,6 +866,36 @@ pub(crate) fn entries() -> Vec<Entry> {
             t!("Başlat'ta uygulamalar kart üstünde"),
             Some(t!("Her uygulama yumuşak bir kartın üstünde durur.")),
             Control::Switch(|s| s.dock_start_plates, |s, v| s.dock_start_plates = v),
+        ),
+        e(
+            "dock-start-layout",
+            "dock_start_layout",
+            Left,
+            dock,
+            L::LayoutGrid,
+            t!("Başlat'ın düzeni"),
+            Some(t!("Sabitlenenler, yanında tüm uygulamaların listesi, yalnız liste ya da bütün uygulamalar kutular hâlinde.")),
+            Control::Pick(|s| s.dock_start_layout, |s, v| s.dock_start_layout = v, || vec![(0, t!("Sabitlenenler").into()), (1, t!("Liste solda").into()), (2, t!("Liste sağda").into()), (3, t!("Yalnız liste").into()), (4, t!("Hepsi kutular hâlinde").into())]),
+        ),
+        e(
+            "dock-start-places",
+            "dock_start_places",
+            Left,
+            dock,
+            L::Folder,
+            t!("Başlat'ta klasörlerim"),
+            Some(t!("Belgeler, İndirilenler ve diğerleri: güç düğmesinin yanında küçük düğmeler ya da sağda bir sütun.")),
+            Control::Pick(|s| s.dock_start_places, |s, v| s.dock_start_places = v, || vec![(0, t!("Yok").into()), (1, t!("Küçük düğmeler").into()), (2, t!("Sütun").into())]),
+        ),
+        e(
+            "dock-start-headings",
+            "dock_start_headings",
+            Left,
+            dock,
+            L::FileText,
+            t!("Başlat'ta bölüm başlıkları"),
+            Some(t!("Kapalıyken bölümlerin adı yazmaz; tüm uygulamalar güç düğmesinin yanındaki simgeyle açılır.")),
+            Control::Switch(|s| s.dock_start_headings, |s, v| s.dock_start_headings = v),
         ),
         e(
             "dock-search",
@@ -1100,6 +1180,76 @@ pub(crate) fn entries() -> Vec<Entry> {
             Some(t!("Klavye dili değişince (Win+Boşluk, Alt+Shift ya da başka bir yolla) yeni dilin kısa adı bir anlığına yazı imlecinin yanında, imleç bulunamazsa fare işaretçisinin yanında görünür.")),
             Control::Switch(|s| s.dock_language_hint, |s, v| s.dock_language_hint = v),
         ),
+        e(
+            "dock-slider-thick",
+            "dock_slider_thick",
+            Right,
+            dock,
+            L::Volume2,
+            t!("Kalın kaydırıcılar"),
+            Some(t!("Ses ve parlaklık dolan birer çubuk olur.")),
+            Control::Switch(|s| s.dock_slider_thick, |s, v| s.dock_slider_thick = v),
+        ),
+        e(
+            "dock-media-cover",
+            "dock_media_cover",
+            Right,
+            dock,
+            L::Music,
+            t!("Büyük albüm kapağı"),
+            Some(t!("Denetim merkezinde çalan şarkının kapağı kartı doldurur.")),
+            Control::Switch(|s| s.dock_media_cover, |s, v| s.dock_media_cover = v),
+        ),
+        e(
+            "dock-cal-dense",
+            "dock_cal_dense",
+            Right,
+            dock,
+            L::Calendar,
+            t!("Sıkı takvim"),
+            Some(t!("Günler daha yakın durur, alttaki ayar bağlantısı görünmez.")),
+            Control::Switch(|s| s.dock_cal_dense, |s, v| s.dock_cal_dense = v),
+        ),
+        e(
+            "dock-cal-bar",
+            "dock_cal_bar",
+            Right,
+            dock,
+            L::Calendar,
+            t!("Gün adları vurgu renginde"),
+            Some(t!("Takvimde gün adlarının arkasında renkli bir şerit.")),
+            Control::Switch(|s| s.dock_cal_bar, |s, v| s.dock_cal_bar = v),
+        ),
+        e(
+            "dock-tray-cols",
+            "dock_tray_cols",
+            Right,
+            dock,
+            L::LayoutGrid,
+            t!("Tepsi panelinde bir sıradaki simge"),
+            Some(t!("Gizli simgelerin paneli buna göre genişler.")),
+            Control::Pick(|s| s.dock_tray_cols, |s, v| s.dock_tray_cols = v, || (3u8..=8).map(|n| (n, n.to_string())).collect()),
+        ),
+        e(
+            "dock-clock-line",
+            "dock_clock_line",
+            Right,
+            dock,
+            L::Clock,
+            t!("Saat ve tarih tek satırda"),
+            Some(t!("Dock alttayken saat ile tarih yan yana yazar.")),
+            Control::Switch(|s| s.dock_clock_line, |s, v| s.dock_clock_line = v),
+        ),
+        e(
+            "dock-clock-plate",
+            "dock_clock_plate",
+            Right,
+            dock,
+            L::Clock,
+            t!("Saat vurgu renginde"),
+            Some(t!("Saatin arkasında renkli bir kutu.")),
+            Control::Switch(|s| s.dock_clock_plate, |s, v| s.dock_clock_plate = v),
+        ),
     ]
 }
 
@@ -1208,8 +1358,8 @@ pub(crate) fn page(p: &Palette, s: &Settings, size_slider: Option<AnyElement>, s
             }
             // the right island's own buttons, their order and which are shown: a list, so a card of its own (`dock/status_card.rs`) at
             // the end of the right island's section; dimmed and inert with its line while the Dock is off, like the entries
-            // (the last entry of the section: the language at the caret, after the clock's seconds)
-            if e.field == "dock_language_hint" {
+            // (the last entry of the section: how the clock is drawn)
+            if e.field == "dock_clock_plate" {
                 let live = Needs::DockOn.met(s);
                 out.push(crate::dock::status_card::card(p, s, live).when(!live, |d| d.child(note_line(p, Needs::DockOn.reason(), false))).into_any_element());
             }
@@ -1339,6 +1489,12 @@ fn float_choices() -> Vec<(u8, String)> {
 
 fn percent_choices(of: &[u8]) -> Vec<(u8, String)> {
     of.iter().map(|&n| (n, format!("%{n}"))).collect()
+}
+
+fn panel_corner_choices() -> Vec<(u8, String)> {
+    let mut all = vec![(rf_win::dock::panelstyle::CORNER_DOCK, t!("Dock gibi").to_string())];
+    all.extend([0u8, 6, 12, 18, 24, 28].map(|n| (n, n.to_string())));
+    all
 }
 
 fn rim_choices() -> Vec<(u8, String)> {
@@ -1709,10 +1865,10 @@ mod tests {
         assert_eq!(secs, Section::ALL.to_vec(), "an empty section would be a heading with nothing under it");
         // the sections hold what the page promises
         let ids = |sec: Section| g.iter().find(|(s, _)| *s == sec).map(|(_, v)| v.iter().map(|e| e.field).collect::<Vec<_>>()).unwrap();
-        assert_eq!(ids(Section::General), ["dock_enabled", "dock_reserve", "dock_backdrop_always", "dock_maximized_backdrop", "dock_backdrop_hide_maximized", "dock_bar_app_theme", "dock_wear_theme", "shell_taskbar_fully_hidden", "dock_minimize_flight", "dock_position", "dock_size", "dock_side_tall", "dock_autohide", "dock_autohide_windows", "dock_autohide_delay", "dock_autohide_slide", "dock_reveal_delay", "dock_fullscreen_ignored_apps", "dock_opaque", "dock_opacity", "dock_adaptive_tone", "dock_icon_shadow", "dock_performance", "dock_show_desktop", "dock_gap_menu", "dock_moontask", "dock_tray_compact", "dock_pins_left", "dock_apps_left", "dock_left_centre", "dock_left_centre_space", "dock_right_centre", "dock_float", "dock_labels", "dock_tray_two_rows", "dock_tray_all_icons", "dock_all_monitors", "dock_magnify", "dock_lively", "dock_lock_icons", "dock_corner_radius", "dock_rim", "dock_icon_style", "dock_running_mark", "dock_handle", "dock_preview_size", "dock_scroll_volume", "dock_switcher_hover_selects", "dock_switcher_glass", "dock_start_grow"]);
-        assert_eq!(ids(Section::Left), ["dock_own_start", "dock_start_icon", "dock_start_main_only", "dock_start_app_overview", "dock_start_recommended", "dock_media", "dock_start_band", "dock_start_cols", "dock_start_icons", "dock_start_height", "dock_start_names", "dock_start_plates", "dock_search", "dock_search_hypersearch", "dock_win_search", "dock_weather_city"]);
+        assert_eq!(ids(Section::General), ["dock_enabled", "dock_reserve", "dock_backdrop_always", "dock_maximized_backdrop", "dock_backdrop_hide_maximized", "dock_bar_app_theme", "dock_wear_theme", "shell_taskbar_fully_hidden", "dock_minimize_flight", "dock_position", "dock_size", "dock_side_tall", "dock_autohide", "dock_autohide_windows", "dock_autohide_delay", "dock_autohide_slide", "dock_reveal_delay", "dock_fullscreen_ignored_apps", "dock_opaque", "dock_opacity", "dock_adaptive_tone", "dock_icon_shadow", "dock_performance", "dock_show_desktop", "dock_gap_menu", "dock_moontask", "dock_tray_compact", "dock_pins_left", "dock_apps_left", "dock_left_centre", "dock_left_centre_space", "dock_right_centre", "dock_float", "dock_labels", "dock_tray_two_rows", "dock_tray_all_icons", "dock_all_monitors", "dock_magnify", "dock_lively", "dock_lock_icons", "dock_corner_radius", "dock_rim", "dock_icon_style", "dock_running_mark", "dock_handle", "dock_panel_corner", "dock_panel_form", "dock_panel_cards", "dock_panel_edge", "dock_icon_plate", "dock_preview_size", "dock_scroll_volume", "dock_switcher_hover_selects", "dock_switcher_glass", "dock_start_grow"]);
+        assert_eq!(ids(Section::Left), ["dock_own_start", "dock_start_icon", "dock_start_main_only", "dock_start_app_overview", "dock_start_recommended", "dock_media", "dock_start_band", "dock_start_cols", "dock_start_icons", "dock_start_height", "dock_start_names", "dock_start_plates", "dock_start_layout", "dock_start_places", "dock_start_headings", "dock_search", "dock_search_hypersearch", "dock_win_search", "dock_weather_city"]);
         assert_eq!(ids(Section::Middle), ["dock_hyperisland", "dock_hover_previews", "dock_preview_middle_close", "dock_app_menu", "dock_thin_when_maximized", "dock_keep_thin_on_hover", "dock_compact_when_thin", "dock_window_titles", "dock_apps_where", "dock_hide_recycle_bin", "dock_hide_downloads", "dock_show_task_manager", "dock_running_divider", "dock_app_badges", "dock_ignored_apps"]);
-        assert_eq!(ids(Section::Right), ["dock_own_control_centre", "dock_volume_preview_sound", "dock_volume_mixer", "dock_own_calendar", "dock_calendar_url", "dock_own_notifications", "dock_battery_level", "dock_clock_seconds", "dock_language_hint"]);
+        assert_eq!(ids(Section::Right), ["dock_own_control_centre", "dock_volume_preview_sound", "dock_volume_mixer", "dock_own_calendar", "dock_calendar_url", "dock_own_notifications", "dock_battery_level", "dock_clock_seconds", "dock_language_hint", "dock_slider_thick", "dock_media_cover", "dock_cal_dense", "dock_cal_bar", "dock_tray_cols", "dock_clock_line", "dock_clock_plate"]);
     }
 
     #[test]

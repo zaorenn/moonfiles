@@ -228,9 +228,19 @@ pub const CLOCK_PAD: f32 = 8.0;
 pub const CLOCK_H: f32 = 36.0;
 
 pub fn clock_width(lines: &ClockLines) -> f32 {
-    let chars = lines.time.chars().count().max(lines.date.chars().count()).max(CLOCK_MIN_CHARS);
+    let (time, date) = (lines.time.chars().count(), lines.date.chars().count());
+    if rf_win::dock::panelstyle::now().clock_line {
+        return clock_line_width(time, date);
+    }
+    let chars = time.max(date).max(CLOCK_MIN_CHARS);
     chars as f32 * CLOCK_CHAR + CLOCK_PAD
 }
+
+/// The time and the date beside each other, with [`CLOCK_LINE_GAP`] between them.
+fn clock_line_width(time: usize, date: usize) -> f32 {
+    time as f32 * CLOCK_TIME_CHAR + CLOCK_LINE_GAP + date as f32 * CLOCK_CHAR + CLOCK_PAD
+}
+pub const CLOCK_LINE_GAP: f32 = 8.0;
 
 /// The time line's font size in the horizontal clock (dock units): the date takes 12.
 pub const CLOCK_TIME_SIZE: f32 = 13.0;

@@ -74,6 +74,20 @@ const QUIET: Duration = Duration::from_millis(350);
 const INDEX_COLS: usize = 4;
 const ROW_H: f32 = 40.0;
 const RESULT_H: f32 = 46.0;
+/// The user's folders, in the order they stand in.
+const PLACES: [rf_win::known::KnownFolder; 6] = {
+    use rf_win::known::KnownFolder::*;
+    [Documents, Downloads, Pictures, Music, Videos, Desktop]
+};
+
+/// The corners of a tile and of a row of the lists, as the panels are dressed.
+fn tile_radius() -> f32 {
+    rf_win::dock::panelstyle::now().radius(8.0, 52.0)
+}
+
+fn row_radius() -> f32 {
+    rf_win::dock::panelstyle::now().radius(8.0, ROW_H)
+}
 const MENU_W: f32 = 236.0;
 const MENU_ROW: f32 = 34.0;
 #[cfg(test)]
@@ -513,7 +527,7 @@ impl StartView {
         // (how many pins there are says how tall the panel opens the first time too: one small file)
         if let Some(f) = pins_path().and_then(|p| startpins::load(&p)) {
             let s = cx.global::<Settings>();
-            page::set_pin_rows(if s.dock_start_recommended && !s.dock_start_app_overview { f.pins.len().div_ceil(page::cols()) } else { page::ROWS });
+            page::set_pin_rows(if page::shape().has_pins() && s.dock_start_recommended && !s.dock_start_app_overview { f.pins.len().div_ceil(page::cols()) } else { page::ROWS });
         }
         // (the list of apps, the pins and the user's name are read when the panel opens, `on_open`: the view is made by the first click
         // on the Start button, so there is nothing to warm up before it, and a timer started here would only read it all a second time)
@@ -553,7 +567,10 @@ impl StartView {
         self._grace = None;
         // (the panel always opens on its home page, at the first page of the pins, with the keyboard nowhere in particular)
         self.page = Page::Home;
-        self.overview = cx.global::<Settings>().dock_start_app_overview;
+        // (a page that is only a list is the page of both, without the pins)
+        let shape = page::shape();
+        self.overview = shape.layout == page::Layout::List || (shape.layout == page::Layout::Pins && cx.global::<Settings>().dock_start_app_overview);
+        self.drag.grid.set(None);
         self.plates = cx.global::<Settings>().dock_start_plates;
         self.alphabet = None;
         self.spot = None;
@@ -623,7 +640,7 @@ impl StartView {
             // an island growing into this panel: its glass is a shape in the window that the growth moves (grow_host.rs)
             self.popup = Some(match super::grow_host::shape_for_attach(PanelId::START, cx) {
                 Some((shape, radius)) => PopupGlass::start_dock_panel_shaped(self.hwnd, dark, shape, radius),
-                None => PopupGlass::start_dock_panel(self.hwnd, dark),
+                None => PopupGlass::start_dock_standing(self.hwnd, dark, window.scale_factor()),
             });
             self._watch = Some(glass_watch::watch(cx, |this: &mut Self| this.popup.as_mut()));
         }
@@ -1149,8 +1166,10 @@ impl StartView {
                 }
                 let app = self.pin_cells.get(i).and_then(|&a| self.apps.get(a)).cloned()?;
                 let (col, row) = (i % page::cols(), (i % self.layout.per_page.max(1)) / page::cols());
-                let top = RESULTS_TOP + page::shape().band_cost() + page::HEAD_H;
-                Some((app, point(px(PAD + col as f32 * cell_w() + cell_w() / 2.0), px(top + row as f32 * page::tile_h() + page::tile_h() / 2.0))))
+                let shape = page::shape();
+                let top = RESULTS_TOP + shape.band_cost() + shape.head_h();
+                let left = PAD + if shape.layout == page::Layout::ListLeft { page::LIST_W + page::PART_GAP } else { 0.0 };
+                Some((app, point(px(left + col as f32 * cell_w() + cell_w() / 2.0), px(top + row as f32 * page::tile_h() + page::tile_h() / 2.0))))
             }
             // (a recommended entry is a document: it has no app menu)
             (_, _, Some(Cursor::App(j))) => {
@@ -1489,7 +1508,7 @@ impl StartView {
             cx.stop_propagation();
             return;
         }
-        if !m.control && !m.alt && !m.platform && key == "f4" && self.query.trim().is_empty() && self.overview && self.apps_ready {
+        if !m.control && !m.alt && !m.platform && key == "f4" && self.query.trim().is_empty() && self.lettered() && self.apps_ready {
             self.open_alphabet(window, cx);
             cx.stop_propagation();
             return;
@@ -1544,7 +1563,7 @@ impl StartView {
                 cx.notify();
             }
             // left and right are the text field's, except while the cursor is in the pinned grid or the recommended entries
-            "left" | "right" if !searching && self.page == Page::Home && self.spot.is_some() => {
+            "left" | "right" if !searching && self.page == Page::Home && (self.spot.is_some() || (self.cursor.is_some() && (page::shape().list_beside() || page::shape().layout == page::Layout::Tiles))) => {
                 cx.stop_propagation();
                 self.move_cursor(if key == "left" { Move::Left } else { Move::Right }, field_at(cx));
                 cx.notify();
@@ -1562,19 +1581,56 @@ impl StartView {
     /// follows the cursor), on the all-apps page through the list. `field` is where the search field is: the way into the content and
     /// back to the field follows it (`startkeys`).
     fn move_cursor(&mut self, mv: Move, field: FieldAt) {
+        let pins = self.pins_n();
+        let shape = page::shape();
+        if self.page == Page::Home && shape.layout == page::Layout::Tiles {
+            let at = match self.cursor {
+                Some(Cursor::App(j)) => Some(j),
+                _ => None,
+            };
+            self.spot = None;
+            self.cursor = startkeys::tiles_step(field, at, mv, self.apps.len(), page::cols(), self.nearest_app_to_field()).map(Cursor::App);
+            if let Some(Cursor::App(j)) = self.cursor {
+                self.list_scroll.scroll_to_item(j / page::cols(), ScrollStrategy::Nearest);
+            }
+            return;
+        }
+        if self.page == Page::Home && shape.list_beside() {
+            // the list stands beside the grid: the arrow that leaves the grid on its side leads into it, the other one back
+            let (into, back) = if shape.layout == page::Layout::ListLeft { (Move::Left, Move::Right) } else { (Move::Right, Move::Left) };
+            if self.cursor.is_some() {
+                if mv == back && pins > 0 {
+                    self.cursor = None;
+                    self.spot = Some(Spot::Pin(page::page_range(self.grid_page, self.layout.per_page, pins).start));
+                } else if !matches!(mv, Move::Left | Move::Right) {
+                    self.move_list_cursor(mv, field);
+                }
+                return;
+            }
+            let at_edge = match self.spot {
+                Some(Spot::Pin(i)) => if into == Move::Left { i % page::cols() == 0 } else { i % page::cols() + 1 == page::cols() || i + 1 == pins },
+                Some(Spot::Rec(j)) => (j % page::REC_COLS == 0) == (into == Move::Left),
+                None => pins == 0 && matches!(mv, Move::Down | Move::PageDown),
+            };
+            if at_edge && (mv == into || self.spot.is_none()) && !self.apps.is_empty() {
+                self.spot = None;
+                self.cursor = Some(Cursor::App(self.first_app_seen()));
+                return;
+            }
+        }
         if self.overview && self.page == Page::Home {
-            if self.cursor == Some(Cursor::App(0)) && mv == Move::Up && !self.pin_cells.is_empty() {
-                let end = page::page_range(self.grid_page, self.layout.per_page, self.pin_cells.len()).end;
+            if self.cursor == Some(Cursor::App(0)) && mv == Move::Up && pins > 0 {
+                let end = page::page_range(self.grid_page, self.layout.per_page, pins).end;
                 self.spot = end.checked_sub(1).map(|j| Spot::Pin(j / page::cols() * page::cols()));
                 self.cursor = None;
                 return;
             }
             let last_pin_row = match self.spot {
-                Some(Spot::Pin(i)) => i / page::cols() + 1 >= page::page_range(self.grid_page, self.layout.per_page, self.pin_cells.len()).end.div_ceil(page::cols()),
+                Some(Spot::Pin(i)) => i / page::cols() + 1 >= page::page_range(self.grid_page, self.layout.per_page, pins).end.div_ceil(page::cols()),
                 _ => false,
             };
             let from_lower_field = field == FieldAt::Bottom && self.spot.is_none() && matches!(mv, Move::Up | Move::PageUp);
-            if self.cursor.is_some() || self.pin_cells.is_empty() || (last_pin_row && mv == Move::Down) || from_lower_field {
+            if self.cursor.is_some() || pins == 0 || (last_pin_row && mv == Move::Down) || from_lower_field {
                 self.spot = None;
                 self.move_list_cursor(mv, if last_pin_row { FieldAt::Top } else { field });
                 return;
@@ -1583,7 +1639,7 @@ impl StartView {
         match self.page {
             Page::Home => {
                 let (per, shown) = (self.layout.per_page, self.rec_shown());
-                self.spot = startkeys::home_step(field, self.spot, mv, self.grid_page, per, self.pin_cells.len(), shown);
+                self.spot = startkeys::home_step(field, self.spot, mv, self.grid_page, per, pins, shown);
                 if let Some(Spot::Pin(i)) = self.spot {
                     self.grid_page = page::page_of(i, per);
                 }
@@ -1607,7 +1663,28 @@ impl StartView {
         let state = self.list_scroll.0.borrow();
         // (`last_item_size.item` is the list's own box as the last layout saw it)
         let viewport = state.last_item_size?.item.height;
+        if self.page == Page::Home && page::shape().layout == page::Layout::Tiles {
+            let last = ((-f32::from(state.base_handle.offset().y) + f32::from(viewport)) / page::tile_h()).floor().max(1.0) as usize;
+            return self.apps.len().checked_sub(1).map(|end| ((last - 1) * page::cols()).min(end));
+        }
         startlist::last_visible_app(&self.rows, -f32::from(state.base_handle.offset().y), f32::from(viewport), ROW_H)
+    }
+
+    /// The pins the home page shows: none where it is made of the list or of every app.
+    fn pins_n(&self) -> usize {
+        if page::shape().has_pins() { self.pin_cells.len() } else { 0 }
+    }
+
+    /// The first app of the list that is in view (a letter's row gives the app under it).
+    fn first_app_seen(&self) -> usize {
+        let top = -f32::from(self.list_scroll.0.borrow().base_handle.offset().y);
+        let from = ((top.max(0.0) / ROW_H).ceil() as usize).min(self.rows.len());
+        self.rows[from..].iter().find_map(|r| if let Row::App(j) = r { Some(*j) } else { None }).unwrap_or(0)
+    }
+
+    /// Whether the letters of the list lead to the page of letters: wherever the home page has the list.
+    fn lettered(&self) -> bool {
+        self.overview || page::shape().list_beside()
     }
 
     /// Shows a page ("Tümü", "Geri", Escape, Backspace). The keyboard goes to the field; the all-apps list starts at its top.
@@ -1629,7 +1706,7 @@ impl StartView {
     }
 
     fn open_alphabet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.overview || !self.live() || !self.apps_ready {
+        if !self.lettered() || !self.live() || !self.apps_ready {
             return;
         }
         let cells = startlist::jump_index(&self.rows, self.turkish);
@@ -1771,7 +1848,10 @@ impl Render for StartView {
         }
         let searching = !self.query.trim().is_empty();
         let theme = theme_of(pal);
-        self.page_button_drawn = page::page_button_shown(searching, self.apps_ready);
+        // (Tab stops at what is drawn: "Tümü" stands in the heading's row or beside the gear, "A–Z" in the list's heading)
+        let shape = page::shape();
+        let has_button = self.page == Page::All || self.alphabet.is_some() || self.all_in_row() || (shape.headings && shape.layout != page::Layout::Tiles);
+        self.page_button_drawn = has_button && page::page_button_shown(searching, self.apps_ready);
 
         let body = if searching {
             self.render_results(pal, theme, cx)
@@ -1827,13 +1907,14 @@ impl Render for StartView {
             .id("start-panel")
             .relative()
             .size_full()
-            .when(grown.is_none(), |d| d.bg(fill))
+            .when(grown.is_none(), |d| d.bg(fill).rounded(super::grow_view::standing_radius()))
             .text_color(pal.text().hsla())
             .text_size(px(13.))
             .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| this.on_key(ev, window, cx)))
             // a click anywhere in the panel leaves the keyboard in the field: typing goes there wherever the click was
             .on_mouse_down(MouseButton::Left, cx.listener(|this, _, window, cx| this.focus_field(window, cx)))
             .children(wash)
+            .children(super::grow_view::edge(grown.as_ref(), theme.accent))
             .child(div().absolute().top_0().left_0().right_0().bottom(px(extra)).child(content))
             // (the island's row is in the part the content leaves; the menus and their backdrops come after it, over all of it)
             .children(row_line)

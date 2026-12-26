@@ -236,6 +236,8 @@ pub struct Keys {
     pub media: bool,
     /// The Start panel's shape: taken before it opens next.
     pub start_shape: (rf_win::dock::startpage::Shape, bool),
+    /// How the panels are dressed.
+    pub panel_style: rf_win::dock::panelstyle::PanelStyle,
 }
 
 impl Keys {
@@ -295,6 +297,7 @@ impl Keys {
             icon_shadow: s.dock_icon_shadow,
             media: s.dock_media,
             start_shape: (s.start_shape(), s.dock_start_plates),
+            panel_style: s.panel_style(),
         }
     }
 }
@@ -640,7 +643,7 @@ mod tests {
     }
 
     fn keys(reserve: bool, city: &str) -> Keys {
-        Keys { shape: (false, 4, 0, crate::settings::DockIconStyle::Own, crate::settings::DockRunningMark::Dot, false), reserve, position: crate::settings::DockPosition::Bottom, city: city.into(), weather_location: false, look: [52, 50, 67, 62], magnify: crate::settings::DockMagnify::Full, animations: crate::settings::AnimPref::System, own_start: true, own_control_centre: true, volume_mixer: false, own_calendar: true, own_notifications: true, status: Default::default(), side_tall: false, side_same: true, side_size: 100, tray_compact: false, tray_two_rows: false, tray_all_icons: false, show_desktop: false, clock_seconds: false, battery_level: false, labels: false, pins_left: false, apps_left: false, left_centre: None, seasonal: false, hover_previews: true, hyperisland: false, app_menu: true, gap_menu: false, thin_when_maximized: true, compact_when_thin: false, window_titles: false, maximized_backdrop: crate::settings::DockMaximizedBackdrop::Off, backdrop_always: false, app_theme: None, start_recommended: true, start_app_overview: false, start_grow: true, size: Default::default(), all_monitors: true, apps_where: crate::settings::DockAppsWhere::All, middle_shape: (false, false, false, String::new(), false), shell: [false; 6], corner_radius: 24, preview_size: 100, desktop_live_wallpaper: false, cursor_blur: (false, rf_win::cursor_blur::Params::default().opacity, rf_win::cursor_blur::Params::default().length, rf_win::cursor_blur::Params::default().min_speed, rf_win::cursor_blur::Params::default().hide, false), icon_shadow: false, keep_thin_on_hover: false, media: true, start_shape: (rf_win::dock::startpage::Shape::DEFAULT, false) }
+        Keys { shape: (false, 4, 0, crate::settings::DockIconStyle::Own, crate::settings::DockRunningMark::Dot, false), reserve, position: crate::settings::DockPosition::Bottom, city: city.into(), weather_location: false, look: [52, 50, 67, 62], magnify: crate::settings::DockMagnify::Full, animations: crate::settings::AnimPref::System, own_start: true, own_control_centre: true, volume_mixer: false, own_calendar: true, own_notifications: true, status: Default::default(), side_tall: false, side_same: true, side_size: 100, tray_compact: false, tray_two_rows: false, tray_all_icons: false, show_desktop: false, clock_seconds: false, battery_level: false, labels: false, pins_left: false, apps_left: false, left_centre: None, seasonal: false, hover_previews: true, hyperisland: false, app_menu: true, gap_menu: false, thin_when_maximized: true, compact_when_thin: false, window_titles: false, maximized_backdrop: crate::settings::DockMaximizedBackdrop::Off, backdrop_always: false, app_theme: None, start_recommended: true, start_app_overview: false, start_grow: true, size: Default::default(), all_monitors: true, apps_where: crate::settings::DockAppsWhere::All, middle_shape: (false, false, false, String::new(), false), shell: [false; 6], corner_radius: 24, preview_size: 100, desktop_live_wallpaper: false, cursor_blur: (false, rf_win::cursor_blur::Params::default().opacity, rf_win::cursor_blur::Params::default().length, rf_win::cursor_blur::Params::default().min_speed, rf_win::cursor_blur::Params::default().hide, false), icon_shadow: false, keep_thin_on_hover: false, media: true, start_shape: (rf_win::dock::startpage::Shape::DEFAULT, false), panel_style: rf_win::dock::panelstyle::PanelStyle::DEFAULT }
     }
 
     #[test]
@@ -731,6 +734,9 @@ mod tests {
         bar.dock_bar_app_theme = true;
         let mut told = Some(Keys::of(&Settings { dock_bar_app_theme: false, ..bar.clone() }));
         assert!(needs_reload(&mut told, Keys::of(&bar)), "the switch itself");
+        for changed in [Settings { dock_panel_corner: 4, ..Settings::default() }, Settings { dock_clock_line: true, ..Settings::default() }, Settings { dock_start_layout: 2, ..Settings::default() }] {
+            assert!(Keys::of(&changed) != Keys::of(&Settings::default()), "a new dress of the panels is seen");
+        }
         // ...and in any style while it wears the theme, unless it has a colour of its own
         let worn = Settings { dock_wear_theme: true, ..Settings::default() };
         assert!(Keys::of(&worn).app_theme.is_some());

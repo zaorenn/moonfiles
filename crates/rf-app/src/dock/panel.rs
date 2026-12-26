@@ -513,7 +513,10 @@ fn toggle(id: PanelId, mon: MonId, cx: &mut App) {
             host_global(cx).after = None;
             open_panel(id, cx);
         }
-        grow_panels::Press::Close => close(CloseCause::Button, cx),
+        grow_panels::Press::Close => {
+            ASKED_FROM_OUTSIDE.store(false, std::sync::atomic::Ordering::Relaxed);
+            close(CloseCause::Button, cx)
+        }
         grow_panels::Press::CloseThenOpen => {
             host_global(cx).after = Some(id);
             close(CloseCause::Button, cx);
@@ -526,6 +529,13 @@ fn toggle(id: PanelId, mon: MonId, cx: &mut App) {
         grow_panels::Press::OpenWhenHome => host_global(cx).after = Some(id),
         grow_panels::Press::Withdraw => host_global(cx).after = None,
     }
+}
+
+/// The next opening was asked for on the dock's pipe (the launcher's Windows key), not by a click on the dock.
+static ASKED_FROM_OUTSIDE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn asked_from_outside() {
+    ASKED_FROM_OUTSIDE.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// The panel that was waiting for the one leaving is opened now that the leaving one is gone (its window hidden, its growth ended).
@@ -666,6 +676,8 @@ fn open_panel(id: PanelId, cx: &mut App) {
     // show, bring to the front, then glass (in this order: the engine attaches to a window that is on the screen)
     let h = hooks.clone();
     let is_grown = grown.is_some();
+    let corner = rf_win::dock::panelstyle::now().standing_corner().map(|c| c * scale);
+    let from_outside = ASKED_FROM_OUTSIDE.swap(false, std::sync::atomic::Ordering::Relaxed);
     cx.spawn(async move |cx| {
         rf_win::window::set_dark_mode(hwnd, dark);
         if is_grown {
@@ -674,10 +686,17 @@ fn open_panel(id: PanelId, cx: &mut App) {
             if let Some(prepare_window) = cx.update(grow_host::before_show) {
                 prepare_window();
             }
+        } else {
+            rf_win::dock::grow::dress_standing(hwnd, corner, rect.width(), rect.height());
         }
         geo::show_at(hwnd, rect);
-        // (the quiet kind: no tap of the Alt key into the window that is in front; the click that opened the panel was ours)
-        rf_win::window::bring_to_front_quietly(hwnd);
+        if from_outside {
+            // (the key that asked was another program's to answer: Windows may not know this process as the one the user just used)
+            rf_win::window::bring_to_front(hwnd);
+        } else {
+            // (the quiet kind: no tap of the Alt key into the window that is in front; the click that opened the panel was ours)
+            rf_win::window::bring_to_front_quietly(hwnd);
+        }
         if is_grown && let Some(island) = cx.update(|cx| grow_host::island_to_raise(cx)) {
             // the island's window goes back above the panel's, so the logo is drawn over the grown glass and takes its clicks
             rf_win::dock::island::raise(island);
@@ -790,7 +809,11 @@ fn refit(id: PanelId, size: Option<(f32, f32)>, cx: &mut App) {
     let island_above = grown.and_then(|_| grow_host::island_to_raise(cx));
     // (the glass and the region are in the window's coordinates: they are sent in the same task as the move, not a frame later)
     let resend = grown.and_then(|_| grow_host::after_move(cx));
+    let corner = grown.is_none().then(|| rf_win::dock::panelstyle::now().standing_corner()).flatten().map(|c| c * scale);
     cx.spawn(async move |_| {
+        if corner.is_some() {
+            rf_win::dock::grow::dress_standing(hwnd, corner, rect.width(), rect.height());
+        }
         geo::show_at(hwnd, rect);
         if let Some(island) = island_above {
             rf_win::dock::island::raise(island);

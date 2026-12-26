@@ -111,7 +111,7 @@ use crate::settings::Settings;
 const PANEL_RADIUS: f32 = 18.0;
 
 fn panel_radius() -> f32 {
-    layout::radius().clamp(8.0, PANEL_RADIUS)
+    rf_win::dock::panelstyle::now().panel_corner().unwrap_or_else(|| layout::radius().clamp(8.0, PANEL_RADIUS))
 }
 
 /// How a panel is grown: which island it grows out of and what of that island stays.

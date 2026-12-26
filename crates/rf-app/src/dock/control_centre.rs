@@ -609,7 +609,7 @@ impl CcView {
             // an island growing into this panel: its glass is a shape in the window that the growth moves (grow_host.rs)
             self.popup = Some(match super::grow_host::shape_for_attach(PanelId::CONTROL_CENTRE, cx) {
                 Some((shape, radius)) => PopupGlass::start_dock_panel_shaped(self.hwnd, dark, shape, radius),
-                None => PopupGlass::start_dock_panel(self.hwnd, dark),
+                None => PopupGlass::start_dock_standing(self.hwnd, dark, window.scale_factor()),
             });
             self._watch = Some(glass_watch::watch(cx, |this: &mut Self| this.popup.as_mut()));
         }
@@ -1327,7 +1327,7 @@ impl CcView {
             .flex()
             .items_center()
             .justify_center()
-            .rounded_full()
+            .rounded(px(rf_win::dock::panelstyle::now().button_radius(size)))
             .border_2()
             .border_color(transparent_black())
             .cursor_pointer()
@@ -1339,7 +1339,7 @@ impl CcView {
     }
 
     fn card(&self, look: &Look) -> Div {
-        div().rounded(px(CARD_R)).bg(look.pal.field_fill().hsla())
+        div().rounded(px(rf_win::dock::panelstyle::now().radius(CARD_R, 48.0))).bg(look.pal.field_fill().hsla())
     }
 
     /// One tile. Its round button is the radio's switch when the tile has a radio (`radio`), else only the tile's picture; the tile
@@ -1380,7 +1380,7 @@ impl CcView {
             .px(px(10.))
             .gap(px(10.))
             .items_center()
-            .rounded(px(CARD_R))
+            .rounded(px(rf_win::dock::panelstyle::now().radius(CARD_R, cc_model::TILE_H)))
             .border_2()
             .border_color(if open { ring } else { transparent_black() })
             .bg(look.pal.field_fill().hsla())
@@ -1459,12 +1459,14 @@ impl CcView {
         let media = self.media.as_ref()?;
         let s = media.session.as_ref()?;
         let (app, title, artist) = cc_model::media_lines(s, words);
-        let secondary = look.pal.text_secondary().hsla();
+        // (over a big cover the words are white: the picture is dark under them)
+        let cover = rf_win::dock::panelstyle::now().cover;
+        let (ink, secondary) = if cover { (gpui_kit::white(), gpui_kit::white().opacity(0.78)) } else { (look.pal.text().hsla(), look.pal.text_secondary().hsla()) };
         let now = Instant::now();
         // more than one program plays: the first line says which this is, and a click on it turns to the next
         let several = media.sources > 1;
         let source = div().id("cc-source").truncate().text_xs().text_color(secondary).child(cc_model::media_source_line(&app, media.source, media.sources)).when(several, |d| {
-            let (stop, ring, hover) = (self.stop("cc-source", 0, cx), look.accent, look.pal.text().hsla());
+            let (stop, ring, hover) = (self.stop("cc-source", 0, cx), look.accent, ink);
             d.cursor_pointer()
                 .track_focus(&stop)
                 .rounded(px(4.))
@@ -1477,7 +1479,7 @@ impl CcView {
         });
         let time = media.timeline.map(|t| cc_model::media_time(&t, s.playing, now));
         let progress = media.timeline.map(|t| {
-            let (track, fill) = (look.pal.hover_fill().hsla(), look.accent);
+            let (track, fill) = (if cover { gpui_kit::white().opacity(0.3) } else { look.pal.hover_fill().hsla() }, if cover { ink } else { look.accent });
             div()
                 .absolute()
                 .left(px(12.))
@@ -1502,7 +1504,8 @@ impl CcView {
         };
         let button = |id: &'static str, icon: L, on: bool, t: Transport, tip: &'static str, cx: &mut Context<Self>| {
             let (hover, pressed) = (look.pal.hover_fill().hsla(), look.pal.pressed_fill().hsla());
-            let c = if on { look.pal.text().hsla() } else { secondary.opacity(0.45) };
+            let c = if on { ink } else { secondary.opacity(0.45) };
+            let hover = if cover { gpui_kit::white().opacity(0.2) } else { hover };
             let ring = look.accent;
             let focus = self.stop(id, 0, cx);
             div()
@@ -1520,6 +1523,50 @@ impl CcView {
                 .child(Icon::new(icon).size(px(16.)).text_color(c))
                 .when(on, |d| d.on_click(cx.listener(move |this, _, _, _| this.transport(t))))
         };
+        if cover {
+            let round = px(rf_win::dock::panelstyle::now().radius(CARD_R, 48.0));
+            let back = match &self.art {
+                Some((_, img)) => gpui_kit::img(img.clone()).absolute().inset_0().size_full().object_fit(ObjectFit::Cover).rounded(round).into_any_element(),
+                None => div().absolute().inset_0().rounded(round).bg(look.accent.blend(gpui_kit::black().opacity(0.35))).flex().justify_center().pt(px(44.)).child(Icon::new(L::Music).size(px(56.)).text_color(ink.opacity(0.5))).into_any_element(),
+            };
+            let shade = div().absolute().inset_0().rounded(round).bg(linear_gradient(0., linear_color_stop(gpui_kit::black().opacity(0.82), 0.), linear_color_stop(gpui_kit::black().opacity(0.05), 0.85)));
+            return Some(
+                div()
+                    .relative()
+                    .flex_shrink_0()
+                    .h(px(cc_model::COVER_H))
+                    .text_color(ink)
+                    .child(back)
+                    .child(shade)
+                    .children(progress)
+                    .child(
+                        h_flex()
+                            .absolute()
+                            .left(px(14.))
+                            .right(px(10.))
+                            .bottom(px(16.))
+                            .gap(px(8.))
+                            .items_end()
+                            .child(
+                                v_flex()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .gap(px(1.))
+                                    .child(source)
+                                    .child(div().truncate().text_size(px(17.)).line_height(px(22.)).font_weight(FontWeight::SEMIBOLD).child(title))
+                                    .child(h_flex().gap(px(6.)).text_xs().text_color(secondary).child(div().min_w_0().truncate().child(artist)).children(time.map(|t| div().flex_shrink_0().child(t)))),
+                            )
+                            .child(
+                                h_flex()
+                                    .flex_shrink_0()
+                                    .child(button("cc-prev", L::SkipBack, s.can_previous, Transport::Previous, t!("Önceki"), cx))
+                                    .child(button("cc-play", if s.playing { L::Pause } else { L::Play }, s.can_toggle, Transport::PlayPause, if s.playing { t!("Duraklat") } else { t!("Oynat") }, cx))
+                                    .child(button("cc-next", L::SkipForward, s.can_next, Transport::Next, t!("Sonraki"), cx)),
+                            ),
+                    )
+                    .into_any_element(),
+            );
+        }
         Some(
             self.card(look)
                 .relative()
@@ -1588,6 +1635,15 @@ impl CcView {
         let probe = bounds.clone();
         let (b_down, b_drag) = (bounds.clone(), bounds);
         let (track, lane) = crate::liquid::slider_parts(which + 40, group.clone(), &look.theme, width - 2.0 * crate::liquid::SL_BORDER, frac, dragging);
+        // (a full bar: the same places under the pointer, without a thumb)
+        let dress = rf_win::dock::panelstyle::now();
+        let round = if dress.thick { dress.radius(9.0, crate::liquid::SL_BOX_H) } else { 12.0 };
+        let (track, lane) = if dress.thick {
+            let filled = cc_model::slider_fill(frac, width - 2.0 * crate::liquid::SL_BORDER);
+            (div().absolute().inset_0().rounded(px(round)).bg(look.pal.pressed_fill().hsla()).into_any_element(), div().absolute().left_0().top_0().bottom_0().w(px(filled)).rounded(px(round.min(filled / 2.0))).bg(look.accent).into_any_element())
+        } else {
+            (track, lane)
+        };
         let focus = self.stop("cc-slider", which, cx);
         let ring = look.accent;
         div()
@@ -1598,7 +1654,7 @@ impl CcView {
             .h(px(crate::liquid::SL_BOX_H))
             .flex_shrink_0()
             .cursor_pointer()
-            .rounded(px(12.))
+            .rounded(px(round))
             .border_1()
             .border_color(transparent_black())
             .track_focus(&focus)
@@ -2354,8 +2410,9 @@ impl Render for CcView {
             .relative()
             .size_full()
             // (an ordinary panel paints its fill over its whole window; a growing one over the glass's rectangle of the moment)
-            .when(grown.is_none(), |d| d.bg(fill))
+            .when(grown.is_none(), |d| d.bg(fill).rounded(super::grow_view::standing_radius()))
             .children(grown.map(|g| super::grow_view::wash(&g, fill)))
+            .children(super::grow_view::edge(grown.as_ref(), look.accent))
             .children(grown.and_then(|g| super::grow_view::hairline(&g, look.pal)))
             .text_color(look.pal.text().hsla())
             .text_size(px(13.))

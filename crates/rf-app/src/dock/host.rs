@@ -2507,6 +2507,7 @@ fn apply_reloaded(fresh: Option<Settings>, stamp: Option<SystemTime>, cx: &mut A
     let new = Prefs::of(&fresh);
     let start_icon = cx.try_global::<Settings>().is_some_and(|s| s.dock_start_icon != fresh.dock_start_icon);
     let start_shape = cx.try_global::<Settings>().is_some_and(|s| s.start_shape() != fresh.start_shape());
+    let dressed = cx.try_global::<Settings>().is_some_and(|s| s.panel_style() != fresh.panel_style());
     cx.set_global(fresh);
     // the accent the user chose for MoonFiles is the dock's too: its colours are read again when it changed
     if let Some(env) = cx.try_global::<Env>()
@@ -2532,7 +2533,7 @@ fn apply_reloaded(fresh: Option<Settings>, stamp: Option<SystemTime>, cx: &mut A
     let ch = changes(&host.prefs, &new);
     let popup_changed = host.prefs.popup_no_glass != new.popup_no_glass;
     // (no island watches the app's theme: the dock is drawn again when it follows the theme or just stopped)
-    let repaint = host.prefs.app_theme || new.app_theme || host.prefs.drawn != new.drawn || host.prefs.float != new.float || start_icon;
+    let repaint = host.prefs.app_theme || new.app_theme || host.prefs.drawn != new.drawn || host.prefs.float != new.float || start_icon || dressed;
     rf_win::dock::layout::set_radius(new.radius as f32);
     rf_win::dock::layout::set_float(new.float.0 as f32, new.float.1);
     super::look::set_drawn(new.drawn);
@@ -2542,7 +2543,7 @@ fn apply_reloaded(fresh: Option<Settings>, stamp: Option<SystemTime>, cx: &mut A
     super::look::set_popup_no_glass(new.popup_no_glass);
     host.prefs = new.clone();
     let left = host.home().left.clone();
-    if popup_changed || start_shape {
+    if popup_changed || start_shape || dressed {
         // (an open panel keeps the surface it opened with: it opens again with the new one)
         let cause = rf_win::dock::panel::CloseCause::LayoutChanged;
         super::panel::close(cause, cx);
@@ -2623,7 +2624,7 @@ fn apply_reloaded(fresh: Option<Settings>, stamp: Option<SystemTime>, cx: &mut A
             resync_glass_of(id, cx);
         }
     }
-    if ch.status {
+    if ch.status || dressed {
         // the right island's own buttons have another order, or one was hidden or shown: its width and its picture follow
         for right in right_islands(cx) {
             right.update(cx, |v, cx| v.drives_changed(cx));
@@ -3075,6 +3076,7 @@ pub fn run(messages: Option<UnboundedReceiver<String>>, cx: &mut App) {
                     }
                     Command::Reload => cx.update(reload),
                     Command::ToggleStart => cx.update(|cx| {
+                        super::panel::asked_from_outside();
                         if !super::toggle_start(cx) {
                             rf_win::dock::triggers::start_menu();
                         }

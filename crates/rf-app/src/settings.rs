@@ -1808,6 +1808,27 @@ pub struct Settings {
     pub dock_start_names: bool,
     pub dock_start_band: bool,
     pub dock_start_plates: bool,
+    /// How the Start panel's home page is made up (`startpage::Layout`: pins, list left, list right, only the list, all as tiles), where
+    /// the user's folders stand (`startpage::Places`: nowhere, small buttons, a column) and whether the sections say their names.
+    pub dock_start_layout: u8,
+    pub dock_start_places: u8,
+    pub dock_start_headings: bool,
+    /// How the dock's panels are dressed (`rf_win::dock::panelstyle`): the corner (255: the dock's own), the form of what is pressed in
+    /// them (soft, square, round), cards under the sections, a line of the accent round the panel, full sliders, the song's big cover,
+    /// the close calendar and its bar of weekdays, the plate behind the dock's icons (none, soft, round, slot), the tray panel's row,
+    /// the clock on one line and on a plate of the accent.
+    pub dock_panel_corner: u8,
+    pub dock_panel_form: u8,
+    pub dock_panel_cards: bool,
+    pub dock_panel_edge: bool,
+    pub dock_slider_thick: bool,
+    pub dock_media_cover: bool,
+    pub dock_cal_dense: bool,
+    pub dock_cal_bar: bool,
+    pub dock_icon_plate: u8,
+    pub dock_tray_cols: u8,
+    pub dock_clock_line: bool,
+    pub dock_clock_plate: bool,
     /// Place the dock on the bottom or right edge.
     pub dock_position: DockPosition,
     /// The city the dock's weather is for. Empty: no weather and no network request.
@@ -2498,6 +2519,21 @@ impl Default for Settings {
             dock_start_names: true,
             dock_start_band: true,
             dock_start_plates: false,
+            dock_start_layout: 0,
+            dock_start_places: 0,
+            dock_start_headings: true,
+            dock_panel_corner: rf_win::dock::panelstyle::CORNER_DOCK,
+            dock_panel_form: 0,
+            dock_panel_cards: false,
+            dock_panel_edge: false,
+            dock_slider_thick: false,
+            dock_media_cover: false,
+            dock_cal_dense: false,
+            dock_cal_bar: false,
+            dock_icon_plate: 0,
+            dock_tray_cols: rf_win::dock::panelstyle::TRAY_COLS,
+            dock_clock_line: false,
+            dock_clock_plate: false,
             dock_position: DockPosition::Bottom,
             dock_weather_city: String::new(),
             dock_weather_location: false,
@@ -3187,10 +3223,30 @@ impl Settings {
 
     /// The Start panel's shape as chosen.
     pub fn start_shape(&self) -> rf_win::dock::startpage::Shape {
-        rf_win::dock::startpage::Shape { cols: self.dock_start_cols, icons: self.dock_start_icons, names: self.dock_start_names, height: self.dock_start_height, band: self.dock_start_band }
+        use rf_win::dock::startpage as page;
+        page::Shape { cols: self.dock_start_cols, icons: self.dock_start_icons, names: self.dock_start_names, height: self.dock_start_height, band: self.dock_start_band, layout: page::layout_of(self.dock_start_layout), places: page::places_of(self.dock_start_places), headings: self.dock_start_headings }
     }
 
-    /// For \"Import settings\".
+    /// How the dock's panels are dressed, as chosen.
+    pub fn panel_style(&self) -> rf_win::dock::panelstyle::PanelStyle {
+        use rf_win::dock::panelstyle as ps;
+        ps::PanelStyle {
+            corner: self.dock_panel_corner,
+            form: ps::form_of(self.dock_panel_form),
+            cards: self.dock_panel_cards,
+            edge: self.dock_panel_edge,
+            thick: self.dock_slider_thick,
+            cover: self.dock_media_cover,
+            dense: self.dock_cal_dense,
+            week_bar: self.dock_cal_bar,
+            plate: ps::plate_kind(self.dock_icon_plate),
+            tray_cols: self.dock_tray_cols,
+            clock_line: self.dock_clock_line,
+            clock_plate: self.dock_clock_plate,
+        }
+    }
+
+    /// For "Import settings".
     pub fn parse_lenient_pub(text: &str) -> Result<Settings, toml::de::Error> {
         Self::parse_lenient(text)
     }
@@ -3202,6 +3258,7 @@ impl Settings {
         crate::foolmoon_bridge::wear_glass();
         rf_win::dock::layout::set_float(self.dock_float as f32, self.dock_handle);
         rf_win::dock::startpage::set_shape(self.start_shape());
+        rf_win::dock::panelstyle::set(self.panel_style());
         rf_win::dock::preview::set_size(self.dock_preview_size.max(1) as f32 / 100.0);
         rf_win::dock::fullscreen::set_ignored_apps(&self.dock_fullscreen_ignored_apps);
         sync_name_index(self.name_index, &self.index_excluded, self.index_hard_drives, &self.index_drives, &self.index_clouds);

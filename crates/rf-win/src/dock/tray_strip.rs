@@ -303,6 +303,11 @@ pub const OVF_ICON: f32 = 20.0;
 pub const OVF_PAD: f32 = 8.0;
 /// Most cells in a row.
 pub const OVF_COLS: usize = 6;
+
+/// The most in a row now, as the settings have it.
+fn ovf_cols() -> usize {
+    usize::from(super::panelstyle::now().tray_cols)
+}
 /// The panel's width when nothing is in it (the text inside is wrapped to fit, see [`ovf_empty`]).
 pub const OVF_EMPTY_W: f32 = 232.0;
 /// The height of the empty panel for the old one-line text; the real height now comes from [`ovf_empty`].
@@ -439,7 +444,7 @@ pub fn ovf_grid(count: usize, limits: OvfLimits) -> OvfGrid {
     let (base_rows, base_cols) = if fixed > 0 {
         (count.div_ceil(fixed), fixed)
     } else {
-        let rows = count.div_ceil(OVF_COLS);
+        let rows = count.div_ceil(ovf_cols());
         (rows, count.div_ceil(rows))
     };
     if base_rows <= max_rows && base_cols <= max_cols {

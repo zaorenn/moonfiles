@@ -290,7 +290,9 @@ pub fn set_frameless(hwnd: isize, on: bool) {
         return;
     }
     let h = HWND(hwnd as *mut _);
-    let corners = if on { DWMWCP_DONOTROUND } else { DWMWCP_ROUND };
+    // (an ordinary panel's corner is the system's: round, or not at all where the user chose square ones)
+    let square = super::panelstyle::now().panel_corner().is_some_and(|c| c < 4.0);
+    let corners = if on || square { DWMWCP_DONOTROUND } else { DWMWCP_ROUND };
     let border: u32 = if on { DWMWA_COLOR_NONE } else { DWMWA_COLOR_DEFAULT };
     unsafe {
         let _ = DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, &corners as *const _ as _, size_of_val(&corners) as u32);
@@ -308,6 +310,18 @@ pub fn clear_region(hwnd: isize) {
     }
     unsafe {
         SetWindowRgn(HWND(hwnd as *mut _), None, false);
+    }
+}
+
+/// Dresses a panel that does not grow, `w` x `h` device px: with a `corner` of its own (device px) the window is cut to it, without one
+/// the system rounds it. Call it from outside any update of the app, before the window is shown and after its size changed.
+pub fn dress_standing(hwnd: isize, corner: Option<f32>, w: i32, h: i32) {
+    set_frameless(hwnd, corner.is_some());
+    match corner {
+        Some(c) => {
+            super::hit::set_region(hwnd, &super::hit::parts([0.0, 0.0, w as f32, h as f32], c, &[], w, h));
+        }
+        None => clear_region(hwnd),
     }
 }
 

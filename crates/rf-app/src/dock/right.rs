@@ -1114,6 +1114,12 @@ impl Render for RightIsland {
         } else {
             (plan::CLOCK_H, vec![])
         };
+        let dress = rf_win::dock::panelstyle::now();
+        // (on a plate of the accent the words are the accent's own)
+        let own = super::panel_parts::Look::of(pal);
+        let (accent, on_accent) = (own.accent, own.on_accent);
+        let clock_date = if dress.clock_plate { on_accent.opacity(0.85) } else { pal.text_secondary().hsla() };
+        let line = dress.clock_line;
         let clock = v_flex()
             .id("dock-clock")
             // (the gap after the separator that follows the buttons; without buttons there is no separator)
@@ -1121,18 +1127,28 @@ impl Render for RightIsland {
             .when(vertical, |d| d.mt(px(if buttons.is_empty() { 0.0 } else { plan::RIGHT_SEP_GAP } * k)).w_full())
             .h(px(clock_h * k))
             .px(px(plan::CLOCK_PAD / 2.0 * k))
-            .when(!vertical, |d| d.items_end()).when(vertical, |d| d.items_center())
+            .when(!vertical && !dress.clock_plate && !line, |d| d.items_end()).when(vertical || dress.clock_plate || line, |d| d.items_center())
             .justify_center()
-            .rounded(px(8. * k))
+            .rounded(px(dress.radius(8.0, plan::CLOCK_H) * k))
             .cursor_pointer()
-            .hover(move |s| s.bg(hover))
-            .active(move |s| s.bg(pressed))
+            .when(!dress.clock_plate, |d| d.hover(move |s| s.bg(hover)).active(move |s| s.bg(pressed)))
+            .when(dress.clock_plate, |d| d.bg(accent).text_color(on_accent).hover(|s| s.opacity(0.88)))
             .children(clock_lines)
-            .when(!vertical, |d| {
+            .when(!vertical && line, |d| {
+                d.child(
+                    h_flex()
+                        .gap(px(plan::CLOCK_LINE_GAP * k))
+                        .items_baseline()
+                        .whitespace_nowrap()
+                        .child(div().text_size(px(plan::CLOCK_TIME_SIZE * k)).line_height(px(plan::CLOCK_TIME_LINE * k)).font_weight(gpui::FontWeight::SEMIBOLD).child(self.lines.time.clone()))
+                        .child(div().text_size(px(plan::CLOCK_DATE_SIZE * k)).line_height(px(plan::CLOCK_DATE_LINE * k)).text_color(clock_date).child(self.lines.date.clone())),
+                )
+            })
+            .when(!vertical && !line, |d| {
                 // (beside line drawings the hour is the word that carries: a thin one is lost among them)
                 let weight = if super::look::icon_style() == crate::settings::DockIconStyle::Own { gpui::FontWeight::NORMAL } else { gpui::FontWeight::BOLD };
                 d.child(div().text_size(px(plan::CLOCK_TIME_SIZE * k)).line_height(px(plan::CLOCK_TIME_LINE * k)).font_weight(weight).child(self.lines.time.clone()))
-                    .child(div().text_size(px(plan::CLOCK_DATE_SIZE * k)).line_height(px(plan::CLOCK_DATE_LINE * k)).text_color(pal.text_secondary().hsla()).child(self.lines.date.clone()))
+                    .child(div().text_size(px(plan::CLOCK_DATE_SIZE * k)).line_height(px(plan::CLOCK_DATE_LINE * k)).text_color(clock_date).child(self.lines.date.clone()))
             })
             .on_hover(cx.listener(|me, on: &bool, _, cx| me.own_hover(OwnTip::Clock, *on, cx)))
             .on_mouse_down(MouseButton::Left, |_, _, cx| super::tray_tip::press(cx))

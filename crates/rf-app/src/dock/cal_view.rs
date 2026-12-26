@@ -40,11 +40,13 @@ use crate::t;
 pub const WIDTH: f32 = 340.0;
 const PAD: f32 = 16.0;
 const CELL_W: f32 = (WIDTH - 2.0 * PAD) / 7.0;
-const CELL_H: f32 = 36.0;
+const CELL_ROOMY: f32 = 36.0;
+const CELL_DENSE: f32 = 28.0;
 const DATE_H: f32 = 28.0;
 const NAV_H: f32 = 36.0;
 const HEAD_H: f32 = 24.0;
-const TIME_H: f32 = 52.0;
+const TIME_ROOMY: f32 = 52.0;
+const TIME_DENSE: f32 = 40.0;
 const LINK_H: f32 = 40.0;
 const GAP: f32 = 8.0;
 /// A line of one of Windows' additional clocks, under the time.
@@ -54,12 +56,21 @@ const AGENDA_LINES: usize = 3;
 const AGENDA_LINE_H: f32 = 22.0;
 const AGENDA_H: f32 = AGENDA_LINES as f32 * AGENDA_LINE_H + AGENDA_LINE_H;
 
+/// A day's height, and the time's; the close calendar has no link under them.
+fn cell_h() -> f32 {
+    if rf_win::dock::panelstyle::now().dense { CELL_DENSE } else { CELL_ROOMY }
+}
+
+fn time_h() -> f32 {
+    if rf_win::dock::panelstyle::now().dense { TIME_DENSE } else { TIME_ROOMY }
+}
+
 /// The panel's height, logical px: the same whatever the month, as the grid always has six rows; a line more for each of Windows'
 /// additional clocks that is on (issue 767).
 pub fn height() -> f32 {
     let others = clock::other_clocks().len() as f32;
     let agenda = if super::cal_feed::has_feed() { AGENDA_H + GAP } else { 0.0 };
-    2.0 * PAD + DATE_H + NAV_H + HEAD_H + 6.0 * CELL_H + TIME_H + LINK_H + 4.0 * GAP + others * OTHER_H + agenda
+    2.0 * PAD + DATE_H + NAV_H + HEAD_H + 6.0 * cell_h() + time_h() + if rf_win::dock::panelstyle::now().dense { 3.0 * GAP } else { LINK_H + 4.0 * GAP } + others * OTHER_H + agenda
 }
 
 pub fn size() -> (f32, f32) {
@@ -215,7 +226,7 @@ impl CalView {
             // an island growing into this panel: its glass is a shape in the window that the growth moves (grow_host.rs)
             self.popup = Some(match super::grow_host::shape_for_attach(super::panel::CALENDAR, cx) {
                 Some((shape, radius)) => PopupGlass::start_dock_panel_shaped(self.hwnd, dark, shape, radius),
-                None => PopupGlass::start_dock_panel(self.hwnd, dark),
+                None => PopupGlass::start_dock_standing(self.hwnd, dark, window.scale_factor()),
             });
             self._watch = Some(glass_watch::watch(cx, |this: &mut Self| this.popup.as_mut()));
         }
@@ -362,11 +373,15 @@ impl CalView {
     fn render_grid(&self, look: &Look, lang: Lang, cx: &mut Context<Self>) -> AnyElement {
         let secondary = look.pal.text_secondary().hsla();
         let hover = look.pal.hover_fill().hsla();
-        let mut heads = h_flex().h(px(HEAD_H)).flex_shrink_0();
+        let dress = rf_win::dock::panelstyle::now();
+        let day_h = cell_h();
+        let mark = day_h - if dress.dense { 2.0 } else { 4.0 };
+        let secondary_head = if dress.week_bar { look.on_accent } else { secondary };
+        let mut heads = h_flex().h(px(HEAD_H)).flex_shrink_0().when(dress.week_bar, |d| d.bg(look.accent).rounded(px(dress.radius(6.0, HEAD_H))));
         for wd in calendar::column_weekdays(self.first_dow) {
-            heads = heads.child(div().w(px(CELL_W)).flex().items_center().justify_center().text_xs().text_color(secondary).child(calendar::day_short(wd, lang)));
+            heads = heads.child(div().w(px(CELL_W)).flex().items_center().justify_center().text_xs().text_color(secondary_head).when(dress.week_bar, |d| d.font_weight(FontWeight::SEMIBOLD)).child(calendar::day_short(wd, lang)));
         }
-        let mut rows = v_flex().flex_shrink_0().child(heads);
+        let mut rows = v_flex().relative().flex_shrink_0().children(super::grow_view::card(look.pal, 8.0, if dress.dense { 3.0 } else { 4.0 })).child(heads);
         let grid = self.model.grid(self.first_dow);
         // the days of the grid that have an event: a dot under the number
         let marked: std::collections::HashSet<Date> = match (grid.first().and_then(|r| r.first()), grid.last().and_then(|r| r.last())) {
@@ -377,7 +392,7 @@ impl CalView {
             _ => Default::default(),
         };
         for (r, row) in grid.iter().enumerate() {
-            let mut line = h_flex().h(px(CELL_H)).flex_shrink_0();
+            let mut line = h_flex().h(px(day_h)).flex_shrink_0();
             for (c, cell) in row.iter().enumerate() {
                 let date = cell.date;
                 let chosen = date == self.model.chosen && !cell.today;
@@ -395,18 +410,18 @@ impl CalView {
                     div()
                         .id(("cal-day", r * 7 + c))
                         .w(px(CELL_W))
-                        .h(px(CELL_H))
+                        .h(px(day_h))
                         .flex()
                         .items_center()
                         .justify_center()
                         .cursor_pointer()
                         .child(
                             div()
-                                .size(px(CELL_H - 4.0))
+                                .size(px(mark))
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .rounded_full()
+                                .rounded(px(dress.button_radius(mark)))
                                 .border_2()
                                 .border_color(if chosen { ring } else { transparent_black() })
                                 .text_size(px(13.))
@@ -480,7 +495,7 @@ impl CalView {
             .px(px(10.))
             .gap(px(8.))
             .items_center()
-            .rounded(px(10.))
+            .rounded(px(rf_win::dock::panelstyle::now().radius(10.0, LINK_H)))
             .border_2()
             .border_color(transparent_black())
             .bg(look.pal.field_fill().hsla())
@@ -529,7 +544,7 @@ impl Render for CalView {
             .children(self.render_agenda(&look))
             .child(
                 div()
-                    .h(px(TIME_H))
+                    .h(px(time_h()))
                     .flex_shrink_0()
                     .flex()
                     .items_center()
@@ -540,13 +555,14 @@ impl Render for CalView {
                     .child(self.time_text()),
             )
             .children(self.render_others(&look))
-            .child(self.render_link(&look, cx));
+            .children((!rf_win::dock::panelstyle::now().dense).then(|| self.render_link(&look, cx)));
         div()
             .id("calendar-panel")
             .relative()
             .size_full()
-            .when(grown.is_none(), |d| d.bg(fill))
+            .when(grown.is_none(), |d| d.bg(fill).rounded(super::grow_view::standing_radius()))
             .children(grown.map(|g| super::grow_view::wash(&g, fill)))
+            .children(super::grow_view::edge(grown.as_ref(), look.accent))
             .children(grown.and_then(|g| super::grow_view::hairline(&g, look.pal)))
             .text_color(look.pal.text().hsla())
             .text_size(px(13.))

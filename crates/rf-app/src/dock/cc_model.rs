@@ -23,6 +23,12 @@ pub const PAD: f32 = 12.0;
 pub const GAP: f32 = 10.0;
 pub const TILE_H: f32 = 64.0;
 pub const MEDIA_H: f32 = 88.0;
+/// The same with the cover as wide as the panel.
+pub const COVER_H: f32 = 204.0;
+
+pub fn media_h() -> f32 {
+    if rf_win::dock::panelstyle::now().cover { COVER_H } else { MEDIA_H }
+}
 pub const SOUND_H: f32 = 72.0;
 pub const BRIGHTNESS_H: f32 = 72.0;
 pub const BOTTOM_H: f32 = 36.0;
@@ -275,7 +281,7 @@ pub fn section_height(s: &Section) -> f32 {
     match s {
         Section::InUse => IN_USE_H,
         Section::Tiles(rows) => *rows as f32 * TILE_H + rows.saturating_sub(1) as f32 * GAP,
-        Section::Media => MEDIA_H,
+        Section::Media => media_h(),
         Section::Detail(_, h) => *h,
         Section::Sound => SOUND_H,
         Section::Brightness(_) => BRIGHTNESS_H,
@@ -1025,6 +1031,13 @@ pub fn slider_fraction_at(x: f32, left: f32, width: f32) -> f32 {
     ((x - left - thumb / 2.0) / run).clamp(0.0, 1.0)
 }
 
+/// How much of a full slider `width` wide is filled at this value: up to where the pointer that set it stands.
+pub fn slider_fill(frac: f32, width: f32) -> f32 {
+    let thumb = crate::liquid::SL_REST_W;
+    let f = frac.clamp(0.0, 1.0);
+    if f <= 0.0 { 0.0 } else if f >= 1.0 { width } else { thumb / 2.0 + f * (width - thumb).max(1.0) }
+}
+
 /// What a keyboard or wheel step on the volume slider should do about the preview chime, given how many ms ago the last one played:
 /// `None` means play right away; `Some(wait_ms)` means wait `wait_ms` before playing a single trailing chime so rapid steps do not
 /// stutter over each other and the final volume is still heard.
@@ -1299,6 +1312,14 @@ mod tests {
         for (key, english) in keys.iter().zip(["Connected · voice, music", "Connected · voice", "Connected · music", "Connected"]) {
             assert!(crate::i18n_en::EN.iter().any(|(tr, en)| tr == key && *en == english), "{key}");
         }
+    }
+
+    #[test]
+    fn a_full_slider_is_filled_to_where_the_pointer_set_it() {
+        for x in [20.0, 100.0, 180.0] {
+            assert!((super::slider_fill(super::slider_fraction_at(x, 0.0, 200.0), 200.0) - x).abs() < 0.01, "{x}");
+        }
+        assert_eq!((super::slider_fill(0.0, 200.0), super::slider_fill(1.0, 200.0)), (0.0, 200.0));
     }
 
     #[test]

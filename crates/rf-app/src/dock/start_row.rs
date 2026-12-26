@@ -71,7 +71,7 @@ impl StartView {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(px(radius))
+            .rounded(px(rf_win::dock::panelstyle::now().radius(radius, side)))
             // (room for the keyboard ring, which is the border's colour)
             .border_2()
             .border_color(transparent_black())
@@ -85,6 +85,64 @@ impl StartView {
             .child(Icon::new(icon).size(px(icon_size)).text_color(pal.text().hsla()))
     }
 
+    /// The small buttons before the gear: every app (when the page says no names, so that it has no button of its own for them) and the
+    /// user's folders, where they are wanted there.
+    pub(super) fn row_extras(&self, side: f32, icon: f32, radius: f32, pal: Palette, theme: ThemePalette, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let shape = page::shape();
+        let mut out = Vec::new();
+        if shape.places == page::Places::Row {
+            // (a panel that is only a list has room for the first four)
+            let few = if shape.panel_w() < 420.0 { 4 } else { PLACES.len() };
+            for (i, k) in PLACES.into_iter().enumerate().take(few) {
+                let (hover, pressed) = (pal.hover_fill().hsla(), pal.pressed_fill().hsla());
+                let tip = crate::i18n::td(k.title());
+                out.push(
+                    div()
+                        .id(("start-place", i))
+                        .size(px(side))
+                        .flex_shrink_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(radius))
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(hover))
+                        .active(move |s| s.bg(pressed))
+                        .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(w, cx))
+                        .child(Icon::new(crate::places::known_icon(k)).size(px(icon)).text_color(pal.text().hsla()))
+                        .on_click(cx.listener(move |this, _, _, cx| this.open_place(k, cx)))
+                        .into_any_element(),
+                );
+            }
+        }
+        if self.all_in_row() {
+            let focus = self.page_focus.clone();
+            out.push(
+                self.row_button("start-all-row", L::LayoutGrid, false, &focus, t!("Tüm uygulamalar"), side, icon, radius, pal, theme)
+                    .on_click(cx.listener(|this, _, window, cx| this.set_page(Page::All, window, cx)))
+                    .into_any_element(),
+            );
+        }
+        out
+    }
+
+    /// The button for every app stands beside the gear.
+    pub(super) fn all_in_row(&self) -> bool {
+        let shape = page::shape();
+        !shape.headings && shape.layout == page::Layout::Pins && !self.overview && self.page == Page::Home && self.apps_ready && self.query.trim().is_empty()
+    }
+
+    /// One of the user's folders, in the way folders open.
+    pub(super) fn open_place(&mut self, k: rf_win::known::KnownFolder, cx: &mut Context<Self>) {
+        if !self.live() {
+            return;
+        }
+        if let Some(path) = k.path() {
+            Self::open_in_shell(path);
+            self.finish(cx);
+        }
+    }
+
     /// The header at the top of the grown panel: the account at the left, the gear and the power button at the right, all centred above
     /// the hairline that is the header's last pixel row. `opacity` is the panel's content opacity.
     pub(super) fn render_grown_head(&mut self, head: Head, opacity: f32, pal: Palette, theme: ThemePalette, cx: &mut Context<Self>) -> AnyElement {
@@ -96,6 +154,7 @@ impl StartView {
         let power = self
             .row_button("start-power", L::Power, power_on, &power_focus, t!("Güç"), head.button, head.icon, head.button_radius, pal, theme)
             .on_click(cx.listener(|this, _, _, cx| this.toggle_power(cx)));
+        let extras = self.row_extras(head.button, head.icon, head.button_radius, pal, theme, cx);
         div()
             .id("start-head")
             .relative()
@@ -114,6 +173,7 @@ impl StartView {
                     .gap(px(head.buttons_gap))
                     .items_center()
                     .child(self.account(head.avatar, head.name_text, head.name_gap, pal))
+                    .children(extras)
                     .child(gear)
                     .child(power),
             )

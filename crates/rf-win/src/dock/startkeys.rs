@@ -79,6 +79,29 @@ pub fn list_step(field: FieldAt, cur: Option<Cursor>, mv: Move, apps: usize, nea
     }
 }
 
+/// The cursor on a page of tiles that holds every app, `cols` to a row. `nearest` as in [`list_step`]. A step past the first or the
+/// last row leads to the field when the field is on that side, and stays otherwise.
+pub fn tiles_step(field: FieldAt, cur: Option<usize>, mv: Move, apps: usize, cols: usize, nearest: Option<usize>) -> Option<usize> {
+    let (cols, last) = (cols.max(1), apps.checked_sub(1)?);
+    let Some(i) = cur.map(|i| i.min(last)) else {
+        return match (field, mv) {
+            (FieldAt::Bottom, Move::Up | Move::PageUp) => nearest.map(|j| j.min(last)),
+            (FieldAt::Top, Move::Up | Move::PageUp) | (_, Move::Left) => None,
+            _ => Some(0),
+        };
+    };
+    match mv {
+        Move::Left => Some(i.saturating_sub(1)),
+        Move::Right => Some((i + 1).min(last)),
+        Move::Up if i < cols => (field == FieldAt::Bottom).then_some(i),
+        Move::Up => Some(i - cols),
+        Move::Down if i / cols == last / cols => (field == FieldAt::Top).then_some(i),
+        Move::Down => Some((i + cols).min(last)),
+        Move::PageUp => Some(if i >= 3 * cols { i - 3 * cols } else { i % cols }),
+        Move::PageDown => Some((i + 3 * cols).min(last)),
+    }
+}
+
 /// The result list's selection after an up or down arrow: wraps at both ends, whatever the field's place.
 pub fn results_step(selected: usize, up: bool, n: usize) -> usize {
     startlist::step_results(selected, up, n)
@@ -102,6 +125,20 @@ mod tests {
     use super::*;
 
     const PER_PAGE: usize = 18;
+
+    #[test]
+    fn the_page_of_tiles_is_walked_by_rows_and_left_towards_the_field() {
+        use FieldAt::{Bottom, Top};
+        let go = |f, cur, mv| tiles_step(f, cur, mv, 20, 6, Some(14));
+        assert_eq!((go(Top, None, Move::Down), go(Bottom, None, Move::Up)), (Some(0), Some(14)));
+        assert_eq!((go(Top, None, Move::Up), go(Top, None, Move::Left)), (None, None));
+        assert_eq!((go(Top, Some(3), Move::Up), go(Bottom, Some(3), Move::Up)), (None, Some(3)));
+        assert_eq!((go(Top, Some(3), Move::Down), go(Top, Some(16), Move::Down)), (Some(9), Some(19)), "a short last row is reached at its end");
+        assert_eq!((go(Top, Some(19), Move::Down), go(Bottom, Some(19), Move::Down)), (Some(19), None));
+        assert_eq!((go(Top, Some(0), Move::Left), go(Top, Some(19), Move::Right)), (Some(0), Some(19)));
+        assert_eq!((go(Top, Some(2), Move::PageDown), go(Top, Some(19), Move::PageUp), go(Top, Some(8), Move::PageUp)), (Some(19), Some(1), Some(2)));
+        assert_eq!(tiles_step(Top, Some(4), Move::Down, 0, 6, None), None, "no apps, no cursor");
+    }
 
     #[test]
     fn with_the_field_on_top_nothing_changes() {

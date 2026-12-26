@@ -92,12 +92,15 @@ impl StartView {
         self.band.picture.clone()
     }
 
-    pub(super) fn render_band(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let w = page::shape().panel_w() - 2.0 * page::SIDE_PAD;
+    /// `w`: how wide the page is.
+    pub(super) fn render_band(&mut self, w: f32, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let picture = self.band_picture(w, window.scale_factor(), cx);
         let white: Hsla = gpui_kit::rgb(WORDS).into();
         let hello: SharedString = if self.user.is_empty() { greeting(self.band.hour).into() } else { format!("{}, {}", greeting(self.band.hour), self.user.split_whitespace().next().unwrap_or_default()).into() };
-        let radius = px(rf_win::dock::layout::radius().clamp(6.0, 18.0));
+        let dress = rf_win::dock::panelstyle::now();
+        let radius = px(dress.panel_corner().unwrap_or_else(rf_win::dock::layout::radius).clamp(2.0, 18.0));
+        // (a panel that is only a list is narrow)
+        let (big, small) = if w < 420.0 { (30.0, 18.0) } else { (46.0, 24.0) };
         div()
             .relative()
             .flex_shrink_0()
@@ -121,10 +124,10 @@ impl StartView {
                         v_flex()
                             .flex_1()
                             .min_w_0()
-                            .child(div().text_size(px(24.)).line_height(px(28.)).font_weight(FontWeight::SEMIBOLD).truncate().child(hello))
+                            .child(div().text_size(px(small)).line_height(px(small + 4.0)).font_weight(FontWeight::SEMIBOLD).truncate().child(hello))
                             .child(div().font_family(crate::brand::BODY).text_size(px(13.)).line_height(px(18.)).text_color(white.opacity(0.78)).truncate().child(self.band.day.clone())),
                     )
-                    .child(div().flex_shrink_0().text_size(px(46.)).line_height(px(46.)).font_weight(FontWeight::SEMIBOLD).child(self.band.time.clone())),
+                    .child(div().flex_shrink_0().text_size(px(big)).line_height(px(big)).font_weight(FontWeight::SEMIBOLD).child(self.band.time.clone())),
             )
             .into_any_element()
     }

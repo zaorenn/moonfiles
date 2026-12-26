@@ -74,7 +74,7 @@ impl StartView {
             .items_center()
             .pt(px(12.))
             .gap(px(6.))
-            .rounded(px(8.))
+            .rounded(px(tile_radius()))
             .cursor_pointer()
             .children(self.tile_plate(pal))
             .when(selected, |d| d.bg(sel_fill).child(theme::selection_pill(&theme)))

@@ -194,6 +194,14 @@ impl PopupGlass {
         Self::flat_or(hwnd, || Self::start_panel(hwnd, dark))
     }
 
+    /// [`start_dock_panel`](Self::start_dock_panel) for a panel that stands by itself: with a corner of its own its glass is cut to it
+    /// (`rf_win::dock::grow::dress_standing` cuts the window).
+    pub fn start_dock_standing(hwnd: isize, dark: bool, scale: f32) -> PopupGlass {
+        let Some(corner) = rf_win::dock::panelstyle::now().standing_corner() else { return Self::start_dock_panel(hwnd, dark) };
+        let opts = rf_win::glass::GlassOptions { dark, radius_px: Some(corner * scale), cut_corners: true, shape: None, shadow: None };
+        Self::flat_or(hwnd, || Self::start_with_options(hwnd, dark, true, Some(opts)))
+    }
+
     /// [`start_panel_thin_rim`](Self::start_panel_thin_rim) for a popup of the dock, see [`start_dock_panel`](Self::start_dock_panel).
     pub fn start_dock_panel_thin_rim(hwnd: isize, dark: bool, rim_cap: f32) -> PopupGlass {
         Self::flat_or(hwnd, || Self::start_panel_thin_rim(hwnd, dark, rim_cap))

@@ -224,7 +224,7 @@ impl NotifView {
             // an island growing into this panel: its glass is a shape in the window that the growth moves (grow_host.rs)
             self.popup = Some(match super::grow_host::shape_for_attach(super::panel::NOTIFICATIONS, cx) {
                 Some((shape, radius)) => PopupGlass::start_dock_panel_shaped(self.hwnd, dark, shape, radius),
-                None => PopupGlass::start_dock_panel(self.hwnd, dark),
+                None => PopupGlass::start_dock_standing(self.hwnd, dark, window.scale_factor()),
             });
             self._watch = Some(glass_watch::watch(cx, |this: &mut Self| this.popup.as_mut()));
         }
@@ -534,7 +534,7 @@ impl NotifView {
             .py(px(8.))
             .gap(px(8.))
             .items_start()
-            .rounded(px(10.))
+            .rounded(px(rf_win::dock::panelstyle::now().radius(10.0, 40.0)))
             .border_2()
             .border_color(if selected { ring } else { transparent_black() })
             .bg(look.pal.field_fill().hsla())
@@ -732,8 +732,9 @@ impl Render for NotifView {
             .id("notifications-panel")
             .relative()
             .size_full()
-            .when(grown.is_none(), |d| d.bg(fill))
+            .when(grown.is_none(), |d| d.bg(fill).rounded(super::grow_view::standing_radius()))
             .children(grown.map(|g| super::grow_view::wash(&g, fill)))
+            .children(super::grow_view::edge(grown.as_ref(), look.accent))
             .children(grown.and_then(|g| super::grow_view::hairline(&g, look.pal)))
             .text_color(look.pal.text().hsla())
             .text_size(px(13.))

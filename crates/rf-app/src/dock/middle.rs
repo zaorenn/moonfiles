@@ -1859,18 +1859,21 @@ impl Render for MiddleIsland {
                 DockItem::App(_) | DockItem::Place(_) => {
                     // The picture kept at the size nearest above the one this icon is drawn at in this frame (device px: its width in
                     // dock units times the unit), so it is reduced by a quarter at most - and not at all at rest and at the peak.
-                    let drawn_px = w * scale;
+                    let drawn_px = w * rf_win::dock::panelstyle::now().plate_of().map_or(1.0, |(share, _)| share) * scale;
                     let shown = self.icon_srcs.get(ix).and_then(|k| k.as_ref()).and_then(|(key, _)| self.levels.get(key).map(|l| l.pick(drawn_px).clone()).or_else(|| self.icons.get(key)));
                     // (the icon's own shadow layer, under it: only on the dock's own sets, and only while the glass is light)
-                    let under = shadow_o.zip(self.icon_srcs.get(ix).and_then(|k| k.as_ref())).and_then(|(o, (key, _))| Some((self.levels.get(key)?.shadow(drawn_px)?, o)));
+                    let under = shadow_o.filter(|_| rf_win::dock::panelstyle::now().plate_of().is_none()).zip(self.icon_srcs.get(ix).and_then(|k| k.as_ref())).and_then(|(o, (key, _))| Some((self.levels.get(key)?.shadow(drawn_px)?, o)));
                     // (the chosen style: a line drawing for what has one, grey for the rest)
                     let style = look::icon_style();
                     let grey = style != crate::settings::DockIconStyle::Own;
                     let line = grey.then(|| line_of(item)).flatten();
+                    // (on a plate the picture is smaller, and has no shadow of its own)
+                    let plated = rf_win::dock::panelstyle::now().plate_of();
+                    let iw = w * plated.map_or(1.0, |(share, _)| share);
                     let picture: AnyElement = match shown {
                         _ if line.is_some() => {
                             let ink = look::line_ink(pal, env.accent);
-                            div().size_full().flex().items_center().justify_center().children(line.map(|l| Icon::new(l).size(u(w * 0.62)).text_color(ink))).into_any_element()
+                            div().size_full().flex().items_center().justify_center().children(line.map(|l| Icon::new(l).size(u(if plated.is_some() { iw * 0.9 } else { w * 0.62 })).text_color(ink))).into_any_element()
                         }
                         Some(img) if grey => gpui_kit::img(img).grayscale(true).size_full().into_any_element(),
                         Some(img) => match under {
@@ -1879,14 +1882,30 @@ impl Render for MiddleIsland {
                         },
                         None => div()
                             .size_full()
-                            .rounded(u(w * 0.24))
+                            .rounded(u(iw * 0.24))
                             .bg(pal.placeholder_fill().hsla())
                             .flex()
                             .items_center()
                             .justify_center()
-                            .text_size(u(w * 0.45))
+                            .text_size(u(iw * 0.45))
                             .child(plan::initial(&item_name(item)))
                             .into_any_element(),
+                    };
+                    let picture = match plated {
+                        None => picture,
+                        Some((share, r)) => {
+                            let slot = rf_win::dock::panelstyle::now().plate == rf_win::dock::panelstyle::Plate::Slot;
+                            div()
+                                .size_full()
+                                .rounded(u(w * r))
+                                .bg(super::grow_view::card_fill(pal))
+                                .when(slot, |d| d.border_1().border_color(pal.separator().hsla()))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(div().size(relative(share)).child(picture))
+                                .into_any_element()
+                        }
                     };
                     let (running, in_front) = match item {
                         DockItem::App(a) => (a.running(), a.active),

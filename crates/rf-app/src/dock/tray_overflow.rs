@@ -134,7 +134,7 @@ impl OverflowView {
             // an island growing into this panel: its glass is a shape in the window that the growth moves (grow_host.rs)
             self.popup = Some(match super::grow_host::shape_for_attach(super::panel::OVERFLOW, cx) {
                 Some((shape, radius)) => PopupGlass::start_dock_panel_shaped(self.hwnd, dark, shape, radius),
-                None => PopupGlass::start_dock_panel(self.hwnd, dark),
+                None => PopupGlass::start_dock_standing(self.hwnd, dark, window.scale_factor()),
             });
             self._watch = Some(glass_watch::watch(cx, |this: &mut Self| this.popup.as_mut()));
         }
@@ -235,6 +235,7 @@ impl Render for OverflowView {
                     .children(empty.hint.iter().map(|l| line(l, ts::OVF_HINT_PX, ts::OVF_HINT_LINE, hint_color))),
             );
         }
+        let dress = rf_win::dock::panelstyle::now();
         for k in 0..data.count {
             let [x, y, w, _] = ts::ovf_cell_in(data.total, k, data.limits);
             let cell = div()
@@ -246,7 +247,8 @@ impl Render for OverflowView {
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(px(8.))
+                .rounded(px(dress.radius(8.0, w)))
+                .when(dress.cards, |d| d.bg(super::grow_view::card_fill(look.pal)))
                 .border_2()
                 .border_color(if self.cursor == Some(k) { ring } else { transparent_black() })
                 .cursor_pointer()
@@ -266,8 +268,9 @@ impl Render for OverflowView {
             .id("tray-overflow-panel")
             .relative()
             .size_full()
-            .when(grown.is_none(), |d| d.bg(fill))
+            .when(grown.is_none(), |d| d.bg(fill).rounded(super::grow_view::standing_radius()))
             .children(grown.map(|g| super::grow_view::wash(&g, fill)))
+            .children(super::grow_view::edge(grown.as_ref(), look.accent))
             .children(grown.and_then(|g| super::grow_view::hairline(&g, look.pal)))
             .text_color(look.pal.text().hsla())
             .text_size(px(13.))

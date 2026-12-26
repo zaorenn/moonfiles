@@ -77,7 +77,7 @@ fn read_recs() -> Vec<(Pick, String)> {
 
 /// The name under a tile's picture: up to two centred lines, or none.
 pub(super) fn tile_name(name: String) -> Option<Div> {
-    page::shape().names.then(|| div().relative().w_full().h(px(30.)).px(px(6.)).text_size(px(12.)).line_height(px(15.)).text_center().line_clamp(2).child(name))
+    page::shape().names.then(|| div().relative().w_full().h(px(30.)).px(px(3.)).text_size(px(12.)).line_height(px(15.)).text_center().line_clamp(2).child(name))
 }
 
 fn heading(text: &'static str, color: Hsla) -> Div {
@@ -96,7 +96,7 @@ impl StartView {
     /// Starts reading the recommended entries for this opening (the setting is read now). The entries of the last opening are put away
     /// first: a file that was deleted since must not be shown, not even for the moment the reading takes.
     pub(super) fn load_recs(&mut self, cx: &mut Context<Self>) {
-        self.recs_wanted = !self.overview && cx.global::<Settings>().dock_start_recommended;
+        self.recs_wanted = !self.overview && page::shape().has_pins() && cx.global::<Settings>().dock_start_recommended;
         self.recs.clear();
         self._recs_task = None;
         if !self.recs_wanted {
@@ -151,7 +151,7 @@ impl StartView {
             .px(px(14.))
             .gap_2()
             .items_center()
-            .rounded(px(page::SEARCH_RADIUS))
+            .rounded(px(rf_win::dock::panelstyle::now().button_radius(page::SEARCH_H)))
             .bg(pal.field_fill().hsla())
             .border_1()
             .border_color(pal.separator().hsla())
@@ -208,7 +208,7 @@ impl StartView {
             .items_center()
             .pt(px(12.))
             .gap(px(6.))
-            .rounded(px(8.))
+            .rounded(px(tile_radius()))
             .cursor_pointer()
             .children(self.tile_plate(pal))
             .when(selected, |d| d.bg(sel_fill).child(theme::selection_pill(&theme)))
@@ -232,7 +232,7 @@ impl StartView {
 
     /// The soft card a tile stands on, with \"Tiles on cards\".
     pub(super) fn tile_plate(&self, pal: Palette) -> Option<Div> {
-        self.plates.then(|| div().absolute().inset(px(4.)).rounded(px(10.)).bg(pal.field_fill().hsla()))
+        self.plates.then(|| div().absolute().inset(px(4.)).rounded(px((tile_radius() + 2.0).min(if tile_radius() < 4.0 { 3.0 } else { 40.0 }))).bg(crate::dock::grow_view::card_fill(pal)))
     }
 
     /// Tile `i` of the pinned grid: an app's or a folder's.
@@ -253,9 +253,13 @@ impl StartView {
         let text = pal.text().hsla();
         let (hover, sel_fill) = (pal.hover_fill().hsla(), theme.selection);
 
+        if page::shape().layout == page::Layout::Tiles {
+            return self.render_tiles(pal, theme, window, cx);
+        }
+
         // what the window's height pays for: the grid's rows, the recommended rows (the room of a section that has not been read yet is
         // kept, so that the grid does not grow when it arrives)
-        let pins = self.pin_cells.len();
+        let pins = self.pins_n();
         let for_layout = if !self.recs_wanted {
             0
         } else if self.recs_loaded {
@@ -280,7 +284,10 @@ impl StartView {
         // ---- the pinned grid: one page of it, rows of six tiles
         let range = page::page_range(self.grid_page, layout.per_page, pins);
         let shown: Vec<usize> = range.collect();
-        let mut grid = v_flex().id("pins").relative().w_full().flex_shrink_0().h(px(layout.rows as f32 * page::tile_h())).on_scroll(cx.listener(|this, ev: &ScrollEvent, _, cx| {
+        let page_w = Self::page_width(window, cx);
+        let only_list = shape.layout == page::Layout::List;
+        let main_w = if only_list { (page_w - if shape.places == page::Places::Column { page::PLACES_W + page::PART_GAP } else { 0.0 }).max(shape.main_w()) } else { shape.main_w() };
+        let mut grid = v_flex().id("pins").relative().w(px(main_w)).flex_shrink_0().h(px(layout.rows as f32 * page::tile_h())).on_scroll(cx.listener(|this, ev: &ScrollEvent, _, cx| {
             // (no page is turned under a tile that is held: its slots are those of the page it was picked up from)
             if this.layout.pages < 2 || !this.live() || this.drag_active() {
                 return;
@@ -361,7 +368,7 @@ impl StartView {
 
         // ---- "Önerilenler"
         let recommended = (layout.rec_rows > 0).then(|| {
-            let block = v_flex().w_full().mt(px(page::SECTION_GAP)).h(px(page::HEAD_H + layout.rec_rows as f32 * page::REC_ROW_H)).flex_shrink_0();
+            let block = v_flex().relative().w_full().mt(px(page::SECTION_GAP)).h(px(shape.head_h() + layout.rec_rows as f32 * page::REC_ROW_H)).flex_shrink_0().children(crate::dock::grow_view::card(pal, 10.0, 8.0));
             if !self.recs_loaded {
                 return block.into_any_element();
             }
@@ -387,7 +394,7 @@ impl StartView {
                             .px(px(8.))
                             .gap(px(12.))
                             .items_center()
-                            .rounded(px(8.))
+                            .rounded(px(tile_radius()))
                             .cursor_pointer()
                             .when(selected, |d| d.bg(sel_fill).child(theme::selection_pill(&theme)))
                             .when(!selected, |d| d.hover(move |s| s.bg(hover)))
@@ -420,24 +427,152 @@ impl StartView {
                 }
                 col = col.child(line);
             }
-            block.child(div().h(px(page::HEAD_H)).flex().items_center().child(heading(t!("Önerilenler"), text))).child(col).into_any_element()
+            block.children(shape.headings.then(|| div().h(px(page::HEAD_H)).flex().items_center().child(heading(t!("Önerilenler"), text)))).child(col).into_any_element()
         });
 
-        page::set_pin_rows(if self.recs_wanted && !self.overview { pins.div_ceil(page::cols()) } else { page::ROWS });
-        let band = shape.band.then(|| self.render_band(window, cx));
+        page::set_pin_rows(if self.recs_wanted { pins.div_ceil(page::cols()) } else { page::ROWS });
+        let band = shape.band.then(|| self.render_band(page_w, window, cx));
         // (an open folder stands over the page: the page fades out under it, so that the folder's glass shows the glass and not the tiles)
         let folder_open = self.folder.is_some();
+        // ("Tümü" leads to the list where the page has none of its own)
+        let all = (shape.headings && !self.overview && !shape.list_beside()).then(|| self.page_button("start-all", t!("Tümü"), false, pal, theme, cx, |this, window, cx| this.set_page(Page::All, window, cx)));
+        let main = v_flex()
+            .w(px(main_w))
+            .h_full()
+            .flex_shrink_0()
+            .when(!self.overview || pins > 0, |d| {
+                d.child(
+                    v_flex()
+                        .relative()
+                        .flex_shrink_0()
+                        .children(crate::dock::grow_view::card(pal, 10.0, 8.0))
+                        .children(shape.headings.then(|| h_flex().h(px(page::HEAD_H)).flex_shrink_0().items_center().justify_between().child(heading(t!("Sabitlenenler"), text)).children(all)))
+                        .child(grid),
+                )
+            })
+            .children(recommended)
+            .when(self.overview, |d| d.child(self.apps_section(pal, theme, true, pins > 0, cx)));
+        let list = shape.list_beside().then(|| v_flex().w(px(page::LIST_W)).h_full().flex_shrink_0().child(self.apps_section(pal, theme, true, false, cx)));
+        let (left, right) = if shape.layout == page::Layout::ListLeft { (list, None) } else { (None, list) };
+        self.home_frame(folder_open, band, h_flex().children(left).child(main).children(right), pal, cx)
+    }
+
+    /// The home page around its middle: the picture over everything, the user's folders at the right where they have a column.
+    fn home_frame(&self, faint: bool, band: Option<AnyElement>, middle: Div, pal: Palette, cx: &mut Context<Self>) -> AnyElement {
+        let places = (page::shape().places == page::Places::Column).then(|| self.places_column(pal, cx));
         v_flex()
             .size_full()
             .px(px(PAD))
-            .when(folder_open, |d| d.opacity(0.08))
+            .when(faint, |d| d.opacity(0.08))
             .children(band)
-            .when(!self.overview || pins > 0, |d| d
-                .child(h_flex().h(px(page::HEAD_H)).flex_shrink_0().items_center().justify_between().child(heading(t!("Sabitlenenler"), text))
-                    .when(!self.overview, |h| h.child(self.page_button("start-all", t!("Tümü"), false, pal, theme, cx, |this, window, cx| this.set_page(Page::All, window, cx)))))
-                .child(grid))
-            .children(recommended)
-            .when(self.overview, |d| d.child(self.apps_section(pal, theme, true, pins > 0, cx)))
+            // (a panel that grew out of an island wider than its page: the page stands in its middle)
+            .child(middle.flex_1().min_h_0().w_full().items_start().justify_center().gap(px(page::PART_GAP)).children(places))
+            .into_any_element()
+    }
+
+    /// How wide the page is between the paddings: the glass may be wider than the page asks for, when its island is.
+    fn page_width(window: &Window, cx: &App) -> f32 {
+        let all = crate::dock::grow_host::head_layout(cx).map_or_else(|| f32::from(window.viewport_size().width), |l| l.head.width);
+        (all - 2.0 * PAD).max(page::shape().panel_w() - 2.0 * PAD)
+    }
+
+    /// The user's folders, a column at the right.
+    fn places_column(&self, pal: Palette, cx: &mut Context<Self>) -> AnyElement {
+        let (hover, pressed, secondary) = (pal.hover_fill().hsla(), pal.pressed_fill().hsla(), pal.text_secondary().hsla());
+        let mut col = v_flex().relative().w(px(page::PLACES_W)).flex_shrink_0().children(crate::dock::grow_view::card(pal, 10.0, 8.0));
+        if page::shape().headings {
+            col = col.child(div().h(px(page::HEAD_H)).flex().items_center().child(heading(t!("Klasörlerim"), pal.text().hsla()))).child(div().h(px(8.)));
+        }
+        for (i, k) in PLACES.into_iter().enumerate() {
+            col = col.child(
+                h_flex()
+                    .id(("start-place", i))
+                    .h(px(ROW_H))
+                    .px(px(10.))
+                    .gap(px(12.))
+                    .items_center()
+                    .rounded(px(row_radius()))
+                    .cursor_pointer()
+                    .text_sm()
+                    .hover(move |s| s.bg(hover))
+                    .active(move |s| s.bg(pressed))
+                    .child(Icon::new(crate::places::known_icon(k)).size(px(18.)).flex_shrink_0().text_color(secondary))
+                    .child(div().flex_1().min_w_0().truncate().child(crate::i18n::td(k.title())))
+                    .on_click(cx.listener(move |this, _, _, cx| this.open_place(k, cx))),
+            );
+        }
+        col.into_any_element()
+    }
+
+    /// The home page made of every app as a tile: a list of rows of tiles, only those in view.
+    fn render_tiles(&mut self, pal: Palette, theme: ThemePalette, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        let shape = page::shape();
+        let cols = page::cols();
+        let rows = self.apps.len().div_ceil(cols);
+        let list = uniform_list(
+            "start-all-tiles",
+            rows,
+            cx.processor(move |this, range: std::ops::Range<usize>, _window, cx| {
+                let pal = this.island.borrow().palette(super::super::backdrop::now_ms());
+                let theme = theme_of(pal);
+                range
+                    .map(|r| {
+                        let mut line = h_flex().h(px(page::tile_h())).flex_shrink_0();
+                        for j in r * cols..((r + 1) * cols).min(this.apps.len()) {
+                            line = line.child(this.app_tile(j, pal, theme, cx));
+                        }
+                        line.into_any_element()
+                    })
+                    .collect::<Vec<_>>()
+            }),
+        )
+        .track_scroll(&self.list_scroll)
+        .flex_1()
+        .min_h_0();
+        page::set_pin_rows(page::ROWS);
+        let band = shape.band.then(|| self.render_band(Self::page_width(window, cx), window, cx));
+        let main = v_flex()
+            .relative()
+            .w(px(shape.main_w()))
+            .h_full()
+            .flex_shrink_0()
+            .children(crate::dock::grow_view::card(pal, 10.0, 8.0))
+            .children(shape.headings.then(|| div().h(px(page::HEAD_H)).flex_shrink_0().flex().items_center().child(heading(t!("Tüm uygulamalar"), pal.text().hsla()))))
+            .child(list);
+        let _ = theme;
+        self.home_frame(false, band, h_flex().pb(px(12.)).child(main), pal, cx)
+    }
+
+    /// App `j` as a tile of that page.
+    fn app_tile(&mut self, j: usize, pal: Palette, theme: ThemePalette, cx: &mut Context<Self>) -> AnyElement {
+        let Some(app) = self.apps.get(j).cloned() else { return div().w(px(cell_w())).into_any_element() };
+        let (hover, sel_fill) = (pal.hover_fill().hsla(), theme.selection);
+        let selected = self.cursor == Some(Cursor::App(j));
+        let icon = self.app_picture(&app, page::tile_icon(), pal, cx);
+        let (a1, a2, a3) = (app.clone(), app.clone(), app.clone());
+        v_flex()
+            .id(("start-tile", j))
+            .relative()
+            .w(px(cell_w()))
+            .h(px(page::tile_h()))
+            .flex_shrink_0()
+            .items_center()
+            .pt(px(12.))
+            .gap(px(6.))
+            .rounded(px(tile_radius()))
+            .cursor_pointer()
+            .children(self.tile_plate(pal))
+            .when(selected, |d| d.bg(sel_fill).child(theme::selection_pill(&theme)))
+            .when(!selected, |d| d.hover(move |s| s.bg(hover)))
+            .child(icon)
+            .children(tile_name(app.name.clone()))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if this.click_allowed() {
+                    this.launch_app(a1.clone(), cx)
+                }
+            }))
+            .on_mouse_down(MouseButton::Left, cx.listener(move |this, ev: &MouseDownEvent, _, cx| this.drag_press(drag::Picked::Listed { app: a3.clone() }, ev.position, None, cx)))
+            .on_mouse_down(MouseButton::Right, cx.listener(move |this, ev: &MouseDownEvent, _, cx| this.open_menu(a2.clone(), ev.position, cx)))
             .into_any_element()
     }
 
@@ -490,7 +625,7 @@ impl StartView {
                                 .px(px(10.))
                                 .gap_3()
                                 .items_center()
-                                .rounded(px(8.))
+                                .rounded(px(row_radius()))
                                 .cursor_pointer()
                                 .when(selected, |d| d.bg(sel_fill).child(theme::selection_pill(&theme)))
                                 .when(!selected, |d| d.hover(move |s| s.bg(hover)))
@@ -514,6 +649,8 @@ impl StartView {
         .flex_1()
         .min_h_0();
 
+        // (the page of its own always has its row: the way back is in it)
+        let named = page::shape().headings || !overview;
         let button = if overview {
             self.page_button("start-index", "A–Z", false, pal, theme, cx, |this, window, cx| this.open_alphabet(window, cx))
         } else {
@@ -524,9 +661,17 @@ impl StartView {
             .flex_1()
             .min_h_0()
             .when(after_pins, |d| d.mt(px(page::SECTION_GAP)))
-            .child(h_flex().h(px(page::HEAD_H)).flex_shrink_0().items_center().justify_between().child(heading(t!("Tüm uygulamalar"), pal.text().hsla())).child(button))
-            .child(div().h(px(8.)).flex_shrink_0())
-            .child(list)
+            .child(
+                v_flex()
+                    .relative()
+                    .w_full()
+                    .flex_1()
+                    .min_h_0()
+                    .children(if overview { crate::dock::grow_view::card(pal, 10.0, 8.0) } else { None })
+                    .children(named.then(|| h_flex().h(px(page::HEAD_H)).flex_shrink_0().items_center().justify_between().child(heading(t!("Tüm uygulamalar"), pal.text().hsla())).child(button)))
+                    .children(named.then(|| div().h(px(8.)).flex_shrink_0()))
+                    .child(list),
+            )
             .child(div().h(px(12.)).flex_shrink_0())
     }
 
@@ -567,7 +712,8 @@ impl StartView {
         let power_on = self.power != PowerMenu::Closed;
         let gear = self.row_button("start-settings", L::Settings, false, &settings_focus, t!("Ayarlar"), 36.0, 18.0, 8.0, pal, theme).on_click(cx.listener(|this, _, _, cx| this.open_settings(cx)));
         let power = self.row_button("start-power", L::Power, power_on, &power_focus, t!("Güç"), 36.0, 18.0, 8.0, pal, theme).on_click(cx.listener(|this, _, _, cx| this.toggle_power(cx)));
-        h_flex().h(px(BOTTOM_H)).flex_shrink_0().px(px(PAD)).gap_2().items_center().child(self.account(AVATAR, 14.0, 12.0, pal)).child(gear).child(power)
+        let extras = self.row_extras(36.0, 18.0, 8.0, pal, theme, cx);
+        h_flex().h(px(BOTTOM_H)).flex_shrink_0().px(px(PAD)).gap_2().items_center().child(self.account(AVATAR, 14.0, 12.0, pal)).children(extras).child(gear).child(power)
     }
 }
 
