@@ -63,7 +63,9 @@ pub fn show(app_id: &str, toast: &Toast, on_activate: impl Fn(String) + Send + S
 
 fn show_here(app_id: &str, toast: &Toast, on_activate: impl Fn(String) + Send + Sync + 'static) -> windows::core::Result<()> {
     let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(app_id))?;
-    if notifier.Setting()? != NotificationSetting::Enabled {
+    // Windows has no setting for an app that never showed a notice, and says "element not found" instead of "allowed": taken for a
+    // refusal, the first notice was never shown, and so none ever was.
+    if notifier.Setting().is_ok_and(|s| s != NotificationSetting::Enabled) {
         return Err(windows::core::Error::from_hresult(windows::Win32::Foundation::E_ACCESSDENIED));
     }
     let doc = XmlDocument::new()?;
