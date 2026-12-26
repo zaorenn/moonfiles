@@ -163,6 +163,22 @@ pub fn set_tint(rgb: Option<u32>) {
     rf_win::glass::set_tint_colour_override(rgb);
 }
 
+/// The ground of a panel or a menu of the dock in this tone, when it is not the neutral grey: the dock's own colour, the theme the
+/// dock wears, or FoolMoon's look where it has the panel's tone (a light theme over a dark bar would leave dark words on dark glass).
+/// None too while the glass itself is cut from FoolMoon's liquid one: it is of the theme's colour already.
+pub fn panel_ground(dark: bool) -> Option<u32> {
+    if let Some(rgb) = tint() {
+        return Some(rgb);
+    }
+    if WORN.load(std::sync::atomic::Ordering::Relaxed) < 2 && !plain() {
+        return None;
+    }
+    if follows_app_theme() {
+        return Some(solid_bar_rgb(&app_theme(dark)).0);
+    }
+    crate::foolmoon_bridge::ground(dark).map(|c| hsla_to_rgb_over(c, if dark { 0x1C1C1E } else { 0xF3F3F3 }))
+}
+
 /// Packed `(fill_rgb, border_rgb)` for the solid bar in the dock's own colour: its hairline is a little towards the text.
 pub fn tinted_bar_rgb(rgb: u32) -> (u32, u32) {
     let to = if wants_light_text(rgb) { 0xFF_FFFF } else { 0 };
@@ -182,10 +198,10 @@ pub fn set_worn(dark: Option<bool>) {
     WORN.store(dark.map_or(2, u8::from), std::sync::atomic::Ordering::Relaxed);
 }
 
-/// The tone a dock always has when it has a colour of its own, or is made of the shared glass, which is dark or light by itself: what
+/// The tone a dock always has when it has a colour of its own, wears the app's theme, or is made of the shared glass, which is dark or light by itself: what
 /// is behind it no longer decides.
 pub fn tint_dark() -> Option<bool> {
-    tone_of(tint(), WORN.load(std::sync::atomic::Ordering::Relaxed))
+    tone_of(tint(), WORN.load(std::sync::atomic::Ordering::Relaxed)).or_else(|| follows_app_theme().then(|| app_theme(true).dark))
 }
 
 fn tone_of(tint: Option<u32>, worn: u8) -> Option<bool> {

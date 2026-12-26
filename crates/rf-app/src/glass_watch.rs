@@ -117,14 +117,24 @@ pub fn panel_fill(dark: bool, fallback: bool) -> gpui_kit::Hsla {
 /// the dense see-through one (there is nothing blurred behind it, and the switch asks for no glass at all).
 pub fn dock_panel_fill(dark: bool, fallback: bool) -> gpui_kit::Hsla {
     let flat = crate::dock::look::plain() || crate::dock::look::popup_no_glass();
-    if crate::dock::look::follows_app_theme() && fallback {
-        let p = crate::dock::look::app_theme(dark);
-        let (rgb, _) = crate::dock::look::solid_bar_rgb(&p);
-        let mut c: gpui_kit::Hsla = gpui_kit::rgb(rgb).into();
-        c.a = if crate::dock::look::plain() || !crate::settings::glass_available() { 1.0 } else { 0.94 };
-        return c;
+    let solid = crate::dock::look::plain() || !crate::settings::glass_available();
+    if let Some(rgb) = crate::dock::look::panel_ground(dark) {
+        return coloured_panel_fill(rgb, dark, fallback, solid || flat);
     }
     flat_panel_fill(dark, fallback, flat)
+}
+
+/// A panel's fill in a colour of the dock (its own, or the theme's): dense while there is no glass, whole on a flat dock; over the
+/// glass the same colour as a wash, so that the panel is of one kind with the bar and still glass.
+fn coloured_panel_fill(rgb: u32, dark: bool, fallback: bool, solid: bool) -> gpui_kit::Hsla {
+    let mut c: gpui_kit::Hsla = gpui_kit::rgb(rgb).into();
+    c.a = match (fallback, dark) {
+        (true, _) if solid => 1.0,
+        (true, _) => 0.94,
+        (false, true) => 0.50,
+        (false, false) => 0.58,
+    };
+    c
 }
 
 fn flat_panel_fill(dark: bool, fallback: bool, flat: bool) -> gpui_kit::Hsla {
@@ -430,6 +440,17 @@ mod tests {
             assert_eq!(flat_panel_fill(dark, true, true).a, 1.0);
             assert_eq!(flat_panel_fill(dark, true, false), panel_fill(dark, true));
             assert_eq!(flat_panel_fill(dark, false, true), panel_fill(dark, false));
+        }
+    }
+
+    #[test]
+    fn a_panel_in_the_docks_colour_keeps_it_with_and_without_glass() {
+        for (dark, rgb) in [(true, 0x2A0A10), (false, 0xF3EBDD)] {
+            let hue = |c: gpui_kit::Hsla| (c.h, c.s, c.l);
+            let (solid, dense, wash) = (coloured_panel_fill(rgb, dark, true, true), coloured_panel_fill(rgb, dark, true, false), coloured_panel_fill(rgb, dark, false, false));
+            assert_eq!(hue(solid), hue(wash));
+            assert_eq!(solid.a, 1.0);
+            assert!(dense.a > 0.9 && wash.a < 0.6, "the glass shows through the wash only");
         }
     }
 

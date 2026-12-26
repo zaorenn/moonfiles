@@ -30,6 +30,8 @@ pub enum Command {
     /// Stop and start again (`MoonFiles --shell-restart`).
     Restart,
     Reload,
+    /// Another program of the family asks for the Start panel (FoolMoon's launcher, when the Windows key is held): open, or closed again.
+    ToggleStart,
     /// The size slider moved or was let go.
     Size(rf_win::dock::size_live::Msg),
     /// A test run only (a dock started with `MOONFILES_TOASTS_FAKE`, whose notifications are made up): open or close the bell's
@@ -37,6 +39,9 @@ pub enum Command {
     ToggleNotifications,
     /// A test run only (as `ToggleNotifications`): open or close the clock's panel, which follows the real pointer too.
     ToggleCalendar,
+    /// A test run only: the control centre, and the tray's hidden icons.
+    ToggleControls,
+    ToggleOverflow,
     /// "ping", the hello of a second `--dock` launch, or anything unknown: nothing to do.
     Nothing,
 }
@@ -46,8 +51,11 @@ pub fn parse_command(line: &str) -> Command {
         "stop" => Command::Stop,
         "restart" => Command::Restart,
         "reload" => Command::Reload,
+        "start" => Command::ToggleStart,
         "notifications" if rf_win::toasts::fake_from_env().is_some() => Command::ToggleNotifications,
         "calendar" if rf_win::toasts::fake_from_env().is_some() => Command::ToggleCalendar,
+        "controls" if rf_win::toasts::fake_from_env().is_some() => Command::ToggleControls,
+        "overflow" if rf_win::toasts::fake_from_env().is_some() => Command::ToggleOverflow,
         other => rf_win::dock::size_live::parse_message(other).map_or(Command::Nothing, Command::Size),
     }
 }
@@ -224,6 +232,10 @@ pub struct Keys {
     pub cursor_blur: (bool, u8, u8, u8, bool, bool),
     /// The shadow under the icons: read when the islands are drawn.
     pub icon_shadow: bool,
+    /// What is playing, on the left island.
+    pub media: bool,
+    /// The Start panel's shape: taken before it opens next.
+    pub start_shape: (rf_win::dock::startpage::Shape, bool),
 }
 
 impl Keys {
@@ -267,7 +279,7 @@ impl Keys {
             window_titles: s.dock_window_titles,
             maximized_backdrop: s.dock_maximized_backdrop,
             backdrop_always: s.dock_backdrop_always,
-            app_theme: crate::dock::host::follows_app_theme(s).then(|| (s.theme, s.theme_folder.clone(), s.accent_color.clone(), s.backdrop)),
+            app_theme: crate::dock::host::follows_app_theme(s).then(|| (s.theme_worn(), s.theme_folder.clone(), s.accent_color.clone(), s.backdrop_worn())),
             start_recommended: s.dock_start_recommended,
             start_app_overview: s.dock_start_app_overview,
             start_grow: s.dock_start_grow,
@@ -281,6 +293,8 @@ impl Keys {
             desktop_live_wallpaper: s.desktop_live_wallpaper,
             cursor_blur: (s.cursor_blur, s.cursor_blur_opacity, s.cursor_blur_length, s.cursor_blur_speed, s.cursor_blur_hide, s.cursor_shake),
             icon_shadow: s.dock_icon_shadow,
+            media: s.dock_media,
+            start_shape: (s.start_shape(), s.dock_start_plates),
         }
     }
 }
@@ -592,6 +606,7 @@ mod tests {
         assert_eq!(parse_command("stop"), Command::Stop);
         assert_eq!(parse_command("stop\r"), Command::Stop);
         assert_eq!(parse_command("  reload "), Command::Reload);
+        assert_eq!(parse_command("start"), Command::ToggleStart);
         assert_eq!(parse_command("ping"), Command::Nothing);
         assert_eq!(parse_command("hello"), Command::Nothing);
         assert_eq!(parse_command(""), Command::Nothing);
@@ -625,7 +640,7 @@ mod tests {
     }
 
     fn keys(reserve: bool, city: &str) -> Keys {
-        Keys { shape: (false, 4, 0, crate::settings::DockIconStyle::Own, crate::settings::DockRunningMark::Dot, false), reserve, position: crate::settings::DockPosition::Bottom, city: city.into(), weather_location: false, look: [52, 50, 67, 62], magnify: crate::settings::DockMagnify::Full, animations: crate::settings::AnimPref::System, own_start: true, own_control_centre: true, volume_mixer: false, own_calendar: true, own_notifications: true, status: Default::default(), side_tall: false, side_same: true, side_size: 100, tray_compact: false, tray_two_rows: false, tray_all_icons: false, show_desktop: false, clock_seconds: false, battery_level: false, labels: false, pins_left: false, apps_left: false, left_centre: None, seasonal: false, hover_previews: true, hyperisland: false, app_menu: true, gap_menu: false, thin_when_maximized: true, compact_when_thin: false, window_titles: false, maximized_backdrop: crate::settings::DockMaximizedBackdrop::Off, backdrop_always: false, app_theme: None, start_recommended: true, start_app_overview: false, start_grow: true, size: Default::default(), all_monitors: true, apps_where: crate::settings::DockAppsWhere::All, middle_shape: (false, false, false, String::new(), false), shell: [false; 6], corner_radius: 24, preview_size: 100, desktop_live_wallpaper: false, cursor_blur: (false, rf_win::cursor_blur::Params::default().opacity, rf_win::cursor_blur::Params::default().length, rf_win::cursor_blur::Params::default().min_speed, rf_win::cursor_blur::Params::default().hide, false), icon_shadow: false, keep_thin_on_hover: false }
+        Keys { shape: (false, 4, 0, crate::settings::DockIconStyle::Own, crate::settings::DockRunningMark::Dot, false), reserve, position: crate::settings::DockPosition::Bottom, city: city.into(), weather_location: false, look: [52, 50, 67, 62], magnify: crate::settings::DockMagnify::Full, animations: crate::settings::AnimPref::System, own_start: true, own_control_centre: true, volume_mixer: false, own_calendar: true, own_notifications: true, status: Default::default(), side_tall: false, side_same: true, side_size: 100, tray_compact: false, tray_two_rows: false, tray_all_icons: false, show_desktop: false, clock_seconds: false, battery_level: false, labels: false, pins_left: false, apps_left: false, left_centre: None, seasonal: false, hover_previews: true, hyperisland: false, app_menu: true, gap_menu: false, thin_when_maximized: true, compact_when_thin: false, window_titles: false, maximized_backdrop: crate::settings::DockMaximizedBackdrop::Off, backdrop_always: false, app_theme: None, start_recommended: true, start_app_overview: false, start_grow: true, size: Default::default(), all_monitors: true, apps_where: crate::settings::DockAppsWhere::All, middle_shape: (false, false, false, String::new(), false), shell: [false; 6], corner_radius: 24, preview_size: 100, desktop_live_wallpaper: false, cursor_blur: (false, rf_win::cursor_blur::Params::default().opacity, rf_win::cursor_blur::Params::default().length, rf_win::cursor_blur::Params::default().min_speed, rf_win::cursor_blur::Params::default().hide, false), icon_shadow: false, keep_thin_on_hover: false, media: true, start_shape: (rf_win::dock::startpage::Shape::DEFAULT, false) }
     }
 
     #[test]
@@ -716,6 +731,10 @@ mod tests {
         bar.dock_bar_app_theme = true;
         let mut told = Some(Keys::of(&Settings { dock_bar_app_theme: false, ..bar.clone() }));
         assert!(needs_reload(&mut told, Keys::of(&bar)), "the switch itself");
+        // ...and in any style while it wears the theme, unless it has a colour of its own
+        let worn = Settings { dock_wear_theme: true, ..Settings::default() };
+        assert!(Keys::of(&worn).app_theme.is_some());
+        assert!(Keys::of(&Settings { dock_tint: "#336699".into(), ..worn }).app_theme.is_none());
         for change in themed(bar.clone()) {
             let mut told = Some(Keys::of(&bar));
             assert!(needs_reload(&mut told, Keys::of(&change)), "{:?}", Keys::of(&change));

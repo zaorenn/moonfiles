@@ -313,6 +313,7 @@ pub fn init(main: bool, cx: &mut App) {
                     cx.set_reduce_motion(!crate::settings::animations());
                     if read_look() {
                         crate::settings::look_changed(cx);
+                        crate::dock::look_worn(cx);
                     }
                     // (Ferry runs in the file manager itself only: elsewhere nothing is sent)
                     crate::ferry::tell_look(None, cx);

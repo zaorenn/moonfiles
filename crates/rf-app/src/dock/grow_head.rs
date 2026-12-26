@@ -253,7 +253,7 @@ mod tests {
         let unit = size::unit(dpi, factor);
         let isl = layout::islands(work, unit, Widths { left: left_width, middle: 600.0, right: 280.0 });
         let h = grow::height_without_own_row(page::PANEL_MAX_H);
-        let panel_rect = panel::place(isl.left, (page::PANEL_W, h), dpi, Side::Left, work);
+        let panel_rect = panel::place(isl.left, (page::shape().panel_w(), h), dpi, Side::Left, work);
         let spec = Spec::new(isl.left, panel_rect, Corner::BottomLeft, 24.0 * unit, 8.0 * dpi);
         (isl.left, panel_rect, spec.grown, unit)
     }

@@ -75,6 +75,11 @@ fn read_recs() -> Vec<(Pick, String)> {
         .collect()
 }
 
+/// The name under a tile's picture: up to two centred lines, or none.
+pub(super) fn tile_name(name: String) -> Option<Div> {
+    page::shape().names.then(|| div().relative().w_full().h(px(30.)).px(px(6.)).text_size(px(12.)).line_height(px(15.)).text_center().line_clamp(2).child(name))
+}
+
 fn heading(text: &'static str, color: Hsla) -> Div {
     div().text_size(px(14.)).font_weight(FontWeight::SEMIBOLD).text_color(color).child(text)
 }
@@ -192,24 +197,24 @@ impl StartView {
     fn pin_tile(&mut self, i: usize, app: &AppEntry, pal: Palette, theme: ThemePalette, cx: &mut Context<Self>) -> Stateful<Div> {
         let (hover, sel_fill) = (pal.hover_fill().hsla(), theme.selection);
         let selected = self.spot == Some(Spot::Pin(i));
-        let icon = self.app_picture(app, page::TILE_ICON, pal, cx);
+        let icon = self.app_picture(app, page::tile_icon(), pal, cx);
         let (a1, a2, a3) = (app.clone(), app.clone(), app.clone());
         v_flex()
             .id(("pin", i))
             .relative()
-            .w(px(CELL_W))
-            .h(px(page::TILE_H))
+            .w(px(cell_w()))
+            .h(px(page::tile_h()))
             .flex_shrink_0()
             .items_center()
             .pt(px(12.))
             .gap(px(6.))
             .rounded(px(8.))
             .cursor_pointer()
+            .children(self.tile_plate(pal))
             .when(selected, |d| d.bg(sel_fill).child(theme::selection_pill(&theme)))
             .when(!selected, |d| d.hover(move |s| s.bg(hover)))
             .child(icon)
-            // the name under the icon: up to two centred lines
-            .child(div().w_full().h(px(30.)).px(px(6.)).text_size(px(12.)).line_height(px(15.)).text_center().line_clamp(2).child(app.name.clone()))
+            .children(tile_name(app.name.clone()))
             .on_click(cx.listener(move |this, _, _, cx| {
                 if this.click_allowed() {
                     this.launch_app(a1.clone(), cx)
@@ -223,6 +228,11 @@ impl StartView {
                 }),
             )
             .on_mouse_down(MouseButton::Right, cx.listener(move |this, ev: &MouseDownEvent, _, cx| this.open_menu(a2.clone(), ev.position, cx)))
+    }
+
+    /// The soft card a tile stands on, with \"Tiles on cards\".
+    pub(super) fn tile_plate(&self, pal: Palette) -> Option<Div> {
+        self.plates.then(|| div().absolute().inset(px(4.)).rounded(px(10.)).bg(pal.field_fill().hsla()))
     }
 
     /// Tile `i` of the pinned grid: an app's or a folder's.
@@ -256,7 +266,8 @@ impl StartView {
         // (the window is taller than the panel by the gap and the island's row while the island's glass has grown into it: `grow_host.rs`)
         // (and a panel that has given up its own bottom row to the island's row has the height it had: the layout counts the row back in)
         let panel_h = f32::from(window.viewport_size().height) - crate::dock::grow_host::extra_bottom(cx) + crate::dock::grow_host::own_row_given_up(cx);
-        let room = page::page_room(panel_h, self.notice.is_some());
+        let shape = page::shape();
+        let room = page::page_room(panel_h, self.notice.is_some()) - shape.band_cost();
         let layout = if self.overview { page::overview_layout(room, pins) } else { page::home_layout(room, pins, for_layout) };
         self.layout = layout;
         self.grid_page = page::clamp_page(self.grid_page, layout.pages);
@@ -269,7 +280,7 @@ impl StartView {
         // ---- the pinned grid: one page of it, rows of six tiles
         let range = page::page_range(self.grid_page, layout.per_page, pins);
         let shown: Vec<usize> = range.collect();
-        let mut grid = v_flex().id("pins").relative().w_full().flex_shrink_0().h(px(layout.rows as f32 * page::TILE_H)).on_scroll(cx.listener(|this, ev: &ScrollEvent, _, cx| {
+        let mut grid = v_flex().id("pins").relative().w_full().flex_shrink_0().h(px(layout.rows as f32 * page::tile_h())).on_scroll(cx.listener(|this, ev: &ScrollEvent, _, cx| {
             // (no page is turned under a tile that is held: its slots are those of the page it was picked up from)
             if this.layout.pages < 2 || !this.live() || this.drag_active() {
                 return;
@@ -300,9 +311,9 @@ impl StartView {
             }
             // held on the middle of another tile: that tile is marked (the app goes into its folder); else the cell it would land in
             if let Some((col, row)) = self.onto_cell() {
-                grid = grid.child(div().absolute().left(px(col * CELL_W + 6.0)).top(px(row * page::TILE_H + 4.0)).w(px(CELL_W - 12.0)).h(px(page::TILE_H - 8.0)).rounded(px(10.)).border_2().border_color(theme.accent).bg(hover));
+                grid = grid.child(div().absolute().left(px(col * cell_w() + 6.0)).top(px(row * page::tile_h() + 4.0)).w(px(cell_w() - 12.0)).h(px(page::tile_h() - 8.0)).rounded(px(10.)).border_2().border_color(theme.accent).bg(hover));
             } else if let Some((col, row)) = self.landing_cell() {
-                grid = grid.child(div().absolute().left(px(col * CELL_W)).top(px(row * page::TILE_H)).w(px(CELL_W)).h(px(page::TILE_H)).rounded(px(8.)).bg(hover));
+                grid = grid.child(div().absolute().left(px(col * cell_w())).top(px(row * page::tile_h())).w(px(cell_w())).h(px(page::tile_h())).rounded(px(8.)).bg(hover));
             }
             for (local, &i) in shown.iter().enumerate() {
                 if i == held {
@@ -310,11 +321,11 @@ impl StartView {
                 }
                 let (col, row) = self.slide_cell(local, now);
                 let Some(tile) = self.grid_tile(i, pal, theme, cx) else { continue };
-                grid = grid.child(tile.absolute().left(px(col * CELL_W)).top(px(row * page::TILE_H)));
+                grid = grid.child(tile.absolute().left(px(col * cell_w())).top(px(row * page::tile_h())));
             }
         } else {
-            for row in shown.chunks(page::COLS) {
-                let mut line = h_flex().h(px(page::TILE_H)).flex_shrink_0();
+            for row in shown.chunks(page::cols()) {
+                let mut line = h_flex().h(px(page::tile_h())).flex_shrink_0();
                 for &i in row {
                     let Some(tile) = self.grid_tile(i, pal, theme, cx) else { continue };
                     line = line.child(tile);
@@ -412,12 +423,15 @@ impl StartView {
             block.child(div().h(px(page::HEAD_H)).flex().items_center().child(heading(t!("Önerilenler"), text))).child(col).into_any_element()
         });
 
+        page::set_pin_rows(if self.recs_wanted && !self.overview { pins.div_ceil(page::cols()) } else { page::ROWS });
+        let band = shape.band.then(|| self.render_band(window, cx));
         // (an open folder stands over the page: the page fades out under it, so that the folder's glass shows the glass and not the tiles)
         let folder_open = self.folder.is_some();
         v_flex()
             .size_full()
             .px(px(PAD))
             .when(folder_open, |d| d.opacity(0.08))
+            .children(band)
             .when(!self.overview || pins > 0, |d| d
                 .child(h_flex().h(px(page::HEAD_H)).flex_shrink_0().items_center().justify_between().child(heading(t!("Sabitlenenler"), text))
                     .when(!self.overview, |h| h.child(self.page_button("start-all", t!("Tümü"), false, pal, theme, cx, |this, window, cx| this.set_page(Page::All, window, cx)))))

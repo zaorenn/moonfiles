@@ -62,24 +62,25 @@ impl StartView {
     pub(super) fn folder_tile(&mut self, i: usize, folder: &PinFolder, pal: Palette, theme: ThemePalette, cx: &mut Context<Self>) -> Stateful<Div> {
         let (hover, sel_fill) = (pal.hover_fill().hsla(), theme.selection);
         let selected = self.spot == Some(Spot::Pin(i));
-        let picture = self.folder_picture(&folder.apps, page::TILE_ICON, pal, cx);
+        let picture = self.folder_picture(&folder.apps, page::tile_icon(), pal, cx);
         let name = folder.name.clone();
         let held_name = folder.name.clone();
         v_flex()
             .id(("pin", i))
             .relative()
-            .w(px(CELL_W))
-            .h(px(page::TILE_H))
+            .w(px(cell_w()))
+            .h(px(page::tile_h()))
             .flex_shrink_0()
             .items_center()
             .pt(px(12.))
             .gap(px(6.))
             .rounded(px(8.))
             .cursor_pointer()
+            .children(self.tile_plate(pal))
             .when(selected, |d| d.bg(sel_fill).child(theme::selection_pill(&theme)))
             .when(!selected, |d| d.hover(move |s| s.bg(hover)))
             .child(picture)
-            .child(div().w_full().h(px(30.)).px(px(6.)).text_size(px(12.)).line_height(px(15.)).text_center().line_clamp(2).child(name))
+            .children(super::home::tile_name(name.to_string()))
             .on_click(cx.listener(move |this, _, _, cx| {
                 if this.click_allowed() {
                     this.open_folder(i, cx)
@@ -196,23 +197,23 @@ impl StartView {
         let plain = self.popup.as_ref().is_none_or(|g| g.fallback());
         let fill = glass_watch::dock_panel_fill(dark, plain);
         let rows = folder.apps.len().div_ceil(FOLDER_COLS).max(1);
-        let w = FOLDER_COLS as f32 * CELL_W + 2.0 * FOLDER_PAD;
-        let room = (view_h - 2.0 * PAD - FOLDER_HEAD - 2.0 * FOLDER_PAD).max(page::TILE_H);
-        let grid_h = (rows as f32 * page::TILE_H).min(room);
+        let w = FOLDER_COLS as f32 * cell_w() + 2.0 * FOLDER_PAD;
+        let room = (view_h - 2.0 * PAD - FOLDER_HEAD - 2.0 * FOLDER_PAD).max(page::tile_h());
+        let grid_h = (rows as f32 * page::tile_h()).min(room);
         let h = FOLDER_HEAD + grid_h + 2.0 * FOLDER_PAD;
         let (x, y) = (((view_w - w) / 2.0).max(8.0), ((view_h - h) / 2.5).max(8.0));
         let mut grid = v_flex().id("start-folder-apps").w_full().h(px(grid_h)).overflow_y_scroll();
         for line in folder.apps.chunks(FOLDER_COLS) {
-            let mut row = h_flex().h(px(page::TILE_H)).flex_shrink_0();
+            let mut row = h_flex().h(px(page::tile_h())).flex_shrink_0();
             for &a in line {
                 let Some(app) = self.apps.get(a).cloned() else { continue };
-                let icon = self.app_picture(&app, page::TILE_ICON, pal, cx);
+                let icon = self.app_picture(&app, page::tile_icon(), pal, cx);
                 let (a1, a2) = (app.clone(), app.clone());
                 row = row.child(
                     v_flex()
                         .id(("folder-app", a))
-                        .w(px(CELL_W))
-                        .h(px(page::TILE_H))
+                        .w(px(cell_w()))
+                        .h(px(page::tile_h()))
                         .flex_shrink_0()
                         .items_center()
                         .pt(px(12.))
@@ -221,7 +222,7 @@ impl StartView {
                         .cursor_pointer()
                         .hover(move |s| s.bg(hover))
                         .child(icon)
-                        .child(div().w_full().h(px(30.)).px(px(6.)).text_size(px(12.)).line_height(px(15.)).text_center().line_clamp(2).child(app.name.clone()))
+                        .children(super::home::tile_name(app.name.clone()))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if this.click_allowed() {
                                 this.launch_app(a1.clone(), cx)

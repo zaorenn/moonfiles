@@ -10,7 +10,10 @@
 //!   scroll-into-view arithmetic, and it is how Windows 11's Start does it. [`home_layout`] fits the rows and the recommended rows to the
 //!   panel's height, [`step_home`] moves the keyboard cursor through the grid and the recommended entries, [`WheelPager`] turns the
 //!   wheel's smooth stream of small steps into one page at a time.
-//! * THE PANEL'S SIZE. 642 x 720 logical px at most; [`panel_height`] never lets it be taller than the room above the island.
+//! * THE PANEL'S SIZE. 642 x 720 logical px as it comes; [`panel_height`] never lets it be taller than the room above the island.
+//! * WHAT THE USER MAY CHANGE ([`Shape`]): how many tiles stand in a row, how big their icons are, whether they have their names, how
+//!   tall the panel is and whether it has the picture at its top. The view asks [`cols`], [`tile_h`] and the like; the measures below
+//!   are the ones it comes with.
 
 use super::startlist::Move;
 
@@ -56,6 +59,102 @@ pub const ROWS: usize = 3;
 /// The pinned grid's rows when there is nothing recommended and the grid takes the room.
 pub const ROWS_ROOMY: usize = 5;
 
+/// The picture at the top of the home page, with the gap under it (`grainband.rs`).
+pub const BAND_H: f32 = 104.0;
+pub const BAND_GAP: f32 = 20.0;
+
+// ---------------------------------------------------------------- what the user may change
+
+/// The panel's shape, as the settings have it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shape {
+    /// Tiles in a row, 4 to 8.
+    pub cols: u8,
+    /// The icons' size in percent, 75 to 150.
+    pub icons: u8,
+    /// The names under the icons.
+    pub names: bool,
+    /// The panel's height in percent, 60 to 125.
+    pub height: u8,
+    /// The picture with the greeting and the clock at the top.
+    pub band: bool,
+}
+
+impl Shape {
+    pub const DEFAULT: Shape = Shape { cols: COLS as u8, icons: 100, names: true, height: 100, band: true };
+
+    /// Held to what the panel can draw.
+    pub fn sane(self) -> Shape {
+        Shape { cols: self.cols.clamp(4, 8), icons: self.icons.clamp(75, 150), height: self.height.clamp(60, 125), ..self }
+    }
+
+    pub fn icon(self) -> f32 {
+        (TILE_ICON * f32::from(self.icons) / 100.0).round()
+    }
+
+    pub fn tile_h(self) -> f32 {
+        self.icon() + if self.names { TILE_H - TILE_ICON } else { 28.0 }
+    }
+
+    /// A tile's width: the default grid's six share the width inside the side padding; a bigger icon takes as much more.
+    pub fn cell_w(self) -> f32 {
+        let own = (PANEL_W - 2.0 * SIDE_PAD) / COLS as f32;
+        own + self.icon() - TILE_ICON - if self.names { 0.0 } else { 18.0 }
+    }
+
+    pub fn panel_w(self) -> f32 {
+        2.0 * SIDE_PAD + f32::from(self.cols) * self.cell_w()
+    }
+
+    /// What the picture takes of the home page.
+    pub fn band_cost(self) -> f32 {
+        if self.band { BAND_H + BAND_GAP } else { 0.0 }
+    }
+
+    pub fn panel_max_h(self) -> f32 {
+        (PANEL_MAX_H * f32::from(self.height) / 100.0).round() + self.band_cost()
+    }
+
+    fn packed(self) -> u32 {
+        u32::from(self.cols) | u32::from(self.icons) << 8 | u32::from(self.height) << 16 | u32::from(self.names) << 24 | u32::from(self.band) << 25
+    }
+
+    fn unpacked(v: u32) -> Shape {
+        Shape { cols: v as u8, icons: (v >> 8) as u8, height: (v >> 16) as u8, names: v >> 24 & 1 == 1, band: v >> 25 & 1 == 1 }
+    }
+}
+
+/// The shape as the dock's process runs it (0: as it comes).
+static SHAPE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+pub fn set_shape(s: Shape) {
+    SHAPE.store(s.sane().packed(), std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn shape() -> Shape {
+    match SHAPE.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => Shape::DEFAULT,
+        v => Shape::unpacked(v),
+    }
+}
+
+/// Tiles in a row now.
+pub fn cols() -> usize {
+    usize::from(shape().cols)
+}
+
+pub fn tile_h() -> f32 {
+    shape().tile_h()
+}
+
+pub fn tile_icon() -> f32 {
+    shape().icon()
+}
+
+pub fn cell_w() -> f32 {
+    shape().cell_w()
+}
+
 /// What the panel spends on its frame whatever it shows: the top, the search field, the gap under it, the line and the bottom row.
 const CHROME_H: f32 = TOP_PAD + SEARCH_H + SECTION_GAP + DIVIDER_H + FOOTER_H;
 
@@ -67,10 +166,29 @@ pub fn room_above(glass_top: i32, work_top: i32, scale: f32, gap: f32) -> f32 {
     ((glass_top - work_top) as f32 / scale - gap).max(0.0)
 }
 
-/// The panel's height for `room` logical px above the island: 720 where there is room, else all the room (never more: a panel that is
+/// The panel's height for `room` logical px above the island: 720 (and the picture's) where there is room, else all the room (never more: a panel that is
 /// taller than the room above the island would cover it, or leave the screen). At least 1.
 pub fn panel_height(room: f32) -> f32 {
-    if room.is_nan() { PANEL_MAX_H } else { room.clamp(1.0, PANEL_MAX_H) }
+    panel_height_of(shape(), room)
+}
+
+fn panel_height_of(shape: Shape, room: f32) -> f32 {
+    let most = shape.panel_max_h();
+    if room.is_nan() { most } else { room.clamp(1.0, most) }
+}
+
+/// How many rows the pins need on a page that also has "Önerilenler" (1 to [`ROWS`]): the panel opens lower by the rows it has no use for.
+static PIN_ROWS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(ROWS);
+
+pub fn set_pin_rows(rows: usize) {
+    PIN_ROWS.store(rows.clamp(1, ROWS), std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The panel's size (logical px) for `room` above the island.
+pub fn panel_size(room: Option<f32>) -> (f32, f32) {
+    let shape = shape();
+    let spare = (ROWS - PIN_ROWS.load(std::sync::atomic::Ordering::Relaxed)) as f32 * shape.tile_h();
+    (shape.panel_w(), panel_height_of(shape, room.unwrap_or(f32::NAN)).min(shape.panel_max_h() - spare))
 }
 
 // ---------------------------------------------------------------- the pages
@@ -156,7 +274,7 @@ impl HomeLayout {
 }
 
 fn pinned_cost(rows: usize) -> f32 {
-    HEAD_H + rows as f32 * TILE_H
+    HEAD_H + rows as f32 * tile_h()
 }
 
 fn rec_cost(rows: usize) -> f32 {
@@ -171,13 +289,13 @@ pub fn page_room(h: f32, notice: bool) -> f32 {
 
 /// Fits the home page to the panel's height `h`. `pins` is how many pinned apps there are, `recs` how many recommended entries there
 /// are to show (0: none, or the section is switched off; a panel that does not know yet passes [`REC_MAX`], so that the grid does not
-/// grow when the entries arrive). Three rows of tiles and all the recommended rows when they fit; on a short panel first the grid
+/// grow when the entries arrive). As many rows of tiles as the pins need, up to three, and all the recommended rows when they fit; on a short panel first the grid
 /// gives up a row (down to two), then "Önerilenler" (down to one row), then the grid down to one row, and last "Önerilenler" itself.
 /// Without recommended entries the grid takes the room, up to five rows, as many as the pins need.
 pub fn home_layout(h: f32, pins: usize, recs: usize) -> HomeLayout {
     let body = (h - CHROME_H).max(0.0);
     let mut rec_rows = recs.min(REC_MAX).div_ceil(REC_COLS);
-    let mut rows = if rec_rows == 0 { pins.div_ceil(COLS).clamp(ROWS, ROWS_ROOMY) } else { ROWS };
+    let mut rows = if rec_rows == 0 { pins.div_ceil(cols()).clamp(ROWS, ROWS_ROOMY) } else { pins.div_ceil(cols()).clamp(1, ROWS) };
     while pinned_cost(rows) + rec_cost(rec_rows) > body {
         if rows > 2 {
             rows -= 1;
@@ -191,15 +309,15 @@ pub fn home_layout(h: f32, pins: usize, recs: usize) -> HomeLayout {
             break;
         }
     }
-    let per_page = rows * COLS;
+    let per_page = rows * cols();
     HomeLayout { rows, per_page, pages: pins.div_ceil(per_page).max(1), rec_rows }
 }
 
 /// Page the pins rather than squeezing the alphabetical list out of the overview.
 pub fn overview_layout(h: f32, pins: usize) -> HomeLayout {
-    let max_rows = ((h - CHROME_H - HEAD_H * 2.0 - SECTION_GAP - 126.0) / TILE_H).floor().clamp(0.0, 2.0) as usize;
-    let rows = pins.div_ceil(COLS).min(max_rows.max(1));
-    let per_page = rows.max(1) * COLS;
+    let max_rows = ((h - CHROME_H - HEAD_H * 2.0 - SECTION_GAP - 126.0) / tile_h()).floor().clamp(0.0, 2.0) as usize;
+    let rows = pins.div_ceil(cols()).min(max_rows.max(1));
+    let per_page = rows.max(1) * cols();
     HomeLayout { rows, per_page, pages: pins.div_ceil(per_page).max(1), rec_rows: 0 }
 }
 
@@ -234,7 +352,8 @@ pub enum Spot {
 /// Page Down and Page Up turn the grid's pages; Left and Right run along the pins page after page, and between the two columns of
 /// the recommended entries.
 pub fn step_home(cur: Option<Spot>, mv: Move, page: usize, per_page: usize, pins: usize, recs: usize) -> Option<Spot> {
-    let per_page = per_page.max(COLS);
+    let cols = cols();
+    let per_page = per_page.max(cols);
     let first = || if pins > 0 { Some(Spot::Pin(page_range(page, per_page, pins).start)) } else if recs > 0 { Some(Spot::Rec(0)) } else { None };
     let Some(cur) = cur else {
         return match mv {
@@ -253,14 +372,14 @@ pub fn step_home(cur: Option<Spot>, mv: Move, page: usize, per_page: usize, pins
             Some(match mv {
                 Move::Left => Spot::Pin(i.saturating_sub(1)),
                 Move::Right => Spot::Pin((i + 1).min(pins - 1)),
-                Move::Up => Spot::Pin(if i % per_page >= COLS { i - COLS } else { i }),
+                Move::Up => Spot::Pin(if i % per_page >= cols { i - cols } else { i }),
                 Move::Down => {
-                    if (i / COLS + 1) * COLS < page_end {
+                    if (i / cols + 1) * cols < page_end {
                         // (a partial last row: its last tile)
-                        Spot::Pin((i + COLS).min(page_end - 1))
+                        Spot::Pin((i + cols).min(page_end - 1))
                     } else if recs > 0 {
                         // under the grid's left half the left column, under its right half the right one
-                        Spot::Rec(if recs > 1 && (i % COLS) >= COLS / 2 { 1 } else { 0 })
+                        Spot::Rec(if recs > 1 && (i % cols) >= cols / 2 { 1 } else { 0 })
                     } else {
                         Spot::Pin(i)
                     }
@@ -295,8 +414,8 @@ pub fn step_home(cur: Option<Spot>, mv: Move, page: usize, per_page: usize, pins
                         // the grid's bottom row of the shown page, under the column the entry was in
                         let start = page_range(page, per_page, pins).start;
                         let end = (start + per_page).min(pins);
-                        let bottom = start + (per_page / COLS - 1) * COLS;
-                        Spot::Pin((bottom + (j % REC_COLS) * (COLS / 2) + COLS / 4).min(end - 1))
+                        let bottom = start + (per_page / cols - 1) * cols;
+                        Spot::Pin((bottom + (j % REC_COLS) * (cols / 2) + cols / 4).min(end - 1))
                     } else {
                         Spot::Rec(j)
                     }
@@ -365,6 +484,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_shape_it_comes_with_is_the_one_the_measures_say() {
+        let s = Shape::DEFAULT;
+        assert_eq!((s.tile_h(), s.icon()), (TILE_H, TILE_ICON));
+        assert!((s.panel_w() - PANEL_W).abs() < 0.01);
+        assert_eq!(s.panel_max_h(), PANEL_MAX_H + BAND_H + BAND_GAP);
+        assert_eq!(Shape { band: false, ..s }.panel_max_h(), PANEL_MAX_H, "without the picture it is as tall as before it");
+    }
+
+    #[test]
+    fn a_shape_survives_being_kept_and_a_wild_one_is_held_back() {
+        for s in [Shape::DEFAULT, Shape { cols: 4, icons: 150, names: false, height: 60, band: false }, Shape { cols: 8, icons: 75, names: true, height: 125, band: true }] {
+            assert_eq!(Shape::unpacked(s.packed()), s);
+            assert_eq!(s.sane(), s);
+            assert!(s.packed() != 0 && s.cell_w() > s.icon() + 12.0, "{s:?}: a tile holds its icon");
+        }
+        let wild = Shape { cols: 200, icons: 0, height: 255, ..Shape::DEFAULT }.sane();
+        assert_eq!((wild.cols, wild.icons, wild.height), (8, 75, 125));
+    }
+
+    #[test]
     fn escape_steps_back_one_state_at_a_time_and_only_the_home_page_closes() {
         assert_eq!(escape(Page::Home, false), Escape::ClearQuery);
         assert_eq!(escape(Page::All, false), Escape::ClearQuery, "a query is emptied first, on either page");
@@ -382,6 +521,7 @@ mod tests {
 
     #[test]
     fn the_panel_is_never_taller_than_the_room_above_the_island() {
+        let panel_height = |room: f32| panel_height_of(Shape { band: false, ..Shape::DEFAULT }, room);
         assert_eq!(panel_height(900.0), PANEL_MAX_H);
         assert_eq!(panel_height(720.0), 720.0);
         assert_eq!(panel_height(540.0), 540.0);

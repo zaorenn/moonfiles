@@ -61,8 +61,8 @@ use crate::theme::{self, Palette as ThemePalette};
 
 const PAD: f32 = page::SIDE_PAD;
 const BOTTOM_H: f32 = page::FOOTER_H;
-/// A pinned tile's width: the grid's six tiles share the width inside the side padding.
-const CELL_W: f32 = (page::PANEL_W - 2.0 * page::SIDE_PAD) / page::COLS as f32;
+// (a pinned tile's width; how many stand in a row and how big they are is the user's: `startpage::Shape`)
+use page::cell_w;
 /// Where the list of results begins, from the panel's top.
 const RESULTS_TOP: f32 = page::TOP_PAD + page::SEARCH_H + page::SECTION_GAP;
 /// A start, a sign-out or a lock is waited for this long before the panel closes without knowing how it went; an answer that comes
@@ -206,6 +206,10 @@ pub struct StartView {
     recs_wanted: bool,
     recs_loaded: bool,
     _recs_task: Option<Task<()>>,
+    /// The picture at the top: the greeting, the day and the time.
+    band: band::Band,
+    /// The tiles stand on soft cards (read from the settings at each opening).
+    plates: bool,
 
     // the interface
     input: Entity<InputState>,
@@ -288,6 +292,8 @@ use std::rc::Rc;
 #[path = "start_home.rs"]
 mod home;
 // The account, the gear and the power button, in the panel's own bottom row or in the island's (while the island has grown into it).
+#[path = "start_band.rs"]
+mod band;
 #[path = "start_row.rs"]
 mod row;
 // Dragging: pinned apps reordered, an app onto the dock, an app or a recommended file out of the panel as a file.
@@ -452,6 +458,8 @@ impl StartView {
             recs_wanted: true,
             recs_loaded: false,
             _recs_task: None,
+            band: Default::default(),
+            plates: false,
             input,
             placeholder_short: false,
             query: String::new(),
@@ -502,6 +510,11 @@ impl StartView {
             _detail: None,
             pane_cursor: None,
         };
+        // (how many pins there are says how tall the panel opens the first time too: one small file)
+        if let Some(f) = pins_path().and_then(|p| startpins::load(&p)) {
+            let s = cx.global::<Settings>();
+            page::set_pin_rows(if s.dock_start_recommended && !s.dock_start_app_overview { f.pins.len().div_ceil(page::cols()) } else { page::ROWS });
+        }
         // (the list of apps, the pins and the user's name are read when the panel opens, `on_open`: the view is made by the first click
         // on the Start button, so there is nothing to warm up before it, and a timer started here would only read it all a second time)
         me
@@ -541,6 +554,7 @@ impl StartView {
         // (the panel always opens on its home page, at the first page of the pins, with the keyboard nowhere in particular)
         self.page = Page::Home;
         self.overview = cx.global::<Settings>().dock_start_app_overview;
+        self.plates = cx.global::<Settings>().dock_start_plates;
         self.alphabet = None;
         self.spot = None;
         self.cursor = None;
@@ -554,6 +568,7 @@ impl StartView {
         quick_search::reload_usage();
         self.load_data(cx);
         self.load_recs(cx);
+        self.band_open(cx);
         cx.notify();
     }
 
@@ -639,6 +654,7 @@ impl StartView {
     /// are let go (they would pile up over weeks of searches); the apps' own pictures stay.
     pub fn on_hidden(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.cancel_drag(cx);
+        self.band_hidden();
         self.shown = false;
         self.closing = false;
         self.anim = None;
@@ -1132,9 +1148,9 @@ impl StartView {
                     return None;
                 }
                 let app = self.pin_cells.get(i).and_then(|&a| self.apps.get(a)).cloned()?;
-                let (col, row) = (i % page::COLS, (i % self.layout.per_page.max(1)) / page::COLS);
-                let top = RESULTS_TOP + page::HEAD_H;
-                Some((app, point(px(PAD + col as f32 * CELL_W + CELL_W / 2.0), px(top + row as f32 * page::TILE_H + page::TILE_H / 2.0))))
+                let (col, row) = (i % page::cols(), (i % self.layout.per_page.max(1)) / page::cols());
+                let top = RESULTS_TOP + page::shape().band_cost() + page::HEAD_H;
+                Some((app, point(px(PAD + col as f32 * cell_w() + cell_w() / 2.0), px(top + row as f32 * page::tile_h() + page::tile_h() / 2.0))))
             }
             // (a recommended entry is a document: it has no app menu)
             (_, _, Some(Cursor::App(j))) => {
@@ -1549,12 +1565,12 @@ impl StartView {
         if self.overview && self.page == Page::Home {
             if self.cursor == Some(Cursor::App(0)) && mv == Move::Up && !self.pin_cells.is_empty() {
                 let end = page::page_range(self.grid_page, self.layout.per_page, self.pin_cells.len()).end;
-                self.spot = end.checked_sub(1).map(|j| Spot::Pin(j / page::COLS * page::COLS));
+                self.spot = end.checked_sub(1).map(|j| Spot::Pin(j / page::cols() * page::cols()));
                 self.cursor = None;
                 return;
             }
             let last_pin_row = match self.spot {
-                Some(Spot::Pin(i)) => i / page::COLS + 1 >= page::page_range(self.grid_page, self.layout.per_page, self.pin_cells.len()).end.div_ceil(page::COLS),
+                Some(Spot::Pin(i)) => i / page::cols() + 1 >= page::page_range(self.grid_page, self.layout.per_page, self.pin_cells.len()).end.div_ceil(page::cols()),
                 _ => false,
             };
             let from_lower_field = field == FieldAt::Bottom && self.spot.is_none() && matches!(mv, Move::Up | Move::PageUp);
@@ -1974,7 +1990,9 @@ impl StartView {
             Note::MainStarting => t!("Ana uygulama başlatılıyor: dosyalar birazdan gelir"),
         });
         // the selected result's details beside the list (`start_pane.rs`); nothing beside an empty list
-        let pane = (!entries.is_empty()).then(|| self.render_pane(pal, theme, cx));
+        // (a narrow panel has no room for it)
+        let room = page::shape().panel_w() - rf_win::dock::startpane::LIST_W >= 240.0;
+        let pane = (room && !entries.is_empty()).then(|| self.render_pane(pal, theme, cx));
         let has_pane = pane.is_some();
         v_flex()
             .size_full()
@@ -2230,7 +2248,7 @@ pub(super) fn power_icon(a: PowerAction) -> L {
 #[cfg(test)]
 mod tests {
     // (not `super::*`: gpui's own `test` attribute would come with it)
-    use super::{AppMenu, AppMenuItem, AUTO_START_EVERY, CELL_W, FieldAt, PAD, PANEL_H, PANEL_W, PowerAction, QUIET, acts, auto_start_due, pins_path, placeholder_for, power_icon, power_label, startpins};
+    use super::{AppMenu, AppMenuItem, AUTO_START_EVERY, FieldAt, PAD, PANEL_H, PANEL_W, PowerAction, QUIET, acts, auto_start_due, pins_path, placeholder_for, power_icon, power_label, startpins};
     use crate::t;
     use std::time::{Duration, Instant};
 
@@ -2301,8 +2319,9 @@ mod tests {
     #[test]
     fn the_panels_size_is_the_design_size() {
         assert_eq!((PANEL_W, PANEL_H), (642.0, 720.0));
+        let cell_w = super::page::Shape::DEFAULT.cell_w();
         // the grid is six cells wide inside the padding
-        assert!((CELL_W * 6.0 + 2.0 * PAD - PANEL_W).abs() < 0.001);
+        assert!((cell_w * 6.0 + 2.0 * PAD - PANEL_W).abs() < 0.001);
         assert_eq!(PAD, 28.0);
     }
 }

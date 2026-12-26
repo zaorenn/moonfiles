@@ -147,9 +147,11 @@ pub struct Prefs {
 }
 
 /// Settings > Dock > "One bar follows the app's theme", which only counts in the One bar style (`dock_backdrop_always` with a
-/// backdrop chosen, as `thin.rs` reads it).
+/// backdrop chosen, as `thin.rs` reads it), or "The dock wears the theme", which counts in every style; there a colour of the dock's
+/// own comes before the theme's.
 pub fn follows_app_theme(s: &Settings) -> bool {
-    s.dock_bar_app_theme && s.dock_backdrop_always && s.dock_maximized_backdrop.is_on()
+    let bar = s.dock_bar_app_theme && s.dock_backdrop_always && s.dock_maximized_backdrop.is_on();
+    bar || (s.dock_wear_theme && rf_win::accent::parse_hex(&s.dock_tint).is_none())
 }
 
 impl Prefs {
@@ -185,10 +187,10 @@ impl Prefs {
             tint: rf_win::accent::parse_hex(&s.dock_tint),
             app_theme,
             theme_solid: app_theme
-                && (s.theme == crate::settings::ThemePref::Black
-                    || s.backdrop == crate::settings::BackdropPref::Solid
+                && (s.theme_worn() == crate::settings::ThemePref::Black
+                    || s.backdrop_worn() == crate::settings::BackdropPref::Solid
                     || s.dock_maximized_backdrop == crate::settings::DockMaximizedBackdrop::Solid),
-            popup_no_glass: app_theme && s.backdrop != crate::settings::BackdropPref::Glass,
+            popup_no_glass: app_theme && s.backdrop_worn() != crate::settings::BackdropPref::Glass,
             radius: s.dock_corner_radius,
             magnify: s.dock_magnify,
         }
@@ -2433,6 +2435,13 @@ fn reload(cx: &mut App) {
     .detach();
 }
 
+/// See [`super::look_worn`].
+pub(super) fn look_worn(cx: &mut App) {
+    if cx.try_global::<Host>().is_some() {
+        reload(cx);
+    }
+}
+
 /// Whether a host that last read the Dock's switch as `was_on` stops now that it reads `now_on`: only when the switch went from on
 /// to off under it.
 ///
@@ -2497,6 +2506,7 @@ fn apply_reloaded(fresh: Option<Settings>, stamp: Option<SystemTime>, cx: &mut A
     fresh.apply_side_effects();
     let new = Prefs::of(&fresh);
     let start_icon = cx.try_global::<Settings>().is_some_and(|s| s.dock_start_icon != fresh.dock_start_icon);
+    let start_shape = cx.try_global::<Settings>().is_some_and(|s| s.start_shape() != fresh.start_shape());
     cx.set_global(fresh);
     // the accent the user chose for MoonFiles is the dock's too: its colours are read again when it changed
     if let Some(env) = cx.try_global::<Env>()
@@ -2507,6 +2517,10 @@ fn apply_reloaded(fresh: Option<Settings>, stamp: Option<SystemTime>, cx: &mut A
     }
     // the bell's badge follows its setting
     super::notif_state::sync(cx);
+    if let Some(left) = cx.try_global::<Host>().and_then(|h| h.home().left.clone()) {
+        let on = cx.global::<Settings>().dock_media;
+        left.update(cx, |v, cx| v.set_media(on, cx));
+    }
     // (read by every island's next look at its backdrop)
     super::backdrop::set_adaptive(cx.global::<Settings>().dock_adaptive_tone);
     // the published calendar's events follow its address (fetched again only when it changed)
@@ -2528,7 +2542,7 @@ fn apply_reloaded(fresh: Option<Settings>, stamp: Option<SystemTime>, cx: &mut A
     super::look::set_popup_no_glass(new.popup_no_glass);
     host.prefs = new.clone();
     let left = host.home().left.clone();
-    if popup_changed {
+    if popup_changed || start_shape {
         // (an open panel keeps the surface it opened with: it opens again with the new one)
         let cause = rf_win::dock::panel::CloseCause::LayoutChanged;
         super::panel::close(cause, cx);
@@ -3060,8 +3074,15 @@ pub fn run(messages: Option<UnboundedReceiver<String>>, cx: &mut App) {
                         break;
                     }
                     Command::Reload => cx.update(reload),
+                    Command::ToggleStart => cx.update(|cx| {
+                        if !super::toggle_start(cx) {
+                            rf_win::dock::triggers::start_menu();
+                        }
+                    }),
                     Command::ToggleNotifications => cx.update(|cx| super::panel::toggle_notifications_on(MonId::HOME, cx)),
                     Command::ToggleCalendar => cx.update(|cx| super::panel::toggle_calendar_on(MonId::HOME, cx)),
+                    Command::ToggleControls => cx.update(|cx| super::panel::toggle_control_centre_on(MonId::HOME, cx)),
+                    Command::ToggleOverflow => cx.update(super::panel::toggle_overflow),
                     Command::Size(m) => cx.update(|cx| on_size_message(m, cx)),
                     Command::Nothing => {}
                 }

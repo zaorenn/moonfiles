@@ -37,6 +37,36 @@ pub const WEATHER_GAP: f32 = 12.0;
 /// The weather picture and the gap before the temperature.
 pub const WEATHER_ICON: f32 = 18.0;
 pub const WEATHER_TEXT_GAP: f32 = 6.0;
+// ---- what is playing, at the left island's end: [cover] title / artist [play] [next]
+
+pub const MEDIA_COVER: f32 = 32.0;
+pub const MEDIA_GAP: f32 = 8.0;
+pub const MEDIA_TEXT: f32 = 128.0;
+pub const MEDIA_BUTTON: f32 = 28.0;
+
+/// How much of the song the display has room for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum MediaRoom {
+    #[default]
+    Full,
+    Cover,
+}
+
+/// What the song takes of the left island, the gap before it included.
+pub fn media_width(room: MediaRoom) -> f32 {
+    WEATHER_GAP
+        + match room {
+            MediaRoom::Full => MEDIA_COVER + MEDIA_GAP + MEDIA_TEXT + 2.0 * (2.0 + MEDIA_BUTTON),
+            MediaRoom::Cover => MEDIA_COVER,
+        }
+}
+
+/// The whole song where the middle island still fits beside it, else its cover alone (the weather's second line has gone by then:
+/// `left` is the island without it). The numbers are [`condition_line_fits`]'s.
+pub fn media_room(display: f32, right: f32, middle: f32, left: f32) -> MediaRoom {
+    if condition_line_fits(display, right, middle, left + media_width(MediaRoom::Full)) { MediaRoom::Full } else { MediaRoom::Cover }
+}
+
 /// What one character of the temperature takes (14 px text, tabular enough for "12°" and "-3°").
 const WEATHER_CHAR: f32 = 8.5;
 /// What one character of the condition line under the temperature takes (11 px text). Words are wider than digits, and this is an

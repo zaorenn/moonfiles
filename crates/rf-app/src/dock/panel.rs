@@ -234,7 +234,7 @@ impl Hooks for StartHooks {
         let room = host::monitor_work(cx)
             .zip(host::visible_glass_rect(Kind::Left, cx))
             .map(|((scale, work), glass)| if host::vertical(cx) { work.height() as f32 / scale } else { rf_win::dock::startpage::room_above(glass.top, work.top, scale, geo::GAP) });
-        (START_SIZE.0, room.map_or(START_SIZE.1, rf_win::dock::startpage::panel_height))
+        rf_win::dock::startpage::panel_size(room)
     }
     fn redraw(&self, cx: &mut App) {
         // (the growth starting, moving or ending is what moves the field between the panel's top and the island's row: its placeholder follows)

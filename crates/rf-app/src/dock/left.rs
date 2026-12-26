@@ -1,6 +1,6 @@
 //! The left island: the Windows logo (opens the Start menu), the search field (opens MoonFiles' quick search) and, at its right end,
 //! the weather: for the PC's position when "Konumumu kullan" is on and Windows gives it, else for the city the user typed in Settings
-//! (the order is in `rf_win::weather_location`).
+//! (the order is in `rf_win::weather_location`). After it stands what is playing (`left_media.rs`), while something is.
 //!
 //! ON A SECONDARY MONITOR (`mon` is not the home dock) the island has the logo and the search and no weather (that is the primary
 //! monitor's); on a narrow monitor the search field is a button as big as the logo (`rf_win::dock::monitors::content`). The pinned
@@ -24,6 +24,9 @@ use super::plan::{self, WeatherPicture};
 use super::start_button::{self, StartButton};
 use super::weather_text;
 use crate::t;
+
+#[path = "left_media.rs"]
+mod playing;
 
 pub struct LeftIsland {
     glass: Rc<RefCell<IslandGlass>>,
@@ -52,6 +55,8 @@ pub struct LeftIsland {
     custom_icon_gen: u64,
     custom_icon: Option<start_button::CustomIcon>,
     icon_timer_armed: bool,
+    /// What is playing, while the setting says to show it.
+    playing: playing::Playing,
 }
 
 /// A launcher's square, the space between two, and the space before the first (dock units).
@@ -96,8 +101,10 @@ impl LeftIsland {
             custom_icon_gen: 0,
             custom_icon: None,
             icon_timer_armed: false,
+            playing: Default::default(),
         };
         me.set_weather_source(city, location, cx);
+        me.set_media(cx.try_global::<crate::settings::Settings>().is_some_and(|s| s.dock_media), cx);
         me
     }
 
@@ -117,7 +124,7 @@ impl LeftIsland {
             return plan::left_width_secondary(self.search);
         }
         let temp = self.weather.map(|o| o.text());
-        plan::left_width_lines(temp.as_deref(), self.condition_text())
+        plan::left_width_lines(temp.as_deref(), self.condition_text()) + self.media_width()
     }
 
     /// The middle island has `n` launchers for this island now (issue 137): it takes its new width and draws them.
@@ -142,10 +149,14 @@ impl LeftIsland {
     /// Works out whether the display has room for the condition line (told by the host's last layout). True when that changed, so the
     /// island's width has to be reported again.
     fn sync_room(&mut self, cx: &App) -> bool {
+        self.sync_media_room(cx) | self.sync_condition_room(cx)
+    }
+
+    fn sync_condition_room(&mut self, cx: &App) -> bool {
         let Some(o) = self.weather else { return false };
         let Some(label) = weather_text::code_label(o.code) else { return false };
         let Some((display, right, middle)) = super::host::weather_room(cx) else { return false };
-        let fits = plan::condition_line_fits(display, right, middle, plan::left_width_lines(Some(&o.text()), Some(label)));
+        let fits = plan::condition_line_fits(display, right, middle, plan::left_width_lines(Some(&o.text()), Some(label)) + self.media_width());
         std::mem::replace(&mut self.condition_room, fits) != fits
     }
 
@@ -259,6 +270,7 @@ impl LeftIsland {
         } else {
             let mut c = if self.mon.is_home() { super::empty::left_controls() } else { super::empty::left_controls_secondary(self.search) };
             c.extend(self.pin_boxes());
+            c.extend(self.media_box(self.base_width()));
             c
         };
         super::empty::side_is_empty(self.wanted_length(cx), super::host::side_height_on(self.mon, cx), &controls, point)
@@ -279,6 +291,7 @@ impl LeftIsland {
         2.0 * plan::SIDE_PAD + plan::LOGO
             + if search { plan::LOGO_GAP + plan::SEARCH_BUTTON } else { 0.0 }
             + if self.weather.is_some() { plan::WEATHER_GAP + 36.0 } else { 0.0 }
+            + if self.media_width() > 0.0 { plan::media_width(plan::MediaRoom::Cover) } else { 0.0 }
             + pins_extra(self.pins_n)
     }
 
@@ -652,6 +665,8 @@ impl Render for LeftIsland {
                 .child(text)
         });
 
+        let song = self.render_media(pal, k, vertical, weather_alpha, field_hidden, cx);
+
         // the pinned apps that are not running, as launchers at the island's right end (issue 137): a click starts the app, a right
         // click opens its menu, as on the middle island
         let launchers = (self.pins_n > 0)
@@ -706,7 +721,7 @@ impl Render for LeftIsland {
             .on_mouse_up(MouseButton::Right, cx.listener(|me, ev: &MouseUpEvent, _, cx| me.right_click(ev.position, ev.modifiers.shift, cx)))
             // a double click on the same glass shows the desktop (again: brings the windows back), as the island's menu says
             .on_mouse_down(MouseButton::Left, cx.listener(|me, ev: &MouseDownEvent, _, cx| me.left_down(ev.position, ev.click_count, cx)))
-            .child(h_flex().size_full().when(!vertical, |d| d.px(px(plan::SIDE_PAD * k))).when(vertical, |d| d.flex_col().py(px(plan::SIDE_PAD * k))).items_center().when(show_logo, |d| d.child(logo)).children(search).children(weather).children(launchers))
+            .child(h_flex().size_full().when(!vertical, |d| d.px(px(plan::SIDE_PAD * k))).when(vertical, |d| d.flex_col().py(px(plan::SIDE_PAD * k))).items_center().when(show_logo, |d| d.child(logo)).children(search).children(weather).children(song).children(launchers))
     }
 }
 

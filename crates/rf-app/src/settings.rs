@@ -1795,6 +1795,19 @@ pub struct Settings {
     /// In the One bar style the bar, its islands and the dock's panels take MoonFiles' theme (Light, Dark, OLED black, a theme folder,
     /// the accent and the material) instead of the system's glass tones. Off: the dock looks as it always did.
     pub dock_bar_app_theme: bool,
+    /// The islands, the bar and every panel and menu of the dock wear the app's theme (FoolMoon's look while it is followed), in any
+    /// style. A colour of the dock's own (`dock_tint`) comes first. Off: the dock's own neutral glass.
+    pub dock_wear_theme: bool,
+    /// What is playing stands at the left island's end: the cover, the title and the artist, play / pause and next (only while something is).
+    pub dock_media: bool,
+    /// The Start panel's shape (`rf_win::dock::startpage::Shape`): tiles in a row (4 to 8), the icons and the panel's height in percent,
+    /// the names under the icons, the picture with the greeting and the clock at the top, and the tiles on soft cards.
+    pub dock_start_cols: u8,
+    pub dock_start_icons: u8,
+    pub dock_start_height: u8,
+    pub dock_start_names: bool,
+    pub dock_start_band: bool,
+    pub dock_start_plates: bool,
     /// Place the dock on the bottom or right edge.
     pub dock_position: DockPosition,
     /// The city the dock's weather is for. Empty: no weather and no network request.
@@ -2477,6 +2490,14 @@ impl Default for Settings {
             dock_backdrop_always: false,
             dock_backdrop_hide_maximized: false,
             dock_bar_app_theme: false,
+            dock_wear_theme: false,
+            dock_media: true,
+            dock_start_cols: 6,
+            dock_start_icons: 100,
+            dock_start_height: 100,
+            dock_start_names: true,
+            dock_start_band: true,
+            dock_start_plates: false,
             dock_position: DockPosition::Bottom,
             dock_weather_city: String::new(),
             dock_weather_location: false,
@@ -3008,7 +3029,7 @@ impl Settings {
     }
 
     /// The material as the windows have it, in the same way.
-    fn backdrop_worn(&self) -> BackdropPref {
+    pub fn backdrop_worn(&self) -> BackdropPref {
         self.follow_foolmoon.then(|| crate::foolmoon_bridge::backdrop(self.backdrop)).flatten().unwrap_or(self.backdrop)
     }
 
@@ -3164,7 +3185,12 @@ impl Settings {
         }
     }
 
-    /// For "Import settings".
+    /// The Start panel's shape as chosen.
+    pub fn start_shape(&self) -> rf_win::dock::startpage::Shape {
+        rf_win::dock::startpage::Shape { cols: self.dock_start_cols, icons: self.dock_start_icons, names: self.dock_start_names, height: self.dock_start_height, band: self.dock_start_band }
+    }
+
+    /// For \"Import settings\".
     pub fn parse_lenient_pub(text: &str) -> Result<Settings, toml::de::Error> {
         Self::parse_lenient(text)
     }
@@ -3175,6 +3201,7 @@ impl Settings {
         rf_win::dock::layout::set_radius(self.dock_corner_radius as f32);
         crate::foolmoon_bridge::wear_glass();
         rf_win::dock::layout::set_float(self.dock_float as f32, self.dock_handle);
+        rf_win::dock::startpage::set_shape(self.start_shape());
         rf_win::dock::preview::set_size(self.dock_preview_size.max(1) as f32 / 100.0);
         rf_win::dock::fullscreen::set_ignored_apps(&self.dock_fullscreen_ignored_apps);
         sync_name_index(self.name_index, &self.index_excluded, self.index_hard_drives, &self.index_drives, &self.index_clouds);
@@ -4316,7 +4343,7 @@ mod dock_tests {
         let old = Settings::parse_lenient("theme = \"dark\"\n").unwrap();
         assert!(!old.dock_enabled && old.dock_reserve && old.dock_weather_city.is_empty());
         assert!(!old.dock_window_titles);
-        assert!(!old.dock_bar_app_theme);
+        assert!(!old.dock_bar_app_theme && !old.dock_wear_theme);
     }
 
     #[test]
@@ -4420,7 +4447,7 @@ dock_own_notifications = 3
         assert_eq!(Settings::default().dock_position, DockPosition::Bottom);
         assert!(Settings::default().dock_start_icon.is_empty());
         assert!(Settings::parse_lenient("theme = \"dark\"\n").unwrap().dock_start_icon.is_empty());
-        let s = Settings { dock_enabled: true, dock_reserve: false, dock_show_task_manager: true, dock_window_titles: true, dock_bar_app_theme: true, dock_position: DockPosition::Right, dock_weather_city: "Erzincan".into(), dock_start_icon: "custom-start.png".into(), ..Default::default() };
+        let s = Settings { dock_enabled: true, dock_reserve: false, dock_show_task_manager: true, dock_window_titles: true, dock_bar_app_theme: true, dock_wear_theme: true, dock_position: DockPosition::Right, dock_weather_city: "Erzincan".into(), dock_start_icon: "custom-start.png".into(), ..Default::default() };
         let text = toml::to_string_pretty(&s).unwrap();
         let back = Settings::parse_lenient(&text).unwrap();
         assert!(back.dock_enabled);
@@ -4428,7 +4455,7 @@ dock_own_notifications = 3
         assert!(back.dock_show_task_manager);
         assert!(!Settings::default().dock_show_task_manager);
         assert!(back.dock_window_titles);
-        assert!(back.dock_bar_app_theme);
+        assert!(back.dock_bar_app_theme && back.dock_wear_theme);
         assert_eq!(back.dock_weather_city, "Erzincan");
         assert_eq!(back.dock_start_icon, "custom-start.png");
         assert_eq!(back.dock_position, DockPosition::Right);

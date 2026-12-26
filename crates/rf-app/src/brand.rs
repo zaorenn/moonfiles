@@ -20,6 +20,21 @@ pub static FONTS: &[&[u8]] = &[
     include_bytes!("../assets/fonts/Doto-Black.ttf"),
 ];
 
+/// The names the first two go by.
+pub const HEAD: &str = "Bricolage Grotesque 96pt";
+pub const BODY: &str = "Bricolage Grotesque";
+
+/// The words' two fonts, for a surface that draws in them; loaded when the first one opens.
+pub fn add_fonts_once(cx: &gpui_kit::App) {
+    static DONE: std::sync::Once = std::sync::Once::new();
+    DONE.call_once(|| {
+        let two = FONTS[..2].iter().map(|f| std::borrow::Cow::Borrowed(*f)).collect();
+        if let Err(e) = cx.text_system().add_fonts(two) {
+            log::warn!("fonts: {e:#}");
+        }
+    });
+}
+
 /// The wordmark's width over its height.
 pub fn wordmark_aspect() -> f32 {
     view_box(WORDMARK).map(|(w, h)| w / h).unwrap_or(3.57)

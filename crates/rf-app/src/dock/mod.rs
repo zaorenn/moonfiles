@@ -153,6 +153,11 @@ pub fn run(messages: Option<UnboundedReceiver<String>>, cx: &mut App) {
     host::run(messages, cx);
 }
 
+/// FoolMoon's look changed: a dock that wears the theme works its colours and its material out again. Nothing in a process without a dock.
+pub fn look_worn(cx: &mut App) {
+    host::look_worn(cx);
+}
+
 /// Opens the Start panel, or closes it when it is the open one: what a click on the logo does. The shell host's keyboard layer
 /// (`shell/keylayer.rs`) calls it for a tap of the Windows key. False: it could not open (see `panel::toggle_start_reported`).
 pub fn toggle_start(cx: &mut App) -> bool {

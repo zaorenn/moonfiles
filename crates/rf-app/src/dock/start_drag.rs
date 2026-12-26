@@ -293,7 +293,7 @@ impl StartView {
         let from = rules::local_slot(c.picked.slot()?, c.first, c.count)?;
         let over = c.over.map(|s| rules::clamped_local_slot(s, c.first, c.count));
         let cell = *rules::cells_while_held(c.count, from, over).get(from)?;
-        Some(((cell % page::COLS) as f32, (cell / page::COLS) as f32))
+        Some(((cell % page::cols()) as f32, (cell / page::cols()) as f32))
     }
 
     /// The first slot and the number of tiles of the grid's page that is shown.
@@ -307,13 +307,13 @@ impl StartView {
         let b = self.drag.grid.get()?;
         let (first, count) = self.page_tiles();
         let local = rules::local_slot(slot, first, count)?;
-        Some(point(b.origin.x + px(CELL_W * (local % page::COLS) as f32), b.origin.y + px(page::TILE_H * (local / page::COLS) as f32)))
+        Some(point(b.origin.x + px(cell_w() * (local % page::cols()) as f32), b.origin.y + px(page::tile_h() * (local / page::cols()) as f32)))
     }
 
     fn grid_box(&self) -> Option<Grid> {
         let b = self.drag.grid.get()?;
         let (first, count) = self.page_tiles();
-        Some(Grid { origin: (f32::from(b.origin.x), f32::from(b.origin.y)), cell: (CELL_W, page::TILE_H), cols: page::COLS, rows: self.layout.rows, first, count })
+        Some(Grid { origin: (f32::from(b.origin.x), f32::from(b.origin.y)), cell: (cell_w(), page::tile_h()), cols: page::cols(), rows: self.layout.rows, first, count })
     }
 
     /// The rectangles a point is judged by. The grid is there only while the home page shows it.
@@ -437,7 +437,7 @@ impl StartView {
             return;
         }
         let (first, count) = self.page_tiles();
-        let cells: Vec<(f32, f32)> = (0..count).map(|j| ((j % page::COLS) as f32, (j / page::COLS) as f32)).collect();
+        let cells: Vec<(f32, f32)> = (0..count).map(|j| ((j % page::cols()) as f32, (j / page::cols()) as f32)).collect();
         let duration = if crate::settings::animations() { rules::SLIDE_MS } else { 0 };
         let looking = picked.app().cloned();
         let shortcut = if picked.app().is_some() { Shortcut::Looking } else { Shortcut::Missing };
@@ -511,7 +511,7 @@ impl StartView {
         let from = rules::local_slot(c.picked.slot()?, c.first, c.count)?;
         let hole = c.over.map(|s| rules::clamped_local_slot(s, c.first, c.count));
         let cell = *rules::cells_while_held(c.count, from, hole).get(onto)?;
-        Some(((cell % page::COLS) as f32, (cell / page::COLS) as f32))
+        Some(((cell % page::cols()) as f32, (cell / page::cols()) as f32))
     }
 
     /// The held thing is at `pos` (panel window coordinates): where it is, what that means, what to show.
@@ -773,14 +773,14 @@ impl StartView {
         let (left, top) = (pos.x - grab.x, pos.y - grab.y);
         if let Picked::Folder { name, slot } = &picked {
             let apps = self.folder_at(*slot)?.apps.clone();
-            let picture = self.folder_picture(&apps, page::TILE_ICON, pal, cx);
+            let picture = self.folder_picture(&apps, page::tile_icon(), pal, cx);
             return Some(
                 v_flex()
                     .absolute()
                     .left(left)
                     .top(top)
-                    .w(px(CELL_W))
-                    .h(px(page::TILE_H))
+                    .w(px(cell_w()))
+                    .h(px(page::tile_h()))
                     .items_center()
                     .pt(px(12.))
                     .gap(px(6.))
@@ -795,13 +795,13 @@ impl StartView {
         let app = picked.app()?.clone();
         let ghost = match picked {
             Picked::Pin { .. } => {
-                let icon = self.app_picture(&app, page::TILE_ICON, pal, cx);
+                let icon = self.app_picture(&app, page::tile_icon(), pal, cx);
                 v_flex()
                     .absolute()
                     .left(left)
                     .top(top)
-                    .w(px(CELL_W))
-                    .h(px(page::TILE_H))
+                    .w(px(cell_w()))
+                    .h(px(page::tile_h()))
                     .items_center()
                     .pt(px(12.))
                     .gap(px(6.))
@@ -836,7 +836,7 @@ fn make_room(c: &mut Carry, over: Option<usize>) {
     c.over = over;
     if let Some(from) = c.picked.slot().and_then(|s| rules::local_slot(s, c.first, c.count)) {
         let held_over = over.map(|s| rules::clamped_local_slot(s, c.first, c.count));
-        let cells: Vec<(f32, f32)> = rules::cells_while_held(c.count, from, held_over).into_iter().map(|cell| ((cell % page::COLS) as f32, (cell / page::COLS) as f32)).collect();
+        let cells: Vec<(f32, f32)> = rules::cells_while_held(c.count, from, held_over).into_iter().map(|cell| ((cell % page::cols()) as f32, (cell / page::cols()) as f32)).collect();
         c.slides.retarget(&cells, crate::dock::backdrop::now_ms());
     }
 }
