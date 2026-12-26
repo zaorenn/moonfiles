@@ -2558,7 +2558,9 @@ impl Render for PropsView {
 
         v_flex()
             .size_full()
+            .relative()
             .bg(p.window_bg)
+            .children(crate::grain::ground(p.dark))
             .text_color(p.text)
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|v, ev: &KeyDownEvent, window, cx| match ev.keystroke.key.as_str() {

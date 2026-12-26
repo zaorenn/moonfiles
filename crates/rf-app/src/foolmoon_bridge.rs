@@ -149,6 +149,12 @@ pub fn ground(dark: bool) -> Option<Hsla> {
     worn().filter(|w| w.palette.dark == dark).map(|w| Hsla { a: 1., ..color(w.look.tokens.canvas) })
 }
 
+/// The light inside the look, the colour it is laid on and how strong its specks are, while the look is grain (grain.rs draws them).
+pub fn grain(dark: bool) -> Option<(foolmoon_core::theme::Wash, Color, f64)> {
+    let w = worn().filter(|w| w.palette.dark == dark)?;
+    Some((w.look.wash?, w.look.tokens.canvas, w.look.finish.grain))
+}
+
 /// Raised out of the stone: 1 for a button, 2 for a card, 3 for something that floats just over the page; with the stone's colour there.
 /// `None` when `p` is not the worn look's, or is liquid glass: draw a hairline.
 pub fn raised(p: &Palette, level: u8) -> Option<(Hsla, Vec<BoxShadow>)> {
@@ -205,17 +211,19 @@ fn palette_of(look: &Look) -> Palette {
     let veil = |c: Color, a: f32| Hsla { a, ..color(c) };
     // the window's ground carries the material; what lies on it is clear, or a step of the same stone
     let ground = veil(t.canvas, 1. - clear);
+    // grain's light is in the window's ground (grain.rs): what lies on it is smoked glass, dark enough to read on
+    let lit = look.wash.is_some();
     Palette {
         dark,
         window_bg: ground,
         titlebar_bg: none,
         sidebar_bg: none,
-        content_bg: veil(t.stone, if clear > 0.02 { (1. - clear).min(0.72) } else { 1. }),
-        address_bg: veil(t.sunk, if clear > 0.02 { 0.55 } else { 1. }),
+        content_bg: veil(t.stone, if lit { 0.5 } else if clear > 0.02 { (1. - clear).min(0.72) } else { 1. }),
+        address_bg: veil(t.sunk, if lit { 0.7 } else if clear > 0.02 { 0.55 } else { 1. }),
         toolbar_bg: none,
         card_bg: color(t.float),
         bar_bg: none,
-        tile_bg: veil(t.raise, if clear > 0.02 { 0.72 } else { 1. }),
+        tile_bg: veil(t.raise, if lit || clear > 0.02 { 0.72 } else { 1. }),
         tile_hover: color(t.raise.toward(t.ink1, 0.05)),
         border: color(t.line),
         divider: color(t.line),
@@ -229,7 +237,7 @@ fn palette_of(look: &Look) -> Palette {
         pressed: veil(t.ink1, if dark { 0.1 } else { 0.09 }),
         selection: color(t.accent_soft),
         selection_border: veil(t.accent, 0.55),
-        tab_active: veil(t.raise, if clear > 0.02 { 0.8 } else { 1. }),
+        tab_active: veil(t.raise, if lit || clear > 0.02 { 0.8 } else { 1. }),
         danger: color(t.bad),
         liquid: false,
     }

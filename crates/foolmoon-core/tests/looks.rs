@@ -32,6 +32,16 @@ fn says_the_same_as_the_pages() {
             assert!(ok, "{choice}: {k} is {g}, the pages say {v}");
         }
         assert_eq!(got.material.id(), want["material"]);
+        match (&got.wash, &want["wash"]) {
+            (None, w) => assert!(w.is_null(), "{choice}: the pages have a glow"),
+            (Some(g), w) => {
+                let n = |v: &Value| v.as_f64().unwrap();
+                assert!((g.at.0 - n(&w["at"][0])).abs() < 0.002 && (g.at.1 - n(&w["at"][1])).abs() < 0.002 && (g.reach - n(&w["reach"])).abs() < 0.002 && (g.film - n(&w["film"])).abs() < 0.002, "{choice}: {g:?} {w}");
+                for (i, (p, c)) in g.stops.iter().enumerate() {
+                    assert!((p - n(&w["stops"][i][0])).abs() < 0.001 && near(&c.to_string(), w["stops"][i][1].as_str().unwrap()), "{choice}: {g:?} {w}");
+                }
+            }
+        }
         let r = &got.relief;
         for (k, g) in [("raise1", &r.raise1), ("raise2", &r.raise2), ("raise3", &r.raise3), ("sink1", &r.sink1), ("sink2", &r.sink2), ("float", &r.float)] {
             assert!(same_css(&css(g), want["relief"][k].as_str().unwrap()), "{choice}: {k}\n  {}\n  {}", css(g), want["relief"][k]);
@@ -50,15 +60,20 @@ fn every_word_can_be_read() {
         seed
     };
     for i in 0..700 {
-        let material = Material::ALL[i % 7];
+        let material = Material::ALL[i % Material::ALL.len()];
         let (a, b, c, d) = (next(), next(), next(), next());
         let finish = serde_json::json!({ "clear": (a % 60) as f64 / 100., "depth": (b % 100) as f64 / 100., "angle": c % 360 }).as_object().unwrap().clone();
         let ink = if i % 3 == 0 { vec![("t".into(), Color(c | 255)), ("t3".into(), Color(d | 255))] } else { vec![] };
-        let t = Choice { base: if i % 2 == 0 { Base::Blood } else { Base::New }, material, stone: Some(Color(a | 255)), accent: Some(Color(b | 255)), finish, ink }.resolve().tokens;
+        let look = Choice { base: if i % 2 == 0 { Base::Blood } else { Base::New }, material, stone: Some(Color(a | 255)), accent: Some(Color(b | 255)), finish, ink }.resolve();
+        let t = look.tokens;
         for (what, ink, want) in [("ink1", t.ink1, 6.9), ("ink2", t.ink2, 6.3), ("ink3", t.ink3, 4.5), ("accent", t.accent_ink, 4.5), ("ok", t.ok, 4.4), ("bad", t.bad, 4.4)] {
             for (on, ground) in [("stone", t.stone), ("raise", t.raise), ("sunk", t.sunk), ("canvas", t.canvas), ("float", t.float)] {
                 // a middling stone leaves no room for the strongest contrast; black or white is then the best there is
                 assert!(ink.contrast(ground) >= want || ink == Color::WHITE || ink == Color::BLACK, "{material:?} {i}: {what} {ink} on {on} {ground} is {:.2}", ink.contrast(ground));
+            }
+            // words lie across the glow too
+            if let Some(w) = look.wash {
+                assert!(ink.contrast(w.stops[0].1) >= want.min(6.) || ink == Color::WHITE, "{material:?} {i}: {what} {ink} on the glow {} is {:.2}", w.stops[0].1, ink.contrast(w.stops[0].1));
             }
         }
         assert!(t.on_accent.contrast(t.accent) >= 4.4, "{material:?} {i}: {} on {}", t.on_accent, t.accent);

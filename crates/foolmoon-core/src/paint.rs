@@ -5,7 +5,7 @@
 //! is there; a picture that started out empty ends up premultiplied, the way a layered window takes
 //! it.
 
-use crate::theme::{Color, Look, Shade};
+use crate::theme::{Color, Look, Shade, Wash};
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct Rect {
@@ -666,5 +666,114 @@ mod tests {
         assert!(a.cut(&Rect::new(50., 0., 5., 5.)).is_empty());
         assert_eq!(a.join(&Rect::default()), a);
         assert_eq!(Rect::new(95., -4., 20., 10.).within(&Rect::new(0., 0., 100., 50.)), Rect::new(80., 0., 20., 10.));
+    }
+}
+
+/* ---- grain ---- */
+
+fn step(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+/// One sheet of folds: how brightly each point of it is lit, 0…1. A fold rises slowly out of the dark and turns over at a crisp edge.
+fn sheet(x: f32, y: f32, n: f32, seed: f32) -> f32 {
+    let (x, y) = (x + 0.22 * (y * 1.9 + seed).sin(), y + 0.17 * (x * 1.6 + seed * 1.7).cos());
+    let u = x * n + y * n * 0.62 + 0.26 * (y * 2.7 + seed * 2.3).sin() + 0.1 * (x * 5.1 + seed).sin();
+    let (f, w) = (u - u.floor(), 0.05 + 0.11 * (0.5 + 0.5 * (y * 3.1 + seed * 3.).sin()));
+    step(0., 1. - w, f).powf(1.5) * step(1., 1. - w, f) * (0.72 + 0.28 * (u.floor() * 2.4 + seed).sin())
+}
+
+/// The light inside grain, at rest: silk folded in the dark, lit from one side; the same picture the launcher's pages draw
+/// (src/ui/ember.ts). Made once for a look and laid over a window's ground so that it covers it, held at the side it is lit from
+/// (`Wash::at`); 640 × 400 is plenty, there is nothing sharp in it. The [`specks`] go over it.
+pub fn silk(l: &Wash, ground: Color, w: i32, h: i32) -> Pic {
+    let mut out = Pic::new(w, h);
+    let rgb = |c: Color| [c.0 >> 24, c.0 >> 16 & 255, c.0 >> 8 & 255].map(|v| v as f32);
+    let (g, [c0, c1, c2, c3]) = (rgb(ground), l.stops.map(|(_, c)| rgb(c)));
+    let (ax, ay, reach) = (l.at.0 as f32, l.at.1 as f32, l.reach as f32);
+    let len = (ax - 0.5).hypot(ay - 0.5).max(1e-4);
+    let (dx, dy) = ((ax - 0.5) / len, (ay - 0.5) / len);
+    let row = |y: usize, line: &mut [u32]| {
+        for (x, px) in line.iter_mut().enumerate() {
+            let (vx, vy) = ((x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32);
+            let (qx, qy) = ((vx - 0.5) * 1.6, vy - 0.5);
+            let (px_, py) = (-qx * dy + qy * dx, qx * dx + qy * dy);
+            let lit = (1. - ((vx - ax) / reach).hypot((vy - ay) / reach)).clamp(0., 1.).powf(1.05);
+            // a wide sheet, and a finer one lying across it further back
+            let (a, b) = (sheet(px_, py, 1.25, 0.4), sheet(-py + 0.3, px_ + 0.1, 1.7, 2.1));
+            // a second, faint light from across keeps the far side from going flat
+            let far = (1. - ((vx - 1. + ax) / (reach * 0.75)).hypot((vy - 1. + ay) / (reach * 0.75))).clamp(0., 1.);
+            let k = (lit * (0.2 + 1.02 * a + 0.34 * b * (1. - a)) + far * far * (0.04 + 0.2 * b)).clamp(0., 1.);
+            let (s3, s2, s1, s0) = (step(0., 0.26, k), step(0.2, 0.5, k), step(0.44, 0.78, k), step(0.76, 1., k));
+            let c = [0, 1, 2].map(|i| {
+                let m = |a: f32, b: f32, t: f32| a + (b - a) * t;
+                (m(m(m(m(g[i], c3[i], s3), c2[i], s2), c1[i], s1), c0[i], s0) + 0.5) as u32
+            });
+            *px = 0xFF00_0000 | c[0] << 16 | c[1] << 8 | c[2];
+        }
+    };
+    out.px.chunks_exact_mut(w.max(1) as usize).enumerate().for_each(|(y, line)| row(y, line));
+    out
+}
+
+/// The coarse grain of film, a tile to lay side by side at the screen's own pixels: `strength` is `Finish::grain`. Its dark specks
+/// are the strong ones, so black stays black and the light breaks up into it. Black or white at some strength, not premultiplied.
+pub fn specks(strength: f64, side: i32) -> Pic {
+    let mut out = Pic::new(side, side);
+    let a = strength as f32 * 0.3;
+    let deep = (a * 1.9).min(0.95);
+    let table = [deep, deep, deep, deep, a, 0., a * 0.2, a * 0.45, a * 0.45, a * 0.45, a * 0.45];
+    let mut seed = 0x9E37_79B9u32;
+    let mut next = || {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        (seed >> 8) as f32 / (1 << 24) as f32
+    };
+    for px in &mut out.px {
+        let v = (next() + next()) * 5.;
+        let i = (v as usize).min(9);
+        let k = table[i] + (table[i + 1] - table[i]) * (v - i as f32);
+        *px = ((k * 255. + 0.5) as u32) << 24 | if v > 5. { 0x00FF_FFFF } else { 0 };
+    }
+    out
+}
+
+#[cfg(test)]
+mod grain {
+    use super::*;
+    use crate::{Choice, Material};
+
+    #[test]
+    fn the_light_is_on_its_side_and_never_brighter_than_the_words_were_worked_out_for() {
+        for angle in [0, 90, 180, 315] {
+            let finish = serde_json::json!({ "angle": angle, "tint": 1. }).as_object().unwrap().clone();
+            let look = Choice { material: Material::Grain, finish, ..Default::default() }.resolve();
+            let wash = look.wash.unwrap();
+            let pic = silk(&wash, look.tokens.canvas, 160, 100);
+            let bright = |c: u32| (c >> 16 & 255) + (c >> 8 & 255) + (c & 255);
+            let (mut near, mut across) = (0u64, 0u64);
+            for y in 0..100 {
+                for x in 0..160 {
+                    let c = pic.at(x, y);
+                    assert!(look.tokens.ink3.contrast(Color(c << 8 | 255)) >= 4.5, "{angle} {x} {y} {c:x}");
+                    let (dx, dy) = (x as f64 / 160. - wash.at.0, y as f64 / 100. - wash.at.1);
+                    *(if dx.hypot(dy) < 0.5 { &mut near } else { &mut across }) += bright(c) as u64;
+                }
+            }
+            assert!(near > 0 && across > 0, "{angle}");
+        }
+        assert!(Choice::default().resolve().wash.is_none());
+    }
+
+    #[test]
+    fn specks_are_faint_and_mostly_dark() {
+        let p = specks(0.7, 128);
+        let (mut dark, mut pale) = (0u64, 0u64);
+        for c in &p.px {
+            *(if c & 255 == 0 { &mut dark } else { &mut pale }) += (c >> 24) as u64;
+        }
+        assert!(dark > pale * 3 && p.px.iter().all(|c| c >> 24 < 110), "{dark} {pale}");
+        assert!(specks(0., 32).px.iter().all(|c| c >> 24 == 0));
     }
 }

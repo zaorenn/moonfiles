@@ -856,7 +856,7 @@ impl Render for LookWindow {
             .size_full()
             .track_focus(&self.focus)
             .text_color(p.text)
-            .when(!overlay, |d| d.bg(p.window_bg))
+            .when(!overlay, |d| d.bg(p.window_bg).children(crate::grain::ground(p.dark)))
             .when_some(cx.global::<LookSettings>().look_backdrop_color, |d, c| d.bg(rgb(c)))
             // where the window's text selection lives: without it, text the toolkit draws as selectable cannot be selected (the
             // file manager's windows have it from the toolkit's Root, which this window does not use)

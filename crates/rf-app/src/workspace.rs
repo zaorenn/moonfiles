@@ -10604,7 +10604,9 @@ impl Render for Workspace {
             // phase's listeners run only for a pointer over the element, this one for a pointer outside it)
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, ev: &MouseUpEvent, window, cx| this.tab_released_outside(ev, window, cx)))
             .size_full()
+            .relative()
             .bg(p.window_bg)
+            .children(crate::grain::ground(p.dark))
             .text_color(p.text)
             // Windows 10 draws no top edge on a window without a title bar (Windows 11 does): the line is drawn here, as Windows
             // Terminal does (issue 990: "a line is missing from the top of the window"), but not on a maximized window, which has none

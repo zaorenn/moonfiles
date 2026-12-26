@@ -186,11 +186,13 @@ pub enum Material {
     Paper,
     /// Liquid glass in daylight: a pale, clear pane with a bright edge.
     Crystal,
+    /// Black stone with the accent glowing in one corner of it, in coarse grain.
+    Grain,
 }
 impl Material {
-    pub const ALL: [Material; 8] = [Material::Moonstone, Material::Glass, Material::Frost, Material::Obsidian, Material::Ceramic, Material::Titanium, Material::Paper, Material::Crystal];
+    pub const ALL: [Material; 9] = [Material::Moonstone, Material::Glass, Material::Frost, Material::Obsidian, Material::Ceramic, Material::Titanium, Material::Paper, Material::Crystal, Material::Grain];
     pub fn id(self) -> &'static str {
-        ["moonstone", "glass", "frost", "obsidian", "ceramic", "titanium", "paper", "crystal"][self as usize]
+        ["moonstone", "glass", "frost", "obsidian", "ceramic", "titanium", "paper", "crystal", "grain"][self as usize]
     }
     pub fn of(id: &str) -> Option<Material> {
         Material::ALL.into_iter().find(|m| m.id() == id)
@@ -219,6 +221,7 @@ pub enum Texture {
     Grain,
     Brushed,
     Paper,
+    Film,
 }
 
 /// 0…1 each, but `clear` (0…0.6, for liquid glass 0…0.95), `blur` and `radius` (pixels) and `angle`: where the light comes
@@ -265,6 +268,7 @@ fn recipe(m: Material) -> Recipe {
         Material::Ceramic => r(true, [0.918, 0.008], [-0.03, 0.022, -0.014], [0.6, 0.65, 0.6, 0.08, 0., 24., 14., 315.], Texture::Grain),
         Material::Titanium => r(false, [0.312, 0.005], [-0.05, 0.034, -0.022], [0.3, 0.25, 0.5, 0.5, 0., 24., 8., 300.], Texture::Brushed),
         Material::Crystal => r(true, [0.952, 0.012], [-0.03, 0.02, -0.016], [0.3, 0.75, 0.9, 0., 0.62, 22., 16., 315.], Texture::Grain),
+        Material::Grain => r(false, [0.172, 0.012], [-0.035, 0.042, -0.018], [0.28, 0.6, 0.2, 0.7, 0., 24., 16., 315.], Texture::Film),
         Material::Paper => Recipe { hue: Some(1.45), ..r(true, [0.93, 0.02], [-0.028, 0.02, -0.012], [0.18, 0.4, 0.1, 0.6, 0., 20., 10., 315.], Texture::Paper) },
     }
 }
@@ -377,9 +381,39 @@ pub struct Glass {
     pub angle: f64,
 }
 
+/// The accent inside the stone: an ellipse of light round `at` (0…1 of the surface, or a little outside it), `reach` times as wide
+/// and as high as the surface, coloured by `stops` from its middle (0) outwards (1), where nothing of it is left. `paint::glow` draws it.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Wash {
+    pub at: (f64, f64),
+    pub reach: f64,
+    /// How much of the grain it takes: a light without a colour shows every speck.
+    pub film: f64,
+    pub stops: [(f64, Color); 4],
+}
+
+/// The accent glowing in dark stone: dim enough that words can be read across it, warmer at its middle as embers are. `much` is
+/// how strong it is and how far it goes.
+fn wash_of(accent: Color, much: f64, fall: (f64, f64)) -> Option<Wash> {
+    if much < 0.02 {
+        return None;
+    }
+    let [_, c, h] = to_lch(accent);
+    let full = (c / 0.1).min(1.);
+    let c = c.min(0.19) * (0.4 + much * 1.2).min(1.);
+    let d = (1.1 - h).sin().atan2((1.1 - h).cos());
+    let warm = h + if d.abs() < 1.2 { d.clamp(-0.2, 0.2) } else { 0. };
+    let dim = 0.95 * (0.8 + full * 0.2);
+    let at = |l: f64, k: f64, hue: f64| from_lch([l * dim, c * k, hue]);
+    let place = |v: f64| milli(0.5 + v * 0.68);
+    Some(Wash { at: (place(fall.0), place(fall.1)), reach: milli(0.6 + much * 0.9), film: milli(0.5 + full * 0.5), stops: [(0., at(0.47, 1., warm)), (0.24, at(0.41, 1., (h + warm) / 2.)), (0.52, at(0.29, 0.72, h)), (0.78, at(0.2, 0.4, h))] })
+}
+
 #[derive(Clone, PartialEq, Debug)]
 pub struct Look {
     pub glass: Glass,
+    /// Only grain has one.
+    pub wash: Option<Wash>,
     pub material: Material,
     pub texture: Texture,
     pub finish: Finish,
@@ -424,10 +458,20 @@ impl Choice {
         let at = |dl: f64| from_lch([l + dl, c, h]);
         let (stone, raise, sunk, canvas, float) = (at(0.), at(r.raise), at(r.sunk), at(r.canvas), at(if light { 0.03 } else { r.raise + 0.012 }));
 
+        let wanted = self.accent.unwrap_or(self.base.accent());
+        let rad = f.angle.to_radians();
+        let fall = (-rad.sin(), rad.cos());
+        let wash = if self.material == Material::Grain { wash_of(wanted, f.tint, fall) } else { None };
+
         // ink: held to the contrast it needs on the ground that is hardest to read on. The desktop
         // shines through clear stone, evened out by Windows to about this grey.
         let behind = stone.toward(Color(if light { 0xEFEF_EFFF } else { 0x3030_30FF }), f.clear);
-        let grounds = if light { [sunk, canvas, behind] } else { [float, raise, behind] };
+        // where the accent glows words stand on its brightest place, and on what is raised there
+        let grounds = match wash {
+            _ if light => [sunk, canvas, behind],
+            Some(w) => [float, raise, w.stops[0].1.toward(Color::WHITE, 0.05)],
+            None => [float, raise, behind],
+        };
         let own = |k: &str| self.ink.iter().find(|(n, _)| n == k).map(|(_, c)| *c);
         let ink = |l: f64, want: f64, own: Option<Color>| readable(own.unwrap_or_else(|| from_lch([l, (c * 0.6 + 0.003).min(0.012), h])), &grounds, want);
         let ink1 = ink(if light { 0.23 } else { 0.955 }, if own("t").is_some() { 7. } else { 12. }, own("t"));
@@ -435,7 +479,6 @@ impl Choice {
         let ink3 = ink(if light { 0.53 } else { 0.64 }, 4.6, own("t3"));
 
         // the accent as a fill carries the ink that reads best on it; as ink it is moved until it reads
-        let wanted = self.accent.unwrap_or(self.base.accent());
         let deep = from_lch([0.17, 0.01, h]);
         let white = Color::WHITE.contrast(wanted);
         let on_accent = if white >= 4.5 || white > deep.contrast(wanted) { Color::WHITE } else { deep };
@@ -463,8 +506,6 @@ impl Choice {
         }
         let glass = Glass { sigma: milli(f.blur * 0.37), saturate: 1.8, gain: milli(gain), lift: milli(lift), tint: stone, density, refract: f.refract, fringe: f.fringe, reflect: f.gloss, shadow: f.shadow, angle: f.angle };
 
-        let rad = f.angle.to_radians();
-        let fall = (-rad.sin(), rad.cos());
         let hi = Color::WHITE.with_alpha(if light { 0.55 + f.gloss * 0.4 } else { 0.028 + f.gloss * 0.05 });
         let sh = if light { from_lch([0.45, 0.03, h]) } else { Color::BLACK }.with_alpha(if light { 0.1 + f.depth * 0.2 } else { 0.22 + f.depth * 0.42 });
 
@@ -486,6 +527,7 @@ impl Choice {
         let own_or = |k: &str, a: u32, b: u32| own(k).unwrap_or(Color(if light { a } else { b }));
         Look {
             glass,
+            wash,
             material: self.material,
             texture: r.texture,
             finish: f,
@@ -536,7 +578,7 @@ impl Choice {
         let ink = ["t", "t2", "t3", "ok", "bad"].into_iter().filter_map(|k| Some((k.to_owned(), Color::parse(words?.get(k)?.as_str()?)?))).collect();
         let finish = v.get("finish").and_then(Value::as_object).cloned();
         // names only the new choice has; crystal came after the old one was retired, so it never meant anything else
-        let new = matches!(s("material"), "moonstone" | "obsidian" | "ceramic" | "titanium" | "crystal") || finish.is_some();
+        let new = matches!(s("material"), "moonstone" | "obsidian" | "ceramic" | "titanium" | "crystal" | "grain") || finish.is_some();
         if new {
             return Choice { base, material: Material::of(s("material")).unwrap_or_default(), stone: Color::parse(s("stone")), accent: color("accent"), finish: finish.unwrap_or_default(), ink };
         }
