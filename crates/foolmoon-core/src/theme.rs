@@ -268,7 +268,7 @@ fn recipe(m: Material) -> Recipe {
         Material::Ceramic => r(true, [0.918, 0.008], [-0.03, 0.022, -0.014], [0.6, 0.65, 0.6, 0.08, 0., 24., 14., 315.], Texture::Grain),
         Material::Titanium => r(false, [0.312, 0.005], [-0.05, 0.034, -0.022], [0.3, 0.25, 0.5, 0.5, 0., 24., 8., 300.], Texture::Brushed),
         Material::Crystal => r(true, [0.952, 0.012], [-0.03, 0.02, -0.016], [0.3, 0.75, 0.9, 0., 0.62, 22., 16., 315.], Texture::Grain),
-        Material::Grain => r(false, [0.172, 0.012], [-0.035, 0.042, -0.018], [0.28, 0.6, 0.2, 0.7, 0., 24., 16., 315.], Texture::Film),
+        Material::Grain => r(false, [0.172, 0.012], [-0.035, 0.042, -0.018], [0.28, 0.6, 0.2, 0.7, 0., 54., 16., 315.], Texture::Film),
         Material::Paper => Recipe { hue: Some(1.45), ..r(true, [0.93, 0.02], [-0.028, 0.02, -0.012], [0.18, 0.4, 0.1, 0.6, 0., 20., 10., 315.], Texture::Paper) },
     }
 }
@@ -389,12 +389,14 @@ pub struct Wash {
     pub reach: f64,
     /// How much of the grain it takes: a light without a colour shows every speck.
     pub film: f64,
+    /// How much of what is behind the window comes through where the light is not.
+    pub clear: f64,
     pub stops: [(f64, Color); 4],
 }
 
 /// The accent glowing in dark stone: dim enough that words can be read across it, warmer at its middle as embers are. `much` is
 /// how strong it is and how far it goes.
-fn wash_of(accent: Color, much: f64, fall: (f64, f64)) -> Option<Wash> {
+fn wash_of(accent: Color, much: f64, clear: f64, fall: (f64, f64)) -> Option<Wash> {
     if much < 0.02 {
         return None;
     }
@@ -406,7 +408,7 @@ fn wash_of(accent: Color, much: f64, fall: (f64, f64)) -> Option<Wash> {
     let dim = 0.95 * (0.8 + full * 0.2);
     let at = |l: f64, k: f64, hue: f64| from_lch([l * dim, c * k, hue]);
     let place = |v: f64| milli(0.5 + v * 0.68);
-    Some(Wash { at: (place(fall.0), place(fall.1)), reach: milli(0.6 + much * 0.9), film: milli(0.5 + full * 0.5), stops: [(0., at(0.47, 1., warm)), (0.24, at(0.41, 1., (h + warm) / 2.)), (0.52, at(0.29, 0.72, h)), (0.78, at(0.2, 0.4, h))] })
+    Some(Wash { at: (place(fall.0), place(fall.1)), reach: milli(0.6 + much * 0.9), film: milli(0.5 + full * 0.5), clear: milli(clear), stops: [(0., at(0.47, 1., warm)), (0.24, at(0.41, 1., (h + warm) / 2.)), (0.52, at(0.29, 0.72, h)), (0.78, at(0.2, 0.4, h))] })
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -461,16 +463,16 @@ impl Choice {
         let wanted = self.accent.unwrap_or(self.base.accent());
         let rad = f.angle.to_radians();
         let fall = (-rad.sin(), rad.cos());
-        let wash = if self.material == Material::Grain { wash_of(wanted, f.tint, fall) } else { None };
+        let wash = if self.material == Material::Grain { wash_of(wanted, f.tint, f.clear, fall) } else { None };
 
         // ink: held to the contrast it needs on the ground that is hardest to read on. The desktop
         // shines through clear stone, evened out by Windows to about this grey.
         let behind = stone.toward(Color(if light { 0xEFEF_EFFF } else { 0x3030_30FF }), f.clear);
         // where the accent glows words stand on its brightest place, and on what is raised there
         let grounds = match wash {
-            _ if light => [sunk, canvas, behind],
-            Some(w) => [float, raise, w.stops[0].1.toward(Color::WHITE, 0.05)],
-            None => [float, raise, behind],
+            _ if light => [sunk, canvas, behind, behind],
+            Some(w) => [float, raise, w.stops[0].1.toward(Color::WHITE, 0.05), behind],
+            None => [float, raise, behind, behind],
         };
         let own = |k: &str| self.ink.iter().find(|(n, _)| n == k).map(|(_, c)| *c);
         let ink = |l: f64, want: f64, own: Option<Color>| readable(own.unwrap_or_else(|| from_lch([l, (c * 0.6 + 0.003).min(0.012), h])), &grounds, want);

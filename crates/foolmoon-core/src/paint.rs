@@ -685,7 +685,8 @@ fn sheet(x: f32, y: f32, n: f32, seed: f32) -> f32 {
 
 /// The light inside grain, at rest: silk folded in the dark, lit from one side; the same picture the launcher's pages draw
 /// (src/ui/ember.ts). Made once for a look and laid over a window's ground so that it covers it, held at the side it is lit from
-/// (`Wash::at`); 640 × 400 is plenty, there is nothing sharp in it. The [`specks`] go over it.
+/// (`Wash::at`); 640 × 400 is plenty, there is nothing sharp in it. The [`specks`] go over it. On a clear look (`Wash::clear`) only the
+/// light itself is there and the dark between the folds is left to what is behind. Not premultiplied.
 pub fn silk(l: &Wash, ground: Color, w: i32, h: i32) -> Pic {
     let mut out = Pic::new(w, h);
     let rgb = |c: Color| [c.0 >> 24, c.0 >> 16 & 255, c.0 >> 8 & 255].map(|v| v as f32);
@@ -709,7 +710,8 @@ pub fn silk(l: &Wash, ground: Color, w: i32, h: i32) -> Pic {
                 let m = |a: f32, b: f32, t: f32| a + (b - a) * t;
                 (m(m(m(m(g[i], c3[i], s3), c2[i], s2), c1[i], s1), c0[i], s0) + 0.5) as u32
             });
-            *px = 0xFF00_0000 | c[0] << 16 | c[1] << 8 | c[2];
+            let a = if l.clear > 0. { (1. - l.clear as f32 * 0.3) * step(0., 0.5, k) } else { 1. };
+            *px = ((a * 255. + 0.5) as u32) << 24 | c[0] << 16 | c[1] << 8 | c[2];
         }
     };
     out.px.chunks_exact_mut(w.max(1) as usize).enumerate().for_each(|(y, line)| row(y, line));
@@ -764,6 +766,18 @@ mod grain {
             assert!(near > 0 && across > 0, "{angle}");
         }
         assert!(Choice::default().resolve().wash.is_none());
+    }
+
+    #[test]
+    fn on_a_clear_look_the_dark_lets_the_desktop_through_and_the_light_stays() {
+        let pic = |clear: f64| {
+            let finish = serde_json::json!({ "clear": clear }).as_object().unwrap().clone();
+            let look = Choice { material: Material::Grain, finish, ..Default::default() }.resolve();
+            silk(&look.wash.unwrap(), look.tokens.canvas, 160, 100).px
+        };
+        assert!(pic(0.).iter().all(|c| c >> 24 == 255));
+        let through = pic(0.5);
+        assert!(through.iter().any(|c| c >> 24 < 8) && through.iter().any(|c| c >> 24 > 180));
     }
 
     #[test]
