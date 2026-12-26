@@ -48,17 +48,23 @@ pub(crate) fn settle(cx: &mut App, switcher_preview: bool) {
             // The pages the last window's folder, pictures and image cache filled stay in the working set until Windows is short of
             // memory, so the tray process idled at that window's peak instead of the small figure it promises (the same cause as
             // Peek's issue 440). With no window opened again for a while they go back; the 20 s is Peek's.
-            cx.spawn(async move |cx| {
-                cx.background_executor().timer(std::time::Duration::from_secs(20)).await;
-                let still_idle = cx.update(|cx| !crate::workspace::any_main_window(cx) && !crate::shell::desktop::window_open(cx));
-                if still_idle {
-                    cx.background_executor().spawn(async { rf_win::memory::trim_working_set() }).await;
-                }
-            })
-            .detach();
+            give_back_when_idle(std::time::Duration::from_secs(20), cx);
         }
         _ => crate::quit_when_idle(cx),
     }
+}
+
+/// Gives the memory that is not in use back to Windows in `after`, if no window is open then. Also run once after a start without a
+/// window (at sign-in, and the taskbar): nothing closed there, so what starting up read stayed for the whole day.
+pub(crate) fn give_back_when_idle(after: std::time::Duration, cx: &mut App) {
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(after).await;
+        let still_idle = cx.update(|cx| !crate::workspace::any_main_window(cx) && !crate::shell::desktop::window_open(cx));
+        if still_idle {
+            cx.background_executor().spawn(async { rf_win::memory::trim_working_set() }).await;
+        }
+    })
+    .detach();
 }
 
 #[cfg(test)]

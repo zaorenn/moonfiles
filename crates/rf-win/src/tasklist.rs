@@ -318,6 +318,48 @@ pub struct Changes {
 
 thread_local! {
     static EVENTS: RefCell<Option<Sender<u32>>> = const { RefCell::new(None) };
+    /// The top-level windows that were on screen at some time since the watch began and still exist. Only the end of one of these can
+    /// change the list.
+    static SHOWN: RefCell<std::collections::HashSet<isize>> = RefCell::new(std::collections::HashSet::new());
+}
+
+/// How often at most a list that keeps changing is told of. The first change after a rest goes out within a frame.
+const CALM: Duration = Duration::from_millis(120);
+
+/// Whether an event of a whole window can matter to who watches the task windows.
+///
+/// WHY: every program opens windows nobody sees (consoles, message windows, the parts of its own window), and each one that came or
+/// went made the dock list every window of the PC again, sixty times a second while a build or a test ran: three quarters of a
+/// processor core for nothing, measured with 641 windows. A window made is no news until it is shown, one that ends only if it was
+/// ever shown, and a part of a window never.
+fn is_news(event: u32, hwnd: isize, whole: impl Fn() -> bool, shown: &mut std::collections::HashSet<isize>) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{EVENT_OBJECT_CREATE, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_SHOW, EVENT_OBJECT_UNCLOAKED};
+    match event {
+        EVENT_OBJECT_CREATE => false,
+        EVENT_OBJECT_DESTROY => shown.remove(&hwnd),
+        EVENT_OBJECT_SHOW | EVENT_OBJECT_UNCLOAKED => {
+            let whole = whole();
+            if whole {
+                shown.insert(hwnd);
+            }
+            whole
+        }
+        EVENT_OBJECT_HIDE | EVENT_OBJECT_NAMECHANGE => whole(),
+        _ => true,
+    }
+}
+
+/// The windows on screen when the watch begins.
+fn on_screen() -> std::collections::HashSet<isize> {
+    unsafe extern "system" fn each(h: HWND, l: LPARAM) -> BOOL {
+        if unsafe { IsWindowVisible(h) }.as_bool() {
+            unsafe { &mut *(l.0 as *mut std::collections::HashSet<isize>) }.insert(h.0 as isize);
+        }
+        BOOL(1)
+    }
+    let mut out = std::collections::HashSet::new();
+    let _ = unsafe { EnumWindows(Some(each), LPARAM(&mut out as *mut std::collections::HashSet<isize> as isize)) };
+    out
 }
 
 unsafe extern "system" fn on_event(
@@ -331,6 +373,9 @@ unsafe extern "system" fn on_event(
 ) {
     // only whole windows, not their parts (carets, scroll bars, list items)
     if id_object != 0 || id_child != 0 || hwnd.is_invalid() {
+        return;
+    }
+    if !SHOWN.with(|s| is_news(event, hwnd.0 as isize, || top_level(hwnd), &mut s.borrow_mut())) {
         return;
     }
     EVENTS.with(|e| {
@@ -392,6 +437,9 @@ pub fn watch(on_change: impl Fn(Changes) + Send + 'static) -> anyhow::Result<Tas
             (EVENT_OBJECT_PARENTCHANGE, EVENT_OBJECT_PARENTCHANGE),
         ];
         let hooks: Vec<_> = ranges.iter().map(|&(a, b)| unsafe { SetWinEventHook(a, b, None, Some(on_event), 0, 0, WINEVENT_OUTOFCONTEXT) }).collect();
+        // (after the hooks: a window that is shown meanwhile comes as an event)
+        let there = on_screen();
+        SHOWN.with(|s| s.borrow_mut().extend(there));
         let _ = ready_tx.send(unsafe { windows::Win32::System::Threading::GetCurrentThreadId() });
         let mut msg = MSG::default();
         unsafe {
@@ -407,11 +455,15 @@ pub fn watch(on_change: impl Fn(Changes) + Send + 'static) -> anyhow::Result<Tas
     })?;
     let thread = ready_rx.recv_timeout(Duration::from_secs(5))?;
     std::thread::Builder::new().name("rf-taskwatch-coalesce".into()).spawn(move || {
+        let mut last: Option<std::time::Instant> = None;
         while let Ok(first) = rx.recv() {
             let mut c = Changes::default();
             classify(first, &mut c);
-            let until = std::time::Instant::now() + Duration::from_millis(16);
+            let frame = std::time::Instant::now() + Duration::from_millis(16);
+            let calm = last.map_or(frame, |l| frame.max(l + CALM));
             loop {
+                // (what comes to the front is told at once, however busy it is)
+                let until = if c.active { frame } else { calm };
                 let left = until.saturating_duration_since(std::time::Instant::now());
                 match rx.recv_timeout(left) {
                     Ok(e) => classify(e, &mut c),
@@ -420,6 +472,7 @@ pub fn watch(on_change: impl Fn(Changes) + Send + 'static) -> anyhow::Result<Tas
                 }
             }
             if c != Changes::default() {
+                last = Some(std::time::Instant::now());
                 on_change(c);
             }
         }
@@ -455,6 +508,53 @@ mod tests {
         assert_eq!(g.len(), 2);
         assert_eq!(g[0].1.iter().map(|t| t.pid).collect::<Vec<_>>(), vec![1, 3]);
         assert_eq!(g[1].1.iter().map(|t| t.pid).collect::<Vec<_>>(), vec![2, 4]);
+    }
+
+    #[test]
+    fn a_window_nobody_sees_is_no_news() {
+        use windows::Win32::UI::WindowsAndMessaging::{EVENT_OBJECT_CREATE, EVENT_OBJECT_DESTROY, EVENT_OBJECT_HIDE, EVENT_OBJECT_NAMECHANGE, EVENT_OBJECT_SHOW, EVENT_SYSTEM_FOREGROUND};
+        let mut shown = std::collections::HashSet::new();
+        assert!(!is_news(EVENT_OBJECT_CREATE, 1, || true, &mut shown), "made, not shown");
+        assert!(!is_news(EVENT_OBJECT_DESTROY, 1, || true, &mut shown), "gone without ever being shown");
+        assert!(!is_news(EVENT_OBJECT_SHOW, 2, || false, &mut shown) && !is_news(EVENT_OBJECT_DESTROY, 2, || false, &mut shown), "a part of a window");
+        assert!(is_news(EVENT_OBJECT_SHOW, 3, || true, &mut shown) && is_news(EVENT_OBJECT_HIDE, 3, || true, &mut shown));
+        assert!(is_news(EVENT_OBJECT_DESTROY, 3, || false, &mut shown), "one that was on screen has gone");
+        assert!(shown.is_empty(), "and nothing is kept of it");
+        assert!(!is_news(EVENT_OBJECT_NAMECHANGE, 4, || false, &mut shown) && is_news(EVENT_SYSTEM_FOREGROUND, 4, || false, &mut shown));
+    }
+
+    #[test]
+    fn hidden_windows_do_not_wake_the_watch_and_a_flood_of_shown_ones_does_so_rarely() {
+        use std::sync::{Arc, Mutex};
+        use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, SW_SHOWNOACTIVATE, ShowWindow, WINDOW_EX_STYLE, WS_OVERLAPPEDWINDOW};
+        let told: Arc<Mutex<usize>> = Default::default();
+        let t2 = told.clone();
+        let _w = watch(move |c| *t2.lock().unwrap() += usize::from(c.list)).unwrap();
+        let class = crate::wide::wide("STATIC");
+        let title = crate::wide::wide("rf tasklist flood");
+        let make = |show: bool| unsafe {
+            let h = CreateWindowExW(WINDOW_EX_STYLE(0), windows::core::PCWSTR(class.as_ptr()), windows::core::PCWSTR(title.as_ptr()), WS_OVERLAPPEDWINDOW, -4000, -4000, 200, 100, None, None, None, None).unwrap();
+            if show {
+                let _ = ShowWindow(h, SW_SHOWNOACTIVATE);
+            }
+            let _ = DestroyWindow(h);
+        };
+        let run = |show: bool| {
+            std::thread::sleep(Duration::from_millis(300));
+            *told.lock().unwrap() = 0;
+            let start = std::time::Instant::now();
+            while start.elapsed() < Duration::from_millis(1200) {
+                make(show);
+                std::thread::sleep(Duration::from_millis(4));
+            }
+            std::thread::sleep(Duration::from_millis(200));
+            *told.lock().unwrap()
+        };
+        let (hidden, seen) = (run(false), run(true));
+        eprintln!("told {hidden} times of hidden windows, {seen} times of shown ones");
+        // (other windows of this PC may come and go meanwhile, and are told of no more often than that)
+        assert!(seen >= 3, "shown windows are told of: {seen}");
+        assert!(hidden <= 13 && seen <= 13, "at most every 120 ms: {hidden}, {seen}");
     }
 
     #[test]

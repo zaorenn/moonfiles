@@ -1628,6 +1628,10 @@ pub fn main() {
             cx.set_quit_mode(gpui_kit::QuitMode::Explicit);
             return;
         }
+        if dock || no_window || background_start {
+            // (45 s: the start is over, with the name index read and the icons made)
+            last_window::give_back_when_idle(std::time::Duration::from_secs(45), cx);
+        }
         if dock {
             // a side process: no updates, no Peek, no tray, no drive-eject handler, and no "last window closed" saving of
             // the settings (it only ever reads them); it ends when the dock module quits it
