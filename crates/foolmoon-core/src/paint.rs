@@ -491,6 +491,10 @@ impl<'a> Canvas<'a> {
         let (x, y) = (x.round() as i32, y.round() as i32);
         let (rgb, a) = (c.rgb(), c.alpha());
         let [x0, y0, x1, y1] = whole(&Rect::new(x as f32, y as f32, m.w as f32, m.h as f32), self.clip);
+        // all of it lies beside what is painted
+        if x0 >= x1 {
+            return;
+        }
         for py in y0..y1 {
             let o = ((py - y) * m.w + x0 - x) as usize;
             for (p, v) in self.row(py, x0, x1).iter_mut().zip(&m.a[o..]) {
@@ -594,6 +598,24 @@ mod tests {
         e.canvas().fill(&Rect::new(0., 0., 8., 8.), 0., Color(0xFF00_0080));
         assert_eq!(e.at(4, 4) >> 24, 128);
         assert_eq!(e.at(4, 4) >> 16 & 255, 128);
+    }
+
+    #[test]
+    fn words_that_lie_beside_what_is_painted_are_left_out() {
+        let m = Mask { w: 10, h: 6, a: vec![255; 60] };
+        let mut p = plain(40, 30, 0xFF00_0000);
+        let mut c = p.canvas();
+        c.clip(&Rect::new(10., 5., 20., 20.));
+        for (x, y) in [(500., 8.), (31., 8.), (30., 8.), (-500., 8.), (-1., 8.), (0., 8.), (15., -90.), (15., 90.), (500., 90.), (-500., -90.)] {
+            c.mask(&m, x, y, Color::WHITE);
+        }
+        assert!(p.px.iter().all(|c| *c == 0xFF00_0000));
+        // half of it inside: that half
+        let mut c = p.canvas();
+        c.clip(&Rect::new(10., 5., 20., 20.));
+        c.mask(&m, 25., 8., Color::WHITE);
+        c.mask(&m, 5., 22., Color::WHITE);
+        assert_eq!(p.px.iter().filter(|c| **c == WHITE).count(), 5 * 6 + 5 * 3);
     }
 
     #[test]
