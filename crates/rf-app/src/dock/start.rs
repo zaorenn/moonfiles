@@ -222,6 +222,7 @@ pub struct StartView {
     _recs_task: Option<Task<()>>,
     /// The picture at the top: the greeting, the day and the time.
     band: band::Band,
+    phone: phone::PhonePart,
     /// The tiles stand on soft cards (read from the settings at each opening).
     plates: bool,
 
@@ -310,6 +311,9 @@ mod home;
 mod band;
 #[path = "start_row.rs"]
 mod row;
+// The phone Windows is connected to, at the home page's right.
+#[path = "start_phone.rs"]
+mod phone;
 // Dragging: pinned apps reordered, an app onto the dock, an app or a recommended file out of the panel as a file.
 #[path = "start_drag.rs"]
 mod drag;
@@ -473,6 +477,7 @@ impl StartView {
             recs_loaded: false,
             _recs_task: None,
             band: Default::default(),
+            phone: Default::default(),
             plates: false,
             input,
             placeholder_short: false,
@@ -586,6 +591,7 @@ impl StartView {
         self.load_data(cx);
         self.load_recs(cx);
         self.band_open(cx);
+        self.phone_open(cx);
         cx.notify();
     }
 
@@ -672,6 +678,7 @@ impl StartView {
     pub fn on_hidden(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.cancel_drag(cx);
         self.band_hidden();
+        self.phone_hidden();
         self.shown = false;
         self.closing = false;
         self.anim = None;

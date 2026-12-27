@@ -898,6 +898,16 @@ pub(crate) fn entries() -> Vec<Entry> {
             Control::Switch(|s| s.dock_start_headings, |s, v| s.dock_start_headings = v),
         ),
         e(
+            "dock-start-phone",
+            "dock_start_phone",
+            Left,
+            dock,
+            L::Smartphone,
+            t!("Başlat'ta telefonum"),
+            Some(t!("Windows'un Telefon Bağlantısı'na bağlı telefon sağda durur: şarjı, mesajlar, aramalar, fotoğraflar, dosya gönderme ve son gelenler.")),
+            Control::Switch(|s| s.dock_start_phone, |s, v| s.dock_start_phone = v),
+        ),
+        e(
             "dock-search",
             "dock_search",
             Left,
@@ -1866,7 +1876,7 @@ mod tests {
         // the sections hold what the page promises
         let ids = |sec: Section| g.iter().find(|(s, _)| *s == sec).map(|(_, v)| v.iter().map(|e| e.field).collect::<Vec<_>>()).unwrap();
         assert_eq!(ids(Section::General), ["dock_enabled", "dock_reserve", "dock_backdrop_always", "dock_maximized_backdrop", "dock_backdrop_hide_maximized", "dock_bar_app_theme", "dock_wear_theme", "shell_taskbar_fully_hidden", "dock_minimize_flight", "dock_position", "dock_size", "dock_side_tall", "dock_autohide", "dock_autohide_windows", "dock_autohide_delay", "dock_autohide_slide", "dock_reveal_delay", "dock_fullscreen_ignored_apps", "dock_opaque", "dock_opacity", "dock_adaptive_tone", "dock_icon_shadow", "dock_performance", "dock_show_desktop", "dock_gap_menu", "dock_moontask", "dock_tray_compact", "dock_pins_left", "dock_apps_left", "dock_left_centre", "dock_left_centre_space", "dock_right_centre", "dock_float", "dock_labels", "dock_tray_two_rows", "dock_tray_all_icons", "dock_all_monitors", "dock_magnify", "dock_lively", "dock_lock_icons", "dock_corner_radius", "dock_rim", "dock_icon_style", "dock_running_mark", "dock_handle", "dock_panel_corner", "dock_panel_form", "dock_panel_cards", "dock_panel_edge", "dock_icon_plate", "dock_preview_size", "dock_scroll_volume", "dock_switcher_hover_selects", "dock_switcher_glass", "dock_start_grow"]);
-        assert_eq!(ids(Section::Left), ["dock_own_start", "dock_start_icon", "dock_start_main_only", "dock_start_app_overview", "dock_start_recommended", "dock_media", "dock_start_band", "dock_start_cols", "dock_start_icons", "dock_start_height", "dock_start_names", "dock_start_plates", "dock_start_layout", "dock_start_places", "dock_start_headings", "dock_search", "dock_search_hypersearch", "dock_win_search", "dock_weather_city"]);
+        assert_eq!(ids(Section::Left), ["dock_own_start", "dock_start_icon", "dock_start_main_only", "dock_start_app_overview", "dock_start_recommended", "dock_media", "dock_start_band", "dock_start_cols", "dock_start_icons", "dock_start_height", "dock_start_names", "dock_start_plates", "dock_start_layout", "dock_start_places", "dock_start_headings", "dock_start_phone", "dock_search", "dock_search_hypersearch", "dock_win_search", "dock_weather_city"]);
         assert_eq!(ids(Section::Middle), ["dock_hyperisland", "dock_hover_previews", "dock_preview_middle_close", "dock_app_menu", "dock_thin_when_maximized", "dock_keep_thin_on_hover", "dock_compact_when_thin", "dock_window_titles", "dock_apps_where", "dock_hide_recycle_bin", "dock_hide_downloads", "dock_show_task_manager", "dock_running_divider", "dock_app_badges", "dock_ignored_apps"]);
         assert_eq!(ids(Section::Right), ["dock_own_control_centre", "dock_volume_preview_sound", "dock_volume_mixer", "dock_own_calendar", "dock_calendar_url", "dock_own_notifications", "dock_battery_level", "dock_clock_seconds", "dock_language_hint", "dock_slider_thick", "dock_media_cover", "dock_cal_dense", "dock_cal_bar", "dock_tray_cols", "dock_clock_line", "dock_clock_plate"]);
     }

@@ -234,6 +234,7 @@ impl Hooks for StartHooks {
         let room = host::monitor_work(cx)
             .zip(host::visible_glass_rect(Kind::Left, cx))
             .map(|((scale, work), glass)| if host::vertical(cx) { work.height() as f32 / scale } else { rf_win::dock::startpage::room_above(glass.top, work.top, scale, geo::GAP) });
+        rf_win::dock::startphone::look();
         rf_win::dock::startpage::panel_size(room)
     }
     fn redraw(&self, cx: &mut App) {

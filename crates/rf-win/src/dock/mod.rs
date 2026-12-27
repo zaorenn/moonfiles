@@ -122,6 +122,7 @@ pub mod startkeys;
 pub mod startlist;
 pub mod startpage;
 pub mod startpane;
+pub mod startphone;
 pub mod startpins;
 pub mod startrecent;
 pub mod startuser;

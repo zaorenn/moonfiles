@@ -1813,6 +1813,8 @@ pub struct Settings {
     pub dock_start_layout: u8,
     pub dock_start_places: u8,
     pub dock_start_headings: bool,
+    /// The phone that Windows' own Phone Link is connected to stands at the Start panel's right (`rf_win::dock::startphone`).
+    pub dock_start_phone: bool,
     /// How the dock's panels are dressed (`rf_win::dock::panelstyle`): the corner (255: the dock's own), the form of what is pressed in
     /// them (soft, square, round), cards under the sections, a line of the accent round the panel, full sliders, the song's big cover,
     /// the close calendar and its bar of weekdays, the plate behind the dock's icons (none, soft, round, slot), the tray panel's row,
@@ -2522,6 +2524,7 @@ impl Default for Settings {
             dock_start_layout: 0,
             dock_start_places: 0,
             dock_start_headings: true,
+            dock_start_phone: true,
             dock_panel_corner: rf_win::dock::panelstyle::CORNER_DOCK,
             dock_panel_form: 0,
             dock_panel_cards: false,
@@ -3224,7 +3227,7 @@ impl Settings {
     /// The Start panel's shape as chosen.
     pub fn start_shape(&self) -> rf_win::dock::startpage::Shape {
         use rf_win::dock::startpage as page;
-        page::Shape { cols: self.dock_start_cols, icons: self.dock_start_icons, names: self.dock_start_names, height: self.dock_start_height, band: self.dock_start_band, layout: page::layout_of(self.dock_start_layout), places: page::places_of(self.dock_start_places), headings: self.dock_start_headings }
+        page::Shape { cols: self.dock_start_cols, icons: self.dock_start_icons, names: self.dock_start_names, height: self.dock_start_height, band: self.dock_start_band, layout: page::layout_of(self.dock_start_layout), places: page::places_of(self.dock_start_places), headings: self.dock_start_headings, phone: self.dock_start_phone }
     }
 
     /// How the dock's panels are dressed, as chosen.

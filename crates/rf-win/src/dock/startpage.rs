@@ -84,6 +84,8 @@ pub struct Shape {
     pub places: Places,
     /// The names over the sections.
     pub headings: bool,
+    /// The phone Windows' own Phone Link is connected to, at the right (`startphone.rs`).
+    pub phone: bool,
 }
 
 /// How the home page is made up.
@@ -115,6 +117,7 @@ pub enum Places {
 /// The list of every app beside the pins, and the folders' column, each with the gap beside it.
 pub const LIST_W: f32 = 232.0;
 pub const PLACES_W: f32 = 176.0;
+pub const PHONE_W: f32 = 232.0;
 pub const PART_GAP: f32 = 28.0;
 /// The panel that is only a list.
 pub const LIST_ONLY_W: f32 = 380.0;
@@ -138,11 +141,13 @@ pub fn places_of(v: u8) -> Places {
 }
 
 impl Shape {
-    pub const DEFAULT: Shape = Shape { cols: COLS as u8, icons: 100, names: true, height: 100, band: true, layout: Layout::Pins, places: Places::None, headings: true };
+    pub const DEFAULT: Shape = Shape { cols: COLS as u8, icons: 100, names: true, height: 100, band: true, layout: Layout::Pins, places: Places::None, headings: true, phone: false };
 
     /// Held to what the panel can draw.
     pub fn sane(self) -> Shape {
-        Shape { cols: self.cols.clamp(4, 8), icons: self.icons.clamp(75, 150), height: self.height.clamp(60, 160), ..self }
+        // (a page with the list and the folders beside the pins is as wide as a page may be)
+        let phone = self.phone && !(self.list_beside() && self.places == Places::Column);
+        Shape { phone, cols: self.cols.clamp(4, 8), icons: self.icons.clamp(75, 150), height: self.height.clamp(60, 160), ..self }
     }
 
     /// The list of every app stands beside the pins.
@@ -182,7 +187,8 @@ impl Shape {
     pub fn panel_w(self) -> f32 {
         let list = if self.list_beside() { LIST_W + PART_GAP } else { 0.0 };
         let places = if self.places == Places::Column { PLACES_W + PART_GAP } else { 0.0 };
-        2.0 * SIDE_PAD + self.main_w() + list + places
+        let phone = if self.phone { PHONE_W + PART_GAP } else { 0.0 };
+        2.0 * SIDE_PAD + self.main_w() + list + places + phone
     }
 
     /// What the picture takes of the home page.
@@ -202,8 +208,10 @@ pub fn set_shape(s: Shape) {
     *SHAPE.write().unwrap_or_else(|e| e.into_inner()) = s.sane();
 }
 
+/// ...with the phone only where Phone Link has said something about one.
 pub fn shape() -> Shape {
-    *SHAPE.read().unwrap_or_else(|e| e.into_inner())
+    let s = *SHAPE.read().unwrap_or_else(|e| e.into_inner());
+    Shape { phone: s.phone && super::startphone::there(), ..s }
 }
 
 /// Tiles in a row now.
@@ -570,7 +578,7 @@ mod tests {
 
     #[test]
     fn a_shape_survives_being_kept_and_a_wild_one_is_held_back() {
-        for s in [Shape::DEFAULT, Shape { cols: 4, icons: 150, names: false, height: 60, band: false, ..Shape::DEFAULT }, Shape { cols: 8, icons: 75, names: true, height: 160, band: true, layout: Layout::Tiles, places: Places::Column, headings: false }] {
+        for s in [Shape::DEFAULT, Shape { cols: 4, icons: 150, names: false, height: 60, band: false, ..Shape::DEFAULT }, Shape { cols: 8, icons: 75, names: true, height: 160, band: true, layout: Layout::Tiles, places: Places::Column, headings: false, phone: true }] {
             assert_eq!(s.sane(), s);
             assert!(s.cell_w() > s.icon() + 12.0, "{s:?}: a tile holds its icon");
         }
@@ -588,6 +596,9 @@ mod tests {
         assert!((w(Layout::Pins, Places::Column) - PANEL_W - PLACES_W - PART_GAP).abs() < 0.01);
         assert_eq!(w(Layout::Pins, Places::Row), w(Layout::Pins, Places::None), "the buttons take no width");
         assert_eq!((layout_of(77), places_of(77)), (Layout::Pins, Places::None));
+        let phone = Shape { phone: true, ..s };
+        assert!((phone.panel_w() - PANEL_W - PHONE_W - PART_GAP).abs() < 0.01);
+        assert!(phone.sane().phone && !Shape { layout: Layout::ListLeft, places: Places::Column, ..phone }.sane().phone, "not beside everything else");
         assert_eq!((Shape { headings: false, ..s }.head_h(), s.head_h()), (0.0, HEAD_H));
     }
 

@@ -286,7 +286,7 @@ impl StartView {
         let shown: Vec<usize> = range.collect();
         let page_w = Self::page_width(window, cx);
         let only_list = shape.layout == page::Layout::List;
-        let main_w = if only_list { (page_w - if shape.places == page::Places::Column { page::PLACES_W + page::PART_GAP } else { 0.0 }).max(shape.main_w()) } else { shape.main_w() };
+        let main_w = if only_list { (page_w - if shape.places == page::Places::Column { page::PLACES_W + page::PART_GAP } else { 0.0 } - if shape.phone { page::PHONE_W + page::PART_GAP } else { 0.0 }).max(shape.main_w()) } else { shape.main_w() };
         let mut grid = v_flex().id("pins").relative().w(px(main_w)).flex_shrink_0().h(px(layout.rows as f32 * page::tile_h())).on_scroll(cx.listener(|this, ev: &ScrollEvent, _, cx| {
             // (no page is turned under a tile that is held: its slots are those of the page it was picked up from)
             if this.layout.pages < 2 || !this.live() || this.drag_active() {
@@ -460,13 +460,14 @@ impl StartView {
     /// The home page around its middle: the picture over everything, the user's folders at the right where they have a column.
     fn home_frame(&self, faint: bool, band: Option<AnyElement>, middle: Div, pal: Palette, cx: &mut Context<Self>) -> AnyElement {
         let places = (page::shape().places == page::Places::Column).then(|| self.places_column(pal, cx));
+        let phone = page::shape().phone.then(|| self.phone_column(pal, cx));
         v_flex()
             .size_full()
             .px(px(PAD))
             .when(faint, |d| d.opacity(0.08))
             .children(band)
             // (a panel that grew out of an island wider than its page: the page stands in its middle)
-            .child(middle.flex_1().min_h_0().w_full().items_start().justify_center().gap(px(page::PART_GAP)).children(places))
+            .child(middle.flex_1().min_h_0().w_full().items_start().justify_center().gap(px(page::PART_GAP)).children(places).children(phone))
             .into_any_element()
     }
 
