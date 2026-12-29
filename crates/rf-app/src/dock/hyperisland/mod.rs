@@ -187,6 +187,11 @@ fn seed_of(target: Rect, scale: f32) -> Rect {
     Rect::new(cx - w / 2, target.bottom, cx - w / 2 + w, target.bottom)
 }
 
+/// The notch took the main screen, or gave it back.
+pub(super) fn on_aside(cx: &mut App) {
+    refresh(cx);
+}
+
 /// Shows what the model says: rises, changes size, or shrinks back.
 fn refresh(cx: &mut App) {
     let now = backdrop::now_ms();
@@ -211,6 +216,14 @@ fn refresh(cx: &mut App) {
         host::claim_active(*mon, cx);
     }
     let mon = host::active(cx);
+    // (the notch shows its own calls, music and timers there)
+    if host::is_aside(mon, cx) {
+        if shown && !closing {
+            close(cx);
+        }
+        schedule(cx);
+        return;
+    }
     let full_screen = host::is_fullscreen_on(mon, cx);
     if full_screen && rf_win::dock::fullscreen::exclusive_d3d() {
         // (never over exclusive full screen: a game drawing straight to the screen would break or drop out of it; the times still run)

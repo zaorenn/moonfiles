@@ -379,6 +379,8 @@ struct Dock {
     told_bands: Vec<i32>,
     /// Auto-hide: the islands are away below the screen's edge ([`autohide_step`]).
     tucked: bool,
+    /// FoolMoon's notch is this screen's taskbar: the islands are hidden until it gives the screen back (`notch_bar.rs`).
+    aside: bool,
     /// Auto-hide: when the pointer was last over the dock (or a panel of it was open).
     inside_at: Option<Instant>,
     /// Auto-hide's slide ([`slide_tuck`]): counts the slides begun, so that a later one (or a show or hide at once) stops the one under
@@ -609,7 +611,7 @@ pub fn visible_glass_rect_on(mon: MonId, kind: Kind, cx: &App) -> Option<Rect> {
 /// Whether this monitor's dock is away from the screen (auto-hide tucked, or hidden for a full-screen program): no icon of it is on
 /// screen to fly a minimized window to (issue 2759). `false` while the host or the dock is unknown, which tells nothing about away.
 pub fn dock_away_on(mon: MonId, cx: &App) -> bool {
-    cx.try_global::<Host>().and_then(|h| h.dock(mon)).is_some_and(|d| d.tucked || d.fullscreen)
+    cx.try_global::<Host>().and_then(|h| h.dock(mon)).is_some_and(|d| d.tucked || d.fullscreen || d.aside)
 }
 
 /// A side island's glass as it is DRAWN NOW on this monitor's dock (device px, screen coordinates): [`visible_glass_rect_on`] with its
@@ -1143,6 +1145,24 @@ fn region_differs(last: Option<&[hit::Part]>, parts: &[hit::Part]) -> bool {
     last != Some(parts)
 }
 
+/// The main screen's dock stands aside for FoolMoon's notch, or comes back.
+pub(super) fn set_aside(on: bool, cx: &mut App) {
+    let Some(d) = host_mut(cx).and_then(|h| h.dock_mut(MonId::HOME)) else { return };
+    if d.aside == on {
+        return;
+    }
+    d.aside = on;
+    // (back up as if the pointer had just been there: auto-hide counts from now)
+    d.tucked = false;
+    d.inside_at = Some(Instant::now());
+    super::hyperisland::on_aside(cx);
+    apply_visibility(MonId::HOME, cx);
+}
+
+pub(super) fn is_aside(mon: MonId, cx: &App) -> bool {
+    cx.try_global::<Host>().and_then(|h| h.dock(mon)).is_some_and(|d| d.aside)
+}
+
 /// Shows or hides the islands of one dock (a full-screen application is in front on its monitor, or left it).
 fn apply_visibility(mon: MonId, cx: &mut App) {
     // a slide under way stops here, and its windows go back to their places
@@ -1164,7 +1184,8 @@ fn apply_visibility(mon: MonId, cx: &mut App) {
     }
     let Some(host) = cx.try_global::<Host>() else { return };
     let Some(dock) = host.dock(mon) else { return };
-    let visible = !dock.fullscreen && !dock.tucked;
+    let away = dock.fullscreen || dock.tucked;
+    let visible = !away && !dock.aside;
     let hwnds: Vec<isize> = dock.placed.iter().map(|p| p.hwnd).collect();
     let home: Vec<(isize, Rect)> = if stopped == Some(true) { island_windows(dock) } else { Vec::new() };
     let panel_here = host.active_dock().id == mon;
@@ -1177,7 +1198,8 @@ fn apply_visibility(mon: MonId, cx: &mut App) {
         }
     });
     // a panel above a hidden island would float on its own
-    if !visible && panel_here {
+    // (not where the notch is the taskbar: there the panels stand above the notch's)
+    if away && panel_here {
         super::panel::close(rf_win::dock::panel::CloseCause::FullScreen, cx);
     }
     // (a full-screen program takes the screen's corners too)
@@ -1228,7 +1250,7 @@ pub(super) fn backdrop_inputs(cx: &App) -> Option<Vec<super::band_backdrop::MonI
             let maximized = (!always || hide_maximized) && super::thin::is_maximized_on(d.id, cx);
             // (the switch hides the bar for a MAXIMISED window, not for one merely snapped to the band)
             let stands = if hide_maximized { super::thin::is_zoomed_on(d.id, cx) } else { maximized };
-            let wanted = rf_win::dock::band_backdrop::wanted(host.prefs.reserve, d.fullscreen, d.tucked, stands, always, hide_maximized);
+            let wanted = rf_win::dock::band_backdrop::wanted(host.prefs.reserve, d.fullscreen, d.tucked || d.aside, stands, always, hide_maximized);
             let rest_side = |kind: Kind| {
                 let g = d.geo?.glass(kind);
                 Some(layout::edge_axes(lowered_rect(layout::edge_axes(g, edge), d.side_drop), edge))
@@ -1259,7 +1281,7 @@ pub(super) fn backdrop_inputs(cx: &App) -> Option<Vec<super::band_backdrop::MonI
                 mon: d.id,
                 wanted,
                 fullscreen: d.fullscreen,
-                tucked: d.tucked,
+                tucked: d.tucked || d.aside,
                 monitor_rect: area,
                 read_pending,
                 style,
@@ -1410,7 +1432,7 @@ pub(super) fn gaps(cx: &App) -> Vec<rf_win::dock::gaps::Gap> {
     let Some(host) = cx.try_global::<Host>() else { return Vec::new() };
     let edge = host.prefs.position;
     let mut out = Vec::new();
-    for d in host.docks.iter().filter(|d| !d.fullscreen && !d.tucked && !d.sliding) {
+    for d in host.docks.iter().filter(|d| !d.fullscreen && !d.tucked && !d.aside && !d.sliding) {
         let Some(geo) = d.geo else { continue };
         let glass: Vec<Rect> = d
             .placed
@@ -1720,6 +1742,7 @@ fn open_dock(d: &monitors::Display, cx: &mut App) {
         fullscreen: rf_win::dock::fullscreen::on_monitor(d.info.rect),
         peek_until: None,
         tucked: false,
+        aside: false,
         slide_gen: 0,
         sliding: false,
         slide_p: 0.0,
@@ -2047,7 +2070,7 @@ fn slide_tuck(mon: MonId, cx: &mut App) {
     let others: Vec<Rect> = if on { monitors::displays().iter().map(|d| d.info.rect).filter(|r| Some(*r) != screen).collect() } else { Vec::new() };
     let blocked = on && screen.is_some_and(|s| slide_enters_other(edge, s, &wins, &others));
     let Some(dock) = host.dock_mut(mon) else { return };
-    let (Some(screen), true, false, false, false) = (screen, on, wins.is_empty(), dock.fullscreen, blocked) else {
+    let (Some(screen), true, false, false, false) = (screen, on, wins.is_empty(), dock.fullscreen || dock.aside, blocked) else {
         apply_visibility(mon, cx);
         return;
     };
@@ -2146,7 +2169,7 @@ fn edge_held(since: Option<Instant>, now: Instant, wait: Duration) -> bool {
 }
 
 /// The pointer's place on the screen in device px.
-fn cursor_px() -> Option<(i32, i32)> {
+pub(super) fn cursor_px() -> Option<(i32, i32)> {
     let mut p = windows::Win32::Foundation::POINT::default();
     unsafe { windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut p) }.ok()?;
     Some((p.x, p.y))
@@ -2171,6 +2194,7 @@ fn autohide_step(cx: &mut App) -> bool {
     let looks: Vec<(MonId, rf_win::dock::layout::Rect, i32, bool)> = host
         .docks
         .iter()
+        .filter(|d| !d.aside)
         .map(|d| {
             let unit = host.scale_size_of(d).map_or(1.0, |(s, z)| rf_win::dock::size::unit(s, z));
             let side_unit = host.scale_side_size_of(d).map_or(unit, |(s, z)| rf_win::dock::size::unit(s, z));
@@ -2894,6 +2918,7 @@ pub fn run(messages: Option<UnboundedReceiver<String>>, cx: &mut App) {
         fullscreen: false,
         peek_until: None,
         tucked: false,
+        aside: false,
         slide_gen: 0,
         sliding: false,
         slide_p: 0.0,
@@ -2986,6 +3011,7 @@ pub fn run(messages: Option<UnboundedReceiver<String>>, cx: &mut App) {
     super::thin::start(cx);
     // the full-edge backdrop strip behind the Dock (nothing runs while the setting is off)
     super::band_backdrop::start(cx);
+    super::notch_bar::hello();
     // the input language at the caret when it is switched (the setting's switch; nothing runs when it is off)
     super::lang_hint::start(cx);
     // The other programs' tray icons (nothing at all without a tray source: see tray_source.rs). After the setup job above has been queued:
@@ -3054,6 +3080,10 @@ pub fn run(messages: Option<UnboundedReceiver<String>>, cx: &mut App) {
                     cx.update(|cx| super::start::on_files_reply(&line, cx));
                     continue;
                 }
+                if let Some(ask) = super::notch_bar::parse(&line) {
+                    cx.update(|cx| super::notch_bar::on_ask(ask, cx));
+                    continue;
+                }
                 match control::parse_command(&line) {
                     Command::Restart => {
                         // The guard counts a host that ends within its first 3 s as a crash, even for a restart (`FAST_CRASH_MS`):
@@ -3081,9 +3111,15 @@ pub fn run(messages: Option<UnboundedReceiver<String>>, cx: &mut App) {
                             rf_win::dock::triggers::start_menu();
                         }
                     }),
-                    Command::ToggleNotifications => cx.update(|cx| super::panel::toggle_notifications_on(MonId::HOME, cx)),
+                    Command::ToggleNotifications => cx.update(|cx| {
+                        super::panel::asked_from_outside();
+                        super::panel::toggle_notifications_on(MonId::HOME, cx);
+                    }),
                     Command::ToggleCalendar => cx.update(|cx| super::panel::toggle_calendar_on(MonId::HOME, cx)),
-                    Command::ToggleControls => cx.update(|cx| super::panel::toggle_control_centre_on(MonId::HOME, cx)),
+                    Command::ToggleControls => cx.update(|cx| {
+                        super::panel::asked_from_outside();
+                        super::panel::toggle_control_centre_on(MonId::HOME, cx);
+                    }),
                     Command::ToggleOverflow => cx.update(super::panel::toggle_overflow),
                     Command::Size(m) => cx.update(|cx| on_size_message(m, cx)),
                     Command::Nothing => {}
@@ -3126,7 +3162,8 @@ pub fn run(messages: Option<UnboundedReceiver<String>>, cx: &mut App) {
                 let Some(host) = cx.try_global::<Host>() else { return false };
                 let now = backdrop::now_ms();
                 let mut changed = false;
-                for p in host.docks.iter().flat_map(|d| &d.placed) {
+                // (a dock nobody sees has no tone to follow)
+                for p in host.docks.iter().filter(|d| !d.aside && !d.fullscreen).flat_map(|d| &d.placed) {
                     changed |= p.glass.borrow_mut().poll_tone(now);
                 }
                 if changed {

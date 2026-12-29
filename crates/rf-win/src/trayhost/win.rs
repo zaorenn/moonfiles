@@ -786,8 +786,21 @@ fn note_local(msg: u32) {
 fn tick() {
     let Some(core) = core_rc() else { return };
     core.shared.beat();
-    // (Explorer's window is asked for outside the lifecycle's cell: the lookup can enumerate windows)
-    let explorer = core.explorer_tray();
+    // (Explorer's window is asked for outside the lifecycle's cell: the lookup can enumerate windows. Where MoonFiles is the shell there
+    // is no Explorer to find, and going through every window four times a second was the dock's largest cost at rest: once none was
+    // found, it is looked for every two seconds. A request or `TaskbarCreated` looks at once, as ever.)
+    thread_local!(static WAIT: std::cell::Cell<u32> = const { std::cell::Cell::new(0) });
+    let explorer = match WAIT.get() {
+        0 => {
+            let found = core.explorer_tray();
+            WAIT.set(if found.is_none() { 7 } else { 0 });
+            found
+        }
+        n => {
+            WAIT.set(n - 1);
+            None
+        }
+    };
     let work = LIFE.with(|l| l.try_borrow_mut().ok().and_then(|mut g| g.as_mut().map(|life| life.tick(explorer))));
     if let Some(work) = work
         && work.raised

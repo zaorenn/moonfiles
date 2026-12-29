@@ -77,6 +77,7 @@ mod lang_hint;
 mod left;
 pub(crate) mod look;
 mod middle;
+mod notch_bar;
 mod notif_model;
 mod notif_state;
 mod notif_view;

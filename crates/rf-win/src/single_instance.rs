@@ -326,6 +326,12 @@ pub fn send_to(app: &str, message: &str) -> bool {
     send(&names_for(app).1, message)
 }
 
+/// Sends a line to FoolMoon's launcher, which listens while its notch is the taskbar (false: it is not, or is not running).
+pub fn send_to_launcher(message: &str) -> bool {
+    let user = std::env::var("USERNAME").unwrap_or_else(|_| "user".into());
+    send(&format!(r"\\.\pipe\foolmoon-tray-{user}"), message)
+}
+
 /// The process that serves the pipe of `app`, also when it hangs (Windows itself knows who made the pipe). `None`: nobody does.
 pub fn holder(app: &str) -> Option<u32> {
     use windows::Win32::System::Pipes::GetNamedPipeServerProcessId;

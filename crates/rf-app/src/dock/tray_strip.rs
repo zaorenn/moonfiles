@@ -358,6 +358,14 @@ pub fn apply_compact(on: bool, two_rows: bool, cx: &mut App) {
     after_change(cx);
 }
 
+/// The icons in the user's order, each with whether it waits behind the chevron, for a tray drawn elsewhere (`notch_bar.rs`). `None`
+/// while the order file is being read, and without a tray host.
+pub fn arranged(cx: &App) -> Option<Vec<(TrayIcon, bool)>> {
+    let st = cx.try_global::<TrayState>()?;
+    let icons = &st.snap.as_ref().filter(|_| st.order_load == OrderLoad::Done)?.icons;
+    Some(st.arr.all.iter().filter_map(|&i| Some((icons.get(i)?.clone(), !st.all_icons && *st.arr.hidden.get(i)?))).collect())
+}
+
 /// The "show all tray icons" switch as the settings have it now (they were read again). When it changed, the strip is laid out again:
 /// with it on every icon stands in the strip (no cap, no chevron panel to wait in), with it off the icons that do not fit the room go
 /// back to the hidden-icons panel. The island gets its new width either way.

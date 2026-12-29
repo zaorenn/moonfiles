@@ -34,13 +34,13 @@ pub enum Command {
     ToggleStart,
     /// The size slider moved or was let go.
     Size(rf_win::dock::size_live::Msg),
-    /// A test run only (a dock started with `MOONFILES_TOASTS_FAKE`, whose notifications are made up): open or close the bell's
-    /// panel. The bell itself follows the real pointer and buttons, so a script cannot press it.
+    /// Open or close the bell's panel (FoolMoon's notch, when it is the taskbar; see `notch_bar.rs`).
     ToggleNotifications,
-    /// A test run only (as `ToggleNotifications`): open or close the clock's panel, which follows the real pointer too.
+    /// A test run only (a dock started with `MOONFILES_TOASTS_FAKE`, whose notifications are made up): open or close the clock's panel, which follows the real pointer too.
     ToggleCalendar,
-    /// A test run only: the control centre, and the tray's hidden icons.
+    /// The control centre, as `ToggleNotifications`.
     ToggleControls,
+    /// A test run only: the tray's hidden icons.
     ToggleOverflow,
     /// "ping", the hello of a second `--dock` launch, or anything unknown: nothing to do.
     Nothing,
@@ -52,9 +52,9 @@ pub fn parse_command(line: &str) -> Command {
         "restart" => Command::Restart,
         "reload" => Command::Reload,
         "start" => Command::ToggleStart,
-        "notifications" if rf_win::toasts::fake_from_env().is_some() => Command::ToggleNotifications,
+        "notifications" => Command::ToggleNotifications,
         "calendar" if rf_win::toasts::fake_from_env().is_some() => Command::ToggleCalendar,
-        "controls" if rf_win::toasts::fake_from_env().is_some() => Command::ToggleControls,
+        "controls" => Command::ToggleControls,
         "overflow" if rf_win::toasts::fake_from_env().is_some() => Command::ToggleOverflow,
         other => rf_win::dock::size_live::parse_message(other).map_or(Command::Nothing, Command::Size),
     }
