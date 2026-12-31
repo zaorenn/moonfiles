@@ -41,6 +41,68 @@ pub(super) struct Detail {
     /// A file's size in bytes and a file's or folder's last change (ms since 1970).
     pub size: Option<u64>,
     pub modified_ms: Option<i64>,
+    pub glimpse: Option<Glimpse>,
+}
+
+/// What is IN a file, seen without opening it (only in the panel that comes out of the notch).
+pub(super) enum Glimpse {
+    Picture(Arc<RenderImage>),
+    Text(SharedString),
+}
+
+/// The same as it is read, off the UI thread.
+enum Seen {
+    Picture(rf_win::thumbs::Bgra),
+    Text(String),
+}
+
+/// How much of a text is shown, in characters.
+const GLIMPSE_CHARS: usize = 700;
+
+/// A document's or a text's first lines, else the file's own picture. A file that is only in the cloud is never fetched for this.
+fn see(path: &std::path::Path, attributes: u32) -> Option<Seen> {
+    const ONLY_IN_THE_CLOUD: u32 = 0x1000 | 0x4_0000 | 0x40_0000;
+    if attributes & ONLY_IN_THE_CLOUD != 0 || is_program(path) {
+        return None;
+    }
+    use rf_win::docs;
+    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let mut head = Vec::new();
+    std::io::Read::read_to_end(&mut std::io::Read::take(std::fs::File::open(path).ok()?, 16), &mut head).ok()?;
+    let words = match docs::kind_of(&ext, &head) {
+        Some(kind @ (docs::Kind::Docx | docs::Kind::Xlsx | docs::Kind::Pptx | docs::Kind::Odf | docs::Kind::Rtf)) => match docs::read(path, kind, &|s| s.to_string()) {
+            Ok(docs::Doc::Markdown(text)) => Some(text),
+            _ => None,
+        },
+        _ => None,
+    };
+    if let Some(text) = words.as_deref().and_then(first_words) {
+        return Some(Seen::Text(text));
+    }
+    if let Some(picture) = rf_win::thumbs::picture_only(path, 480) {
+        return Some(Seen::Picture(picture));
+    }
+    crate::preview::read_text_head(path).as_deref().and_then(first_words).map(Seen::Text)
+}
+
+/// The beginning of a text as it is read, not as it is written: without the marks of a heading or a list, and without empty lines. Pure.
+fn first_words(text: &str) -> Option<String> {
+    let mut out = String::new();
+    for line in text.lines() {
+        let line = line.trim_start_matches(['#', '*', '>', ' ', '\t', '\u{feff}']).trim_end().replace("**", "");
+        if line.is_empty() {
+            continue;
+        }
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        out.push_str(&line);
+        if out.chars().count() >= GLIMPSE_CHARS {
+            out = out.chars().take(GLIMPSE_CHARS).collect::<String>() + "…";
+            break;
+        }
+    }
+    (!out.is_empty()).then_some(out)
 }
 
 /// What a reading brings.
@@ -53,6 +115,7 @@ struct Read {
     jump: Vec<jump_source::Section>,
     size: Option<u64>,
     modified_ms: Option<i64>,
+    seen: Option<Seen>,
 }
 
 fn is_program(p: &std::path::Path) -> bool {
@@ -60,7 +123,7 @@ fn is_program(p: &std::path::Path) -> bool {
 }
 
 /// Reads the facts of a result. Blocks (the shell, the disk): a worker thread only.
-fn read(entry: &Entry) -> Read {
+fn read(entry: &Entry, glimpse: bool) -> Read {
     match entry {
         Entry::Item(Item { target: Target::App { id, name }, .. }) => {
             let app = AppEntry { id: id.clone(), name: name.clone() };
@@ -84,7 +147,9 @@ fn read(entry: &Entry) -> Read {
             let modified_ms = meta.as_ref().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64);
             // (a program file says who made it and which version it is, like an app)
             let info = (!dir && is_program(path)).then(|| rf_win::pe::info(path)).flatten();
+            let attributes = meta.as_ref().map_or(0, std::os::windows::fs::MetadataExt::file_attributes);
             Read {
+                seen: (glimpse && !dir && meta.is_some()).then(|| see(path, attributes)).flatten(),
                 size: meta.filter(|_| !dir).map(|m| m.len()),
                 modified_ms,
                 company: info.as_ref().and_then(|i| i.company.clone()).filter(|s| !s.trim().is_empty()),
@@ -159,7 +224,8 @@ impl StartView {
         if key == self.detail.key {
             return;
         }
-        self.detail = Detail { key: key.clone(), ..Default::default() };
+        self.forget_detail(cx);
+        self.detail.key = key.clone();
         self.pane_cursor = None;
         self._detail = None;
         let Some(entry) = entry else { return };
@@ -168,17 +234,29 @@ impl StartView {
             self.detail.loaded = true;
             return;
         }
+        let glimpse = self.unfold.is_some();
         self._detail = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(REST).await;
-            let got = cx.background_executor().spawn(async move { read(&entry) }).await;
+            let got = cx.background_executor().spawn(async move { read(&entry, glimpse) }).await;
             let _ = this.update(cx, |me, cx| {
                 if me.detail.key != key {
                     return;
                 }
-                me.detail = Detail { key, loaded: true, program: got.program, company: got.company, version: got.version, jump_app: got.jump_app, jump: got.jump, size: got.size, modified_ms: got.modified_ms };
+                me.detail = Detail { key, loaded: true, program: got.program, company: got.company, version: got.version, jump_app: got.jump_app, jump: got.jump, size: got.size, modified_ms: got.modified_ms, glimpse: None };
+                me.detail.glimpse = got.seen.and_then(|s| match s {
+                    Seen::Picture(p) => crate::dock::icons::to_image(p).map(Glimpse::Picture),
+                    Seen::Text(t) => Some(Glimpse::Text(t.into())),
+                });
                 cx.notify();
             });
         }));
+    }
+
+    /// The selected result's facts go, and the picture of what is in it with them (GPUI keeps a drawn picture until it is told).
+    pub(super) fn forget_detail(&mut self, cx: &mut Context<Self>) {
+        if let Some(Glimpse::Picture(p)) = std::mem::take(&mut self.detail).glimpse {
+            cx.drop_image(p, None);
+        }
     }
 
     fn pane_facts(&self, entry: &Entry) -> Facts {
@@ -456,6 +534,14 @@ impl StartView {
                     .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| this.pane_do(act, cx))),
             );
         }
+        // what is in the file (it is read last: below the rows, so that none of them moves)
+        if let Some(glimpse) = &self.detail.glimpse {
+            let paper = div().w_full().max_h(px(200.)).mt(px(12.)).rounded(px(10.)).overflow_hidden();
+            col = col.child(match glimpse {
+                Glimpse::Picture(p) => paper.flex().justify_center().child(img(p.clone()).max_w_full().max_h(px(200.)).object_fit(ObjectFit::Contain).rounded(px(10.))),
+                Glimpse::Text(t) => paper.bg(pal.placeholder_fill().hsla()).px(px(12.)).py(px(10.)).text_xs().line_height(px(18.)).child(t.clone()),
+            });
+        }
         // an app's own jump list: its tasks and what it opened lately
         let mut row = acts.len();
         for (heading, e) in self.pane_jump() {
@@ -491,8 +577,23 @@ impl StartView {
 
 #[cfg(test)]
 mod tests {
-    use super::{Entry, Item, Kind, Section, Target, face, kind_of, pane};
+    use super::{Entry, Item, Kind, Section, Seen, Target, face, first_words, kind_of, pane, see};
     use std::path::PathBuf;
+
+    #[test]
+    fn a_glimpse_reads_a_text_and_fetches_nothing_from_the_cloud() {
+        let file = std::env::temp_dir().join(format!("mf-glimpse-{}.txt", std::process::id()));
+        std::fs::write(&file, "# Satış raporu\n\n* **Aralık** iyi geçti\n").unwrap();
+        let text = |attributes| match see(&file, attributes) {
+            Some(Seen::Text(t)) => Some(t),
+            _ => None,
+        };
+        assert_eq!(text(0).as_deref(), Some("Satış raporu\nAralık iyi geçti"));
+        assert_eq!(text(0x40_0000), None);
+        let _ = std::fs::remove_file(&file);
+        assert_eq!(first_words(" \n\n"), None);
+        assert_eq!(first_words(&"ş".repeat(5000)).unwrap().chars().count(), super::GLIMPSE_CHARS + 1);
+    }
 
     fn item(target: Target) -> Entry {
         Entry::Item(Item { target, title: "x".into(), detail: String::new(), section: Section::Apps, score: 0 })

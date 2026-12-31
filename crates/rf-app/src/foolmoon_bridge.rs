@@ -39,6 +39,8 @@ static FOCUS: AtomicBool = AtomicBool::new(false);
 static FOCUS_KIND: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 /// MoonGet is downloading (the shared downloads.json, `active`).
 static DOWNLOADING: AtomicBool = AtomicBool::new(false);
+/// The share done of all of it, 0 to 100 (255: not known).
+static DOWNLOADED: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(255);
 
 /// The file manager itself (not the dock, an Open/Save window or Peek): only it tells the family which folder is open.
 static MAIN: AtomicBool = AtomicBool::new(false);
@@ -71,6 +73,24 @@ pub fn downloading() -> bool {
     DOWNLOADING.load(Ordering::Relaxed)
 }
 
+/// The share done of what MoonGet downloads, when it is known.
+pub fn download_percent() -> Option<u8> {
+    Some(DOWNLOADED.load(Ordering::Relaxed)).filter(|p| *p <= 100)
+}
+
+/// Looks again whether a download that was running still is.
+pub fn downloads_again() {
+    if downloading() {
+        read_downloads();
+    }
+}
+
+fn percent_of(d: &serde_json::Value) -> Option<u8> {
+    let n = |k: &str| d.get(k).and_then(serde_json::Value::as_u64);
+    let (done, total) = (n("done")?, n("total").filter(|t| *t > 0)?);
+    Some((u128::from(done) * 100 / u128::from(total)).min(100) as u8)
+}
+
 /// Reads the session again; whether it changed.
 fn read_focus() -> bool {
     let kind = foolmoon_core::focus::mode();
@@ -85,6 +105,7 @@ fn read_downloads() -> bool {
     let d = shared::read::<serde_json::Value>(&shared::path("downloads.json"));
     let fresh = d.as_ref().and_then(|v| v.get("at")).and_then(serde_json::Value::as_u64).is_some_and(|at| shared::now_ms().saturating_sub(at) < 60_000);
     let now = fresh && d.as_ref().and_then(|v| v.get("active")).and_then(serde_json::Value::as_u64).unwrap_or(0) > 0;
+    DOWNLOADED.store(d.as_ref().and_then(percent_of).unwrap_or(255), Ordering::Relaxed);
     DOWNLOADING.swap(now, Ordering::Relaxed) != now
 }
 
@@ -346,6 +367,8 @@ pub fn init(main: bool, cx: &mut App) {
                     if read_downloads() {
                         cx.refresh_windows();
                     }
+                    // (the notch's moon fills; elsewhere nothing hears it)
+                    crate::dock::hyperisland::apply(crate::dock::hyperisland::Event::Cover, cx);
                 }
                 News::Shelf => {
                     crate::shelf_view::changed();

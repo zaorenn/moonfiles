@@ -49,6 +49,7 @@ use rf_win::dock::startpage::{self as page, Page, Spot};
 use rf_win::dock::startpins::{self, Loaded, PinFile, Plan};
 
 use super::backdrop::IslandGlass;
+use super::hyperisland::Unfold;
 use super::icons::{self, IconCache};
 use super::look::{Env, Palette};
 use super::search::{self, Entry, Files, Note, Selection};
@@ -186,6 +187,9 @@ pub struct StartView {
     closing: bool,
     /// Started at the open or the close; `true` is opening.
     anim: Option<(Instant, bool)>,
+    /// The panel comes out of the notch, or goes back into it; and the shape last sent to its glass.
+    unfold: Option<Unfold>,
+    unfold_sent: Option<[f32; 4]>,
     /// Said above the bottom row when something that was asked for did not work.
     notice: Option<SharedString>,
     /// Clicks and Enter do nothing before this moment (set when a click removed a menu or answered the question).
@@ -454,6 +458,8 @@ impl StartView {
             shown: false,
             closing: false,
             anim: None,
+            unfold: None,
+            unfold_sent: None,
             notice: None,
             quiet_until: Instant::now(),
             apps: Arc::new(Vec::new()),
@@ -565,6 +571,9 @@ impl StartView {
         self.closing = false;
         self.notice = None;
         self.anim = Some((Instant::now(), true));
+        // (the switch "Tek parça": the panel comes out of the notch)
+        self.unfold = super::panel::open_rect(cx).and_then(|r| Unfold::open(self.unfold.take(), r, cx));
+        self.unfold_sent = None;
         self.app_menu = None;
         self.power = PowerMenu::Closed;
         self.power_since = None;
@@ -644,12 +653,18 @@ impl StartView {
     pub fn on_shown(&mut self, dark: bool, window: &mut Window, cx: &mut Context<Self>) {
         if self.popup.is_none() && self.shown {
             // an island growing into this panel: its glass is a shape in the window that the growth moves (grow_host.rs)
-            self.popup = Some(match super::grow_host::shape_for_attach(PanelId::START, cx) {
+            let unfolding = self.unfold.as_ref().map(|u| {
+                let ([x, y, w, h], radius) = u.glass(&u.frame());
+                ([x, 0.0, w, y + h], radius)
+            });
+            self.popup = Some(match super::grow_host::shape_for_attach(PanelId::START, cx).or(unfolding) {
                 Some((shape, radius)) => PopupGlass::start_dock_panel_shaped(self.hwnd, dark, shape, radius),
                 None => PopupGlass::start_dock_standing(self.hwnd, dark, window.scale_factor()),
             });
             self._watch = Some(glass_watch::watch(cx, |this: &mut Self| this.popup.as_mut()));
         }
+        // (the window had no region until it was on the screen: a shape sent before that is sent again)
+        self.unfold_sent = None;
         self.sync_placeholder(window, cx);
         self.focus_field(window, cx);
         cx.notify();
@@ -661,6 +676,9 @@ impl StartView {
         self.cancel_drag(cx);
         self.closing = true;
         self.anim = Some((Instant::now(), false));
+        if let Some(u) = &mut self.unfold {
+            u.close(cx);
+        }
         self._search = None;
         self._files = None;
         self._starter = None;
@@ -682,10 +700,12 @@ impl StartView {
         self.shown = false;
         self.closing = false;
         self.anim = None;
+        self.unfold = None;
         self.popup = None;
         self._watch = None;
         // (the pictures of the entries recommended now stay too: at most six, and the next opening shows them at once)
         self.trim_icons_on_hide();
+        self.forget_detail(cx);
         self._recs_task = None;
         self.reset_query(window, cx);
         cx.notify();
@@ -929,6 +949,17 @@ impl StartView {
         }
         self.files = reply.hits.iter().map(search::item_of).collect();
         self.files_state = Files::Done(reply.index);
+        // (the index was at rest and is being read again: asked once more until it is whole, or the files never come for this text)
+        if reply.index == search_pipe::Index::Building {
+            self._starter = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+                let _ = this.update(cx, |me, cx| {
+                    if me.files_req == reply.id && me.open() {
+                        me.request_files(cx);
+                    }
+                });
+            }));
+        }
         self.rebuild_entries();
         cx.notify();
         self.run_pending(cx);
@@ -1843,9 +1874,24 @@ impl Render for StartView {
         let grown = super::grow_host::view_frame(PanelId::START, cx);
         // (whether the plain fill is whole: while the glass grows, the engine's own report at this frame decides, not this view's watch,
         // which is up to 50 ms late and used to paint one opaque dark frame at the start of the motion, see `Run::wash`)
-        let plain = grown.map_or_else(|| self.popup.as_ref().is_none_or(|g| g.fallback()), |g| g.plain);
+        let unfolds = self.unfold.is_some();
+        let plain = if unfolds { !super::grow_host::glass_running(self.hwnd) } else { grown.map_or_else(|| self.popup.as_ref().is_none_or(|g| g.fallback()), |g| g.plain) };
         let fill = glass_watch::dock_panel_fill(dark, plain);
+        // out of the notch: the glass, the region and the content follow the one motion
+        if self.popup.is_some()
+            && let Some(u) = &mut self.unfold
+        {
+            u.arm(self.hwnd);
+        }
+        let unfold = self.unfold.as_ref().map(|u| (u.frame(), u.glass(&u.frame())));
+        if let Some((f, (shape, radius))) = unfold
+            && self.unfold_sent != Some(shape)
+        {
+            self.unfold_sent = Some(shape);
+            super::hyperisland::send_shape(self.hwnd, shape, radius, f.rect[1] * scale, dark, cx);
+        }
         let frame = match (self.anim, grown) {
+            _ if unfold.is_some() => geo::Frame { opacity: 1.0, drop_px: 0.0, done: !unfold.is_some_and(|(f, _)| f.moving) },
             (_, Some(_)) => geo::Frame { opacity: 1.0, drop_px: 0.0, done: true },
             (Some((t, opening)), None) => geo::frame(t.elapsed().as_millis() as u32, opening, crate::settings::animations()),
             (None, None) => geo::Frame { opacity: 1.0, drop_px: 0.0, done: true },
@@ -1899,6 +1945,24 @@ impl Render for StartView {
             }
             None => v_flex().size_full().when(grown.is_none(), |d| d.opacity(frame.opacity).mt(px(frame.drop_px))).child(top).child(rest).into_any_element(),
         };
+        // (the whole panel stands still behind the opening that grows over it, so nothing in it is laid out anew while it moves)
+        let content = match unfold {
+            Some((f, _)) => {
+                let whole = window.viewport_size();
+                let [x, y, w, h] = f.rect;
+                div()
+                    .absolute()
+                    .left(px(x))
+                    .top(px(y))
+                    .w(px(w))
+                    .h(px(h))
+                    .overflow_hidden()
+                    .child(div().absolute().left(px(-x)).top_0().w(whole.width).h(whole.height - px(y)).opacity(f.content).child(content))
+                    .into_any_element()
+            }
+            None => content,
+        };
+        let unfold_wash = unfold.filter(|(f, _)| !f.waiting).map(|(f, _)| div().absolute().left(px(f.rect[0])).top_0().w(px(f.rect[2])).h(px(f.rect[1] + f.rect[3])).rounded(px(f.radius)).bg(fill));
         // the plain fill: the whole window as an ordinary panel; the glass's own rectangle while it grows (the window is bigger than that)
         // (it comes in with the growth: the island's glass has none, so the first and the last frame carry no step in the tone)
         let wash = grown.map(|g| div().absolute().left(px(g.wash[0])).top(px(g.wash[1])).w(px(g.wash[2])).h(px(g.wash[3])).rounded(px(g.wash_radius)).bg(fill.opacity(g.wash_alpha)));
@@ -1914,13 +1978,14 @@ impl Render for StartView {
             .id("start-panel")
             .relative()
             .size_full()
-            .when(grown.is_none(), |d| d.bg(fill).rounded(super::grow_view::standing_radius()))
+            .when(grown.is_none() && unfold.is_none(), |d| d.bg(fill).rounded(super::grow_view::standing_radius()))
             .text_color(pal.text().hsla())
             .text_size(px(13.))
             .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| this.on_key(ev, window, cx)))
             // a click anywhere in the panel leaves the keyboard in the field: typing goes there wherever the click was
             .on_mouse_down(MouseButton::Left, cx.listener(|this, _, window, cx| this.focus_field(window, cx)))
             .children(wash)
+            .children(unfold_wash)
             .children(super::grow_view::edge(grown.as_ref(), theme.accent))
             .child(div().absolute().top_0().left_0().right_0().bottom(px(extra)).child(content))
             // (the island's row is in the part the content leaves; the menus and their backdrops come after it, over all of it)

@@ -161,6 +161,33 @@ pub fn power_alert(before: Option<BatterySnapshot>, now: BatterySnapshot) -> Opt
 /// decoded and cut down already.
 static COVER: std::sync::Mutex<Option<(String, std::sync::Arc<Artwork>)>> = std::sync::Mutex::new(None);
 
+/// The track playing now (nothing while it is paused), for what the notch says while nothing happens.
+static PLAYING: std::sync::Mutex<Option<(String, String, String)>> = std::sync::Mutex::new(None);
+
+fn playing() -> Option<(String, String, String)> {
+    PLAYING.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+/// Keeps what plays; true when it changed.
+fn keep_playing(now: Option<&MediaSession>) -> bool {
+    let new = now.filter(|s| s.playing && !s.title.is_empty()).map(|s| (s.title.clone(), s.artist.clone(), s.app.clone()));
+    let mut p = PLAYING.lock().unwrap_or_else(|e| e.into_inner());
+    let changed = *p != new;
+    *p = new;
+    changed
+}
+
+/// The track that plays as an activity: a click on it in the notch opens it, with its buttons.
+pub fn music_now() -> Option<Activity> {
+    playing().map(|(title, artist, app)| Activity::Music { title, artist, app, playing: true })
+}
+
+/// What the notch says while nothing happens.
+pub fn standing() -> Activity {
+    let time = rf_win::dock::clock::system_lines(false).time;
+    Activity::Standing { time, music: playing().map(|p| p.0), loading: crate::foolmoon_bridge::downloading().then(crate::foolmoon_bridge::download_percent) }
+}
+
 /// The cover of the track titled `title`, when it is the one playing and it has one.
 pub fn cover_for(title: &str) -> Option<std::sync::Arc<Artwork>> {
     COVER.lock().unwrap_or_else(|e| e.into_inner()).as_ref().filter(|(t, _)| t == title).map(|(_, a)| a.clone())
@@ -243,6 +270,9 @@ pub fn start(cx: &mut App) -> Sources {
     let media_tx = tx.clone();
     let last_track = std::sync::Mutex::new(None::<(String, String, bool)>);
     let media_watch = media::subscribe(move |snap| {
+        if keep_playing(snap.session.as_ref()) {
+            let _ = media_tx.unbounded_send(Event::Cover);
+        }
         let Some(now) = snap.session.as_ref() else { return };
         // (the cover first: a new track's activity finds it when it is drawn; a cover that comes later draws the island again)
         if keep_cover(now) {

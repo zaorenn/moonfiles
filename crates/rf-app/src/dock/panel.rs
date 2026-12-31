@@ -43,6 +43,7 @@ use super::backdrop::IslandGlass;
 use super::control_centre::CcView;
 use super::grow_host;
 use super::host::{self, Kind, MonId};
+use super::hyperisland;
 use super::left::LeftIsland;
 use super::start::StartView;
 
@@ -371,6 +372,11 @@ pub(super) fn previous_window(cx: &App) -> Option<isize> {
     panel(cx).filter(|p| p.open.is_some()).map(|p| p.previous).filter(|&h| h != 0)
 }
 
+/// Where the open panel's window is (screen device px).
+pub fn open_rect(cx: &App) -> Option<Rect> {
+    panel(cx).filter(|p| p.open.is_some()).map(|p| p.rect)
+}
+
 /// The Start panel's view (the file answers from the main app are handed to it).
 pub fn view(cx: &App) -> Option<Entity<StartView>> {
     panel(cx).and_then(|p| p.start.clone())
@@ -560,6 +566,9 @@ fn centred_for_start(kind: Kind, rect: Rect, work: Rect, cx: &App) -> Rect {
 fn placed(kind: Kind, glass: Rect, size: (f32, f32), scale: f32, side: Side, work: Rect, grows: bool, cx: &App) -> Rect {
     let edge = host::dock_edge(cx);
     let rect = centred_for_start(kind, geo::place_on_edge(glass, size, scale, side, work, edge), work, cx);
+    if kind == Kind::Left && let Some(unfolded) = hyperisland::unfolded_rect(rect, cx) {
+        return unfolded;
+    }
     if grows {
         return rect;
     }
@@ -610,7 +619,8 @@ fn open_panel(id: PanelId, cx: &mut App) {
     let size = hooks.size(cx);
     let panel_rect = centred_for_start(kind, geo::place_on_edge(glass, size, scale, side, work, host::dock_edge(cx)), work, cx);
     // (not where the grown glass would lie under another island: that screen opens the panel the ordinary way, see `grow_host::fits`)
-    let grow_cfg = grow_host::config(id, kind, cx).filter(|_| !host::vertical(cx)).filter(|cfg| grow_host::fits(*cfg, glass, panel_rect, scale, cx));
+    let unfolds = id == PanelId::START && hyperisland::unfolds(cx);
+    let grow_cfg = grow_host::config(id, kind, cx).filter(|_| !host::vertical(cx) && !unfolds).filter(|cfg| grow_host::fits(*cfg, glass, panel_rect, scale, cx));
     // (a panel that grows gives up its own bottom row, the island's row is its bottom row: placed with the smaller height)
     let panel_rect = match grow_cfg {
         Some(cfg) => placed(kind, glass, grow_host::panel_size(cfg, size), scale, side, work, true, cx),
@@ -687,6 +697,10 @@ fn open_panel(id: PanelId, cx: &mut App) {
             if let Some(prepare_window) = cx.update(grow_host::before_show) {
                 prepare_window();
             }
+        } else if unfolds {
+            // (its glass is a shape that comes out of the notch: `StartView` sends it, and until then nothing of the window is there)
+            rf_win::dock::grow::set_frameless(hwnd, true);
+            hyperisland::region(hwnd, [0.0; 4], 0.0, 0.0);
         } else {
             rf_win::dock::grow::dress_standing(hwnd, corner, rect.width(), rect.height());
         }
@@ -810,7 +824,8 @@ fn refit(id: PanelId, size: Option<(f32, f32)>, cx: &mut App) {
     let island_above = grown.and_then(|_| grow_host::island_to_raise(cx));
     // (the glass and the region are in the window's coordinates: they are sent in the same task as the move, not a frame later)
     let resend = grown.and_then(|_| grow_host::after_move(cx));
-    let corner = grown.is_none().then(|| rf_win::dock::panelstyle::now().standing_corner()).flatten().map(|c| c * scale);
+    let unfolded = id == PanelId::START && hyperisland::unfolds(cx);
+    let corner = (grown.is_none() && !unfolded).then(|| rf_win::dock::panelstyle::now().standing_corner()).flatten().map(|c| c * scale);
     cx.spawn(async move |_| {
         if corner.is_some() {
             rf_win::dock::grow::dress_standing(hwnd, corner, rect.width(), rect.height());
@@ -1027,6 +1042,7 @@ pub fn close(cause: CloseCause, cx: &mut App) {
         // (a growth says how long itself: a little over the motion's end and its deadline, which gives the island its glass back, also
         // with animations off)
         Some(ms) => u64::from(ms),
+        None if animate && id == PanelId::START && hyperisland::unfolds(cx) => hyperisland::Unfold::close_ms() + 20,
         None if animate => u64::from(geo::ANIM_MS) + 20,
         None => 0,
     };

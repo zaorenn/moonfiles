@@ -29,6 +29,9 @@ pub enum Activity {
     Music { title: String, artist: String, app: String, playing: bool },
     /// Ay Köprüsü: the paired phone was plugged in or unplugged, or its battery is low.
     Phone { name: String, percent: u8, charging: bool },
+    /// What the notch says while nothing happens: the time, the track that plays, and the share done of what is downloading (`None`:
+    /// not known). It is never pushed: it stands wherever no other activity does.
+    Standing { time: String, music: Option<String>, loading: Option<Option<u8>> },
 }
 
 /// The kind of an activity: one of each kind is kept.
@@ -42,6 +45,7 @@ pub enum Kind {
     SafeToRemove,
     Music,
     Phone,
+    Standing,
 }
 
 impl Activity {
@@ -55,6 +59,7 @@ impl Activity {
             Activity::SafeToRemove { .. } => Kind::SafeToRemove,
             Activity::Music { .. } => Kind::Music,
             Activity::Phone { .. } => Kind::Phone,
+            Activity::Standing { .. } => Kind::Standing,
         }
     }
 }
@@ -63,7 +68,7 @@ impl Activity {
 pub fn duration_ms(kind: Kind) -> u64 {
     match kind {
         Kind::Volume | Kind::Brightness => 1500,
-        Kind::Headset | Kind::Power | Kind::Language | Kind::SafeToRemove | Kind::Music | Kind::Phone => 3000,
+        Kind::Headset | Kind::Power | Kind::Language | Kind::SafeToRemove | Kind::Music | Kind::Phone | Kind::Standing => 3000,
     }
 }
 
@@ -219,7 +224,7 @@ pub const FULL_SCREEN_LIFT: f32 = 24.0;
 pub fn compact_width(kind: Kind) -> f32 {
     match kind {
         Kind::Volume | Kind::Brightness => 220.0,
-        Kind::Language => 96.0,
+        Kind::Language | Kind::Standing => 96.0,
         Kind::Headset | Kind::Power | Kind::SafeToRemove | Kind::Phone => 240.0,
         Kind::Music => 320.0,
     }
@@ -243,6 +248,9 @@ pub fn content_width(a: &Activity) -> f32 {
         Activity::SafeToRemove { label, .. } => chrome + 90.0 + letters(label) * 6.5,
         Activity::Music { title, artist, .. } => chrome + letters(title) * 7.5 + letters(artist) * 6.5 + 24.0,
         Activity::Phone { name, .. } => chrome + letters(name) * 7.5 + 44.0,
+        Activity::Standing { time, music, loading } => {
+            36.0 + letters(time) * 8.0 + music.as_ref().map_or(0.0, |t| 48.0 + letters(t).min(24.0) * 7.5) + loading.map_or(0.0, |p| if p.is_some() { 72.0 } else { 32.0 })
+        }
     };
     w.clamp(MIN_W, MAX_W)
 }
@@ -251,7 +259,7 @@ pub fn content_width(a: &Activity) -> f32 {
 pub fn expanded_height(kind: Kind) -> f32 {
     match kind {
         Kind::Volume | Kind::Brightness => 96.0,
-        Kind::Headset | Kind::Power | Kind::Language | Kind::SafeToRemove | Kind::Phone => 120.0,
+        Kind::Headset | Kind::Power | Kind::Language | Kind::SafeToRemove | Kind::Phone | Kind::Standing => 120.0,
         Kind::Music => 128.0,
     }
 }
@@ -269,15 +277,27 @@ pub fn rect_for(form: Form, kind: Option<Kind>, anchor: Rect, unit: f32, full_sc
 pub fn rect_sized(form: Form, kind: Kind, compact_w: f32, anchor: Rect, unit: f32, full_screen: bool) -> Rect {
     let px = |v: f32| (v * unit).round() as i32;
     let bottom = if full_screen { anchor.bottom - px(FULL_SCREEN_LIFT) } else { anchor.top - px(GAP) };
-    let (w, h) = match form {
+    let (w, h) = size_of(form, kind, compact_w, unit);
+    let centre = (anchor.left + anchor.right) / 2;
+    let left = centre - w / 2;
+    Rect::new(left, bottom - h, left + w, bottom)
+}
+
+/// The notch in `form`: hanging from the middle of the monitor's top edge, device px.
+pub fn notch_rect(form: Form, kind: Kind, compact_w: f32, monitor: Rect, unit: f32) -> Rect {
+    let (w, h) = size_of(form, kind, compact_w, unit);
+    let left = (monitor.left + monitor.right) / 2 - w / 2;
+    Rect::new(left, monitor.top, left + w, monitor.top + h)
+}
+
+fn size_of(form: Form, kind: Kind, compact_w: f32, unit: f32) -> (i32, i32) {
+    let px = |v: f32| (v * unit).round() as i32;
+    match form {
         Form::Hidden => (px(compact_w), 0),
         Form::Compact => (px(compact_w), px(COMPACT_H)),
         Form::CompactAndMinimal => (px(compact_w) + px(GAP) + px(MINIMAL_D), px(COMPACT_H)),
         Form::Expanded => (px(EXPANDED_W), px(expanded_height(kind))),
-    };
-    let centre = (anchor.left + anchor.right) / 2;
-    let left = centre - w / 2;
-    Rect::new(left, bottom - h, left + w, bottom)
+    }
 }
 
 /// The monitor HyperIsland shows on: the one that holds the centre of the window in front (the user is looking there), else the
@@ -291,6 +311,19 @@ pub fn target_monitor(front: Option<Rect>, monitors: &[Rect], primary: Rect) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_notch_hangs_from_the_top_edge_and_grows_with_what_it_says() {
+        let idle = Activity::Standing { time: "21:40".into(), music: None, loading: None };
+        let busy = Activity::Standing { time: "21:40".into(), music: Some("Night Train".into()), loading: Some(Some(64)) };
+        let mon = Rect::new(1920, 100, 4480, 1540);
+        let r = |a: &Activity| notch_rect(Form::Compact, a.kind(), content_width(a), mon, 1.25);
+        assert_eq!((r(&idle).top, r(&idle).height()), (100, 45));
+        assert!(((r(&idle).left + r(&idle).right) / 2 - 3200).abs() <= 1, "in the middle of its own monitor");
+        assert!(r(&busy).width() > r(&idle).width());
+        let long = Activity::Standing { time: "21:40".into(), music: Some("a".repeat(400)), loading: Some(None) };
+        assert!(content_width(&long) <= MAX_W);
+    }
 
     #[test]
     fn a_volume_alert_lasts_a_second_and_a_half_after_the_last_change() {

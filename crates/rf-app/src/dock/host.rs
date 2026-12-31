@@ -1155,7 +1155,6 @@ pub(super) fn set_aside(on: bool, cx: &mut App) {
     // (back up as if the pointer had just been there: auto-hide counts from now)
     d.tucked = false;
     d.inside_at = Some(Instant::now());
-    super::hyperisland::on_aside(cx);
     apply_visibility(MonId::HOME, cx);
 }
 
@@ -1206,6 +1205,7 @@ fn apply_visibility(mon: MonId, cx: &mut App) {
     super::corners::refresh(cx);
     super::gaps::refresh(cx);
     super::band_backdrop::refresh(cx);
+    super::hyperisland::on_aside(cx);
 }
 
 /// Per-monitor inputs for the maximised-dock backdrop animator (`band_backdrop.rs`).

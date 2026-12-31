@@ -12,6 +12,11 @@
 //! click opens the expanded form, which takes the keyboard so that Escape puts it back.
 //!
 //! WHAT RUNS. Nothing while nothing is shown: one timer to the model's next deadline, frames only while the capsule moves.
+//!
+//! AS A NOTCH (`dock_notch`, "Tek parça"). The same capsule hangs from the middle of the main screen's top edge and stays: with
+//! nothing to tell it says the time, the track that plays and what downloads. A click, or whatever else opens Start on that screen,
+//! unfolds it into the Start panel, whose glass starts as the notch's rectangle and goes back into it ([`Unfold`]). Both windows
+//! begin [`LIFT`] above the screen's edge, so that the glass's upper corners are off the screen and only the lower two are round.
 
 pub(crate) mod sources;
 mod view;
@@ -62,6 +67,8 @@ struct Hyper {
     scale: f32,
     /// The monitor it stands on (another monitor: it rises anew there).
     mon: Option<host::MonId>,
+    /// It stands as the notch.
+    notch: bool,
 }
 
 impl Global for Hyper {}
@@ -72,12 +79,166 @@ fn hyper_mut(cx: &mut App) -> Option<&mut Hyper> {
 
 /// The settings were read (at the Dock's start, and whenever the file is read again): HyperIsland starts or stops with its switch.
 pub(crate) fn on_settings(cx: &mut App) {
-    let want = cx.try_global::<crate::settings::Settings>().is_some_and(|s| s.dock_hyperisland);
+    let want = cx.try_global::<crate::settings::Settings>().is_some_and(|s| s.dock_hyperisland || s.dock_notch);
     match (want, cx.has_global::<Hyper>()) {
         (true, false) => start(cx),
         (false, true) => stop(cx),
         _ => {}
     }
+    // (the notch stands by itself, without waiting for news; at the Dock's start its islands are not laid out yet)
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(Duration::from_millis(300)).await;
+        cx.update(refresh);
+    })
+    .detach();
+}
+
+/// How far above the screen's edge the notch's windows begin, and how round its lower corners are (logical px).
+pub(crate) const LIFT: f32 = 24.0;
+const NOTCH_RADIUS: f32 = 18.0;
+
+/// The notch stands on the main screen now: its switch is on, and neither the launcher's own notch nor a full-screen program has the screen.
+fn notch_here(cx: &App) -> bool {
+    cx.try_global::<crate::settings::Settings>().is_some_and(|s| s.dock_notch) && !host::is_aside(host::MonId::HOME, cx) && !host::is_fullscreen_on(host::MonId::HOME, cx)
+}
+
+/// The Start panel asked for now comes out of the notch.
+pub(crate) fn unfolds(cx: &App) -> bool {
+    host::active(cx).is_home() && notch_here(cx)
+}
+
+fn home_monitor(cx: &App) -> Option<(f32, Rect)> {
+    let mon = host::dock_monitors(cx).into_iter().find(|(m, _)| m.is_home())?.1.rect;
+    Some((host::home_work(cx)?.0, mon))
+}
+
+/// Where the Start panel's window stands when it comes out of the notch (`panel`: its size, wherever it is).
+pub(crate) fn unfolded_rect(panel: Rect, cx: &App) -> Option<Rect> {
+    let (scale, mon) = home_monitor(cx).filter(|_| unfolds(cx))?;
+    let left = (mon.left + mon.right) / 2 - panel.width() / 2;
+    Some(Rect::new(left, mon.top - lift_px(scale), left + panel.width(), mon.top + panel.height()))
+}
+
+fn lift_px(scale: f32) -> i32 {
+    (LIFT * scale).round() as i32
+}
+
+/// The Start panel coming out of the notch, or going back into it.
+pub(crate) struct Unfold {
+    /// Between the notch and the whole panel, screen device px.
+    motion: Motion,
+    /// Waiting since then for the panel's glass (as a growing panel does): until it runs, the notch below is what is seen.
+    waiting: Option<u64>,
+    /// The panel's window.
+    window: Rect,
+    scale: f32,
+}
+
+/// One frame of [`Unfold`], in the window's logical px.
+#[derive(Clone, Copy)]
+pub(crate) struct UnfoldFrame {
+    pub rect: [f32; 4],
+    pub radius: f32,
+    /// How much of the panel's content is seen, 0 to 1.
+    pub content: f32,
+    pub moving: bool,
+    /// Its glass is not there yet: nothing of the panel is drawn.
+    pub waiting: bool,
+}
+
+impl Unfold {
+    /// Out of the notch into the panel's `window`, or from where an earlier motion is.
+    pub fn open(before: Option<Unfold>, window: Rect, cx: &App) -> Option<Unfold> {
+        let (scale, mon) = home_monitor(cx).filter(|_| unfolds(cx))?;
+        let now = backdrop::now_ms();
+        let from = before.map_or_else(|| resting(mon, scale, cx), |u| u.at(now));
+        let to = Rect::new(window.left, window.top + lift_px(scale), window.right, window.bottom);
+        Some(Unfold { motion: Motion::calm(from, to, now), waiting: Some(now), window, scale })
+    }
+
+    /// The panel's glass was asked for: the motion begins with its first frame, or without it when none is coming.
+    pub fn arm(&mut self, hwnd: isize) {
+        let now = backdrop::now_ms();
+        if self.waiting.is_some_and(|since| rf_win::dock::grow::arm_done(super::grow_host::engine(hwnd), now.saturating_sub(since))) {
+            self.waiting = None;
+            self.motion.start_ms = now;
+        }
+    }
+
+    pub fn close(&mut self, cx: &App) {
+        let now = backdrop::now_ms();
+        let Some((scale, mon)) = home_monitor(cx) else { return };
+        self.motion = Motion::calm(self.at(now), resting(mon, scale, cx), now);
+        self.waiting = None;
+    }
+
+    fn at(&self, now: u64) -> Rect {
+        if self.waiting.is_some() { self.motion.from } else { self.motion.at(now) }
+    }
+
+    pub fn frame(&self) -> UnfoldFrame {
+        let now = backdrop::now_ms();
+        let (r, s) = (self.at(now), self.scale.max(0.1));
+        let whole = (self.window.height() as f32 / s - LIFT).max(1.0);
+        let notch = rules::COMPACT_H;
+        let grown = (r.height() as f32 / s - notch) / (whole - notch).max(1.0);
+        UnfoldFrame {
+            rect: [(r.left - self.window.left) as f32 / s, (r.top - self.window.top) as f32 / s, r.width() as f32 / s, r.height() as f32 / s],
+            radius: NOTCH_RADIUS,
+            content: ((grown - 0.35) / 0.55).clamp(0.0, 1.0),
+            moving: self.waiting.is_some() || !self.motion.done(now),
+            waiting: self.waiting.is_some(),
+        }
+    }
+
+    /// The glass of this frame: its shape in the window's device px, and its radius.
+    pub fn glass(&self, f: &UnfoldFrame) -> ([f32; 4], f32) {
+        let s = self.scale;
+        ([f.rect[0] * s, f.rect[1] * s, f.rect[2] * s, f.rect[3] * s], f.radius * s)
+    }
+
+    /// How long the panel's window has to stay while it goes back.
+    pub fn close_ms() -> u64 {
+        Motion::calm(Rect::default(), Rect::default(), 0).duration_ms()
+    }
+}
+
+/// The notch where it is, or will be, at rest.
+fn resting(mon: Rect, scale: f32, cx: &App) -> Rect {
+    front(cx).map_or_else(|| rules::notch_rect(Form::Compact, rules::Kind::Standing, rules::MIN_W, mon, scale), |(form, a, _)| rules::notch_rect(form, a.kind(), rules::content_width(&a), mon, scale))
+}
+
+/// The glass's shape and the window's region become `shape` (device px in the window), from the message loop. With a `lift` (device px)
+/// the glass goes on above the shape's top edge, which is the screen's: only its lower corners are round.
+pub(crate) fn send_shape(hwnd: isize, shape: [f32; 4], radius: f32, lift: f32, dark: bool, cx: &App) {
+    cx.spawn(async move |_| {
+        let [x, y, w, h] = shape;
+        rf_win::glass::set_options(hwnd, rf_win::glass::GlassOptions { dark, radius_px: Some(radius), cut_corners: true, shape: Some([x, y - lift, w, h + lift]), shadow: None });
+        region(hwnd, shape, radius, lift);
+    })
+    .detach();
+}
+
+/// The window's region: `shape`, with square upper corners when it hangs from the screen's edge. Outside any update of the app.
+pub(crate) fn region(hwnd: isize, [x, y, w, h]: [f32; 4], radius: f32, lift: f32) {
+    let mut rc = windows::Win32::Foundation::RECT::default();
+    let _ = unsafe { windows::Win32::UI::WindowsAndMessaging::GetClientRect(windows::Win32::Foundation::HWND(hwnd as *mut _), &mut rc) };
+    let upper = [x, y, w, (h - radius).max(0.0)];
+    rf_win::dock::hit::set_region(hwnd, &rf_win::dock::hit::parts([x, y, w, h], radius, if lift > 0.0 { std::slice::from_ref(&upper) } else { &[] }, rc.right - rc.left, rc.bottom - rc.top));
+}
+
+/// What is shown: the form, the activity in front and the one before it. The notch always says something.
+pub(crate) fn front(cx: &App) -> Option<(Form, Activity, Option<Activity>)> {
+    let h = cx.try_global::<Hyper>()?;
+    match h.model.form() {
+        Form::Hidden => notch_here(cx).then(|| (Form::Compact, sources::standing(), None)),
+        form => Some((form, h.model.compact()?.clone(), h.model.minimal().cloned())),
+    }
+}
+
+/// How far above the capsule its glass begins now, logical px (0: it is not the notch).
+pub(crate) fn lift(cx: &App) -> f32 {
+    if cx.try_global::<Hyper>().is_some_and(|h| h.notch) { LIFT } else { 0.0 }
 }
 
 /// The window's size, logical px: the widest capsule (with its circle) and the tallest expanded form, so that it never resizes while
@@ -85,7 +246,7 @@ pub(crate) fn on_settings(cx: &mut App) {
 fn frame_size() -> (f32, f32) {
     let w = (rules::MAX_W + rules::GAP + rules::MINIMAL_D).max(rules::EXPANDED_W) + 8.0;
     let h = rules::expanded_height(rules::Kind::Music).max(rules::expanded_height(rules::Kind::Headset)) + 8.0;
-    (w, h)
+    (w, h + LIFT)
 }
 
 /// Starts HyperIsland (its switch is on and it is not running).
@@ -113,6 +274,7 @@ fn start(cx: &mut App) {
         motion: Motion::instant(none, none),
         scale,
         mon: None,
+        notch: false,
     });
     let started = sources::start(cx);
     if let Some(h) = hyper_mut(cx) {
@@ -181,9 +343,12 @@ pub fn apply(event: Event, cx: &mut App) {
 }
 
 /// The small pill on the island's top edge (or the monitor's bottom) the capsule grows out of and shrinks back into.
-fn seed_of(target: Rect, scale: f32) -> Rect {
+fn seed_of(target: Rect, scale: f32, notch: bool) -> Rect {
     let w = (44.0 * scale).round() as i32;
     let cx = (target.left + target.right) / 2;
+    if notch {
+        return Rect::new(cx - w / 2, target.top, cx - w / 2 + w, target.top);
+    }
     Rect::new(cx - w / 2, target.bottom, cx - w / 2 + w, target.bottom)
 }
 
@@ -197,25 +362,24 @@ fn refresh(cx: &mut App) {
     let now = backdrop::now_ms();
     let Some(h) = hyper_mut(cx) else { return };
     h.model.tick(now);
-    let form = h.model.form();
-    let compact = h.model.compact().cloned();
     let (hwnd, shown, closing) = (h.hwnd, h.shown, h.closing);
-    if form == Form::Hidden {
+    let Some((form, a, _)) = front(cx) else {
         if shown && !closing {
             close(cx);
         }
+        schedule(cx);
         return;
-    }
-    let Some(a) = compact else { return };
+    };
+    let notch = notch_here(cx);
     // the monitor the user is looking at: the one of the window in front (unless a panel is open on another monitor's dock)
     let docks: Vec<(host::MonId, Rect)> = host::dock_monitors(cx).into_iter().map(|(m, info)| (m, info.rect)).collect();
     let rects: Vec<Rect> = docks.iter().map(|(_, r)| *r).collect();
     let primary = docks.iter().find(|(m, _)| m.is_home()).or(docks.first()).map(|(_, r)| *r).unwrap_or(Rect::new(0, 0, 1, 1));
     let target_mon = rules::target_monitor(rf_win::dock::fullscreen::foreground().map(|f| f.rect), &rects, primary);
-    if let Some((mon, _)) = docks.iter().find(|(_, r)| *r == target_mon) {
+    if !notch && let Some((mon, _)) = docks.iter().find(|(_, r)| *r == target_mon) {
         host::claim_active(*mon, cx);
     }
-    let mon = host::active(cx);
+    let mon = if notch { host::MonId::HOME } else { host::active(cx) };
     // (the notch shows its own calls, music and timers there)
     if host::is_aside(mon, cx) {
         if shown && !closing {
@@ -230,29 +394,36 @@ fn refresh(cx: &mut App) {
         schedule(cx);
         return;
     }
-    let Some((scale, _)) = host::monitor_work(cx) else { return };
-    let anchor = if full_screen {
+    let Some((scale, _)) = (if notch { host::home_work(cx) } else { host::monitor_work(cx) }) else { return };
+    let anchor = if notch {
+        primary
+    } else if full_screen {
         docks.iter().find(|(m, _)| *m == mon).map_or(target_mon, |(_, r)| *r)
     } else {
         let Some(glass) = host::visible_glass_rect(Kind::Middle, cx) else { return };
         glass
     };
-    let target = rules::rect_sized(form, a.kind(), rules::content_width(&a), anchor, scale, full_screen);
+    let target = if notch { rules::notch_rect(form, a.kind(), rules::content_width(&a), anchor, scale) } else { rules::rect_sized(form, a.kind(), rules::content_width(&a), anchor, scale, full_screen) };
     // the window: centred on the capsule's place, as large as the largest capsule, standing on the same bottom edge
     let (fw, fh) = frame_size();
     let (fw, fh) = ((fw * scale).round() as i32, (fh * scale).round() as i32);
     let mid = (target.left + target.right) / 2;
-    let frame = Rect::new(mid - fw / 2, target.bottom - fh, mid - fw / 2 + fw, target.bottom);
+    let top = if notch { target.top - lift_px(scale) } else { target.bottom - fh };
+    let frame = Rect::new(mid - fw / 2, top, mid - fw / 2 + fw, top + fh);
     let animate = crate::settings::animations();
     let Some(h) = hyper_mut(cx) else { return };
-    let moved = h.mon.is_some_and(|m| m != mon);
+    let moved = h.mon.is_some_and(|m| m != mon) || h.notch != notch;
     let rising = !shown || moved || closing;
-    let from = if rising && !(closing && !moved) { seed_of(target, scale) } else { h.motion.at(now) };
-    h.motion = if animate { Motion::new(from, target, now) } else { Motion::instant(from, target) };
+    let from = if rising && !(closing && !moved) { seed_of(target, scale, notch) } else { h.motion.at(now) };
+    // (the same place again, a share of a download that went on: the motion there is goes on)
+    if rising || h.motion.to != target {
+        h.motion = if animate { Motion::new(from, target, now) } else { Motion::instant(from, target) };
+    }
     let place = h.frame != frame || !shown || moved;
     h.frame = frame;
     h.scale = scale;
     h.mon = Some(mon);
+    h.notch = notch;
     h.closing = false;
     h.hide = None;
     h.shown = true;
@@ -284,7 +455,7 @@ fn close(cx: &mut App) {
     let animate = crate::settings::animations();
     let Some(h) = hyper_mut(cx) else { return };
     let from = h.motion.at(now);
-    let seed = seed_of(from, h.scale);
+    let seed = seed_of(from, h.scale, h.notch);
     h.motion = if animate { Motion::new(from, seed, now) } else { Motion::instant(from, seed) };
     h.closing = true;
     h.timer = None;
@@ -319,16 +490,22 @@ fn hide_now(cx: &mut App) {
 /// One timer, to the model's next deadline (none while nothing will change by itself).
 fn schedule(cx: &mut App) {
     let Some(h) = cx.try_global::<Hyper>() else { return };
-    let Some(at) = h.model.next_deadline() else {
+    let news = h.model.next_deadline().map(|at| at.saturating_sub(backdrop::now_ms()) + 5);
+    // (the notch says the time)
+    let minute = notch_here(cx).then(|| u64::from(rf_win::dock::clock::ms_until_next_minute(&rf_win::dock::clock::local_time())) + 50);
+    let Some(wait) = news.into_iter().chain(minute).min() else {
         if let Some(h) = hyper_mut(cx) {
             h.timer = None;
         }
         return;
     };
-    let wait = at.saturating_sub(backdrop::now_ms()) + 5;
     let task = cx.spawn(async move |cx| {
         cx.background_executor().timer(Duration::from_millis(wait)).await;
-        cx.update(refresh);
+        cx.update(|cx| {
+            // (a MoonGet that went away says nothing any more)
+            crate::foolmoon_bridge::downloads_again();
+            refresh(cx);
+        });
     });
     if let Some(h) = hyper_mut(cx) {
         h.timer = Some(task);
@@ -352,16 +529,22 @@ pub struct Motion {
     to: Rect,
     start_ms: u64,
     instant: bool,
+    bounce: f32,
 }
 
 impl Motion {
     pub fn new(from: Rect, to: Rect, start_ms: u64) -> Motion {
-        Motion { from, to, start_ms, instant: false }
+        Motion { from, to, start_ms, instant: false, bounce: rf_win::dock::grow::RESIZE_BOUNCE }
+    }
+
+    /// Without the bounce (a whole panel): never past its end. One step with "Animations" off.
+    pub fn calm(from: Rect, to: Rect, start_ms: u64) -> Motion {
+        Motion { from, to, start_ms, instant: !crate::settings::animations(), bounce: 0.0 }
     }
 
     /// With "Animations" off: one step.
     pub fn instant(from: Rect, to: Rect) -> Motion {
-        Motion { from, to, start_ms: 0, instant: true }
+        Motion { from, to, start_ms: 0, instant: true, bounce: 0.0 }
     }
 
     /// How long the motion takes before it lands exactly (the spring is well within a pixel by then).
@@ -379,7 +562,7 @@ impl Motion {
         if self.instant || t >= self.duration_ms() {
             return self.to;
         }
-        let spring = rf_win::dock::spring::Spring::new(rf_win::dock::grow::RESIZE_MS, rf_win::dock::grow::RESIZE_BOUNCE);
+        let spring = rf_win::dock::spring::Spring::new(rf_win::dock::grow::RESIZE_MS, self.bounce);
         let (left, _) = spring.at(1.0, 0.0, t as f32);
         let s = 1.0 - left;
         let mix = |a: i32, b: i32| (a as f32 + (b - a) as f32 * s).round() as i32;

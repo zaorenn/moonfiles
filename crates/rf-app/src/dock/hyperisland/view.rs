@@ -59,7 +59,8 @@ impl HyperView {
         self.shown = true;
         self.sent = None;
         if self.popup.is_none() {
-            let (shape, radius) = super::capsule_now(cx).map_or(([0.0, 0.0, 1.0, 1.0], 0.5), |(r, _, s)| ([r[0] * s, r[1] * s, r[2] * s, r[3] * s], r[3] * s / 2.0));
+            let lift = super::lift(cx);
+            let (shape, radius) = super::capsule_now(cx).map_or(([0.0, 0.0, 1.0, 1.0], 0.5), |(r, _, s)| ([r[0] * s, (r[1] - lift) * s, r[2] * s, (r[3] + lift) * s], radius_of(r[3], lift) * s));
             self.popup = Some(PopupGlass::start_dock_panel_shaped(self.hwnd, dark, shape, radius));
             self._watch = Some(glass_watch::watch(cx, |this: &mut Self| this.popup.as_mut()));
         }
@@ -67,25 +68,25 @@ impl HyperView {
     }
 
     /// The glass's shape and the window's region become the capsule's (device px in the window), from the message loop.
-    fn follow(&mut self, shape: [f32; 4], dark: bool, cx: &mut Context<Self>) {
+    fn follow(&mut self, shape: [f32; 4], radius: f32, lift: f32, dark: bool, cx: &mut Context<Self>) {
         if self.sent == Some(shape) {
             return;
         }
         self.sent = Some(shape);
-        let hwnd = self.hwnd;
-        let radius = (shape[3] / 2.0).max(0.0);
-        cx.spawn(async move |_, _| {
-            rf_win::glass::set_options(hwnd, rf_win::glass::GlassOptions { dark, radius_px: Some(radius), cut_corners: true, shape: Some(shape), shadow: None });
-            let mut rc = windows::Win32::Foundation::RECT::default();
-            let _ = unsafe { windows::Win32::UI::WindowsAndMessaging::GetClientRect(windows::Win32::Foundation::HWND(hwnd as *mut _), &mut rc) };
-            rf_win::dock::hit::set_region(hwnd, &rf_win::dock::hit::parts(shape, radius, &[], rc.right - rc.left, rc.bottom - rc.top));
-        })
-        .detach();
+        super::send_shape(self.hwnd, shape, radius, lift, dark, cx);
+    }
+
+    /// The click: the activity in front opens (it takes the keyboard, so that Escape puts it back).
+    fn expand(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.pending_expand = None;
+        rf_win::window::bring_to_front_quietly(self.hwnd);
+        window.focus(&self.focus, cx);
+        cx.defer(|cx| super::apply(Event::Expand, cx));
     }
 
     /// The cover of a music activity's track, when Windows gave one: made into a picture once per cover.
     fn cover_of(&mut self, a: &Activity) -> Option<std::sync::Arc<RenderImage>> {
-        let Activity::Music { title, .. } = a else { return None };
+        let (Activity::Music { title, .. } | Activity::Standing { music: Some(title), .. }) = a else { return None };
         let art = super::sources::cover_for(title)?;
         if self.cover.as_ref().map(|c| c.0) != Some(art.id) {
             self.cover = super::super::control_centre::art_image(&art).map(|i| (art.id, i));
@@ -99,6 +100,11 @@ impl HyperView {
         self._watch = None;
         cx.notify();
     }
+}
+
+/// How round the capsule is (logical px): a pill, or the notch's lower corners.
+fn radius_of(h: f32, lift: f32) -> f32 {
+    if lift > 0.0 { super::NOTCH_RADIUS.min(h / 2.0) } else { (h / 2.0).max(0.0) }
 }
 
 /// The symbol of an activity.
@@ -116,6 +122,7 @@ fn icon_of(a: &Activity) -> L {
         Activity::Music { .. } => L::Music,
         Activity::Phone { charging: true, .. } => L::BatteryCharging,
         Activity::Phone { .. } => L::BatteryLow,
+        Activity::Standing { .. } => L::Clock,
     }
 }
 
@@ -134,6 +141,7 @@ fn words_of(a: &Activity) -> (String, Option<String>, Option<f32>) {
         Activity::SafeToRemove { letter, label } => (t!("Çıkarılabilir").to_string(), Some(format!("{label} ({letter}:)")), None),
         Activity::Music { title, artist, .. } => (title.clone(), (!artist.is_empty()).then(|| artist.clone()), None),
         Activity::Phone { name, percent, .. } => (name.clone(), Some(format!("{percent}%")), None),
+        Activity::Standing { time, .. } => (time.clone(), None, None),
     }
 }
 
@@ -146,6 +154,8 @@ struct Ink {
     /// The capsule: a deep, nearly black glass on a dark Dock, a faint shade on a light one.
     capsule: Hsla,
     track: Hsla,
+    /// The lit part of the moon that fills as a download goes on.
+    moon: Hsla,
 }
 
 impl Render for HyperView {
@@ -161,7 +171,9 @@ impl Render for HyperView {
         };
         let (pal, _) = super::super::host::frame_palette(&island, window);
         let look = Look::of(pal);
-        self.follow([cap[0] * scale, cap[1] * scale, cap[2] * scale, cap[3] * scale], look.dark, cx);
+        let lift = super::lift(cx);
+        let radius = radius_of(cap[3], lift);
+        self.follow([cap[0] * scale, cap[1] * scale, cap[2] * scale, cap[3] * scale], radius * scale, lift * scale, look.dark, cx);
         let plain = self.popup.as_ref().is_none_or(|g| g.fallback());
         let fill = glass_watch::dock_panel_fill(look.dark, plain);
         let ink = Ink {
@@ -170,19 +182,24 @@ impl Render for HyperView {
             accent: look.accent,
             // (the capsule IS the glass now: a faint deepening of it, so the island reads as one object on any wallpaper)
             capsule: if look.dark { gpui_kit::black().opacity(0.28) } else { gpui_kit::white().opacity(0.35) },
+            moon: if look.dark { gpui_kit::hsla(0.09, 1.0, 0.88, 1.0) } else { look.accent },
             track: look.pal.text_secondary().hsla().opacity(0.25),
         };
-        let (form, compact, minimal) = super::model(cx).map_or((Form::Hidden, None, None), |m| (m.form(), m.compact().cloned(), m.minimal().cloned()));
-        let Some(a) = compact else {
+        let Some((form, a, minimal)) = super::front(cx) else {
             return div().size_full().into_any_element();
         };
         let cover = self.cover_of(&a);
-        let body = if form == Form::Expanded { expanded(&a, cover, ink, cx) } else { capsule(&a, cover, minimal.as_ref(), ink) };
+        let body = match &a {
+            _ if form == Form::Expanded => expanded(&a, cover, ink, cx),
+            Activity::Standing { time, music, loading } => standing(time, music.as_deref(), cover, *loading, ink, cx),
+            _ => capsule(&a, cover, minimal.as_ref(), ink),
+        };
+        let stands = matches!(a, Activity::Standing { .. });
         div()
             .id("hyperisland")
             .relative()
             .size_full()
-            .child(div().absolute().left(px(cap[0])).top(px(cap[1])).w(px(cap[2])).h(px(cap[3])).rounded(px(cap[3] / 2.0)).bg(fill).bg(ink.capsule))
+            .child(div().absolute().left(px(cap[0])).top(px(cap[1] - lift)).w(px(cap[2])).h(px(cap[3] + lift)).rounded(px(radius)).bg(fill).bg(ink.capsule))
             .text_size(px(13.))
             .text_color(ink.text)
             .track_focus(&self.focus)
@@ -197,8 +214,12 @@ impl Render for HyperView {
                 div().absolute().left(px(cap[0])).top(px(cap[1])).w(px(cap[2])).h(px(cap[3])).overflow_hidden().opacity(if cap[3] < 20.0 { 0.0 } else { 1.0 }).child(body)
                 .id("hyperisland-body")
                 .cursor_pointer()
-                .on_mouse_down(MouseButton::Left, cx.listener(|this, ev: &MouseDownEvent, window, cx| {
+                .on_mouse_down(MouseButton::Left, cx.listener(move |this, ev: &MouseDownEvent, window, cx| {
                     cx.stop_propagation();
+                    if stands {
+                        cx.defer(|cx| super::super::panel::toggle_start_on(super::super::host::MonId::HOME, cx));
+                        return;
+                    }
                     if ev.click_count >= 2 {
                         // (the first click's opening is called off: a double click only brings the next activity round)
                         this.pending_expand = None;
@@ -213,13 +234,7 @@ impl Render for HyperView {
                     let wait = unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime() };
                     this.pending_expand = Some(cx.spawn_in(window, async move |this, cx| {
                         cx.background_executor().timer(std::time::Duration::from_millis(u64::from(wait))).await;
-                        let _ = this.update_in(cx, |this, window, cx| {
-                            this.pending_expand = None;
-                            // (the expanded form takes the keyboard, so that Escape puts it back)
-                            rf_win::window::bring_to_front_quietly(this.hwnd);
-                            window.focus(&this.focus, cx);
-                            cx.defer(|cx| super::apply(Event::Expand, cx));
-                        });
+                        let _ = this.update_in(cx, |this, window, cx| this.expand(window, cx));
                     }));
                 })),
             )
@@ -235,6 +250,71 @@ fn level_line(level: f32, width: Option<f32>, ink: Ink) -> Div {
         Some(w) => line.w(px(w)).child(fill.w(px(w * level.clamp(0.0, 1.0)))),
         None => line.flex_1().min_w(px(40.)).child(fill.w(relative(level.clamp(0.0, 1.0)))),
     }
+}
+
+/// The notch at rest: the time, the track that plays (a click opens it, with its buttons), and the moon that fills as a download goes on.
+fn standing(time: &str, music: Option<&str>, cover: Option<std::sync::Arc<RenderImage>>, loading: Option<Option<u8>>, ink: Ink, cx: &mut Context<HyperView>) -> AnyElement {
+    h_flex()
+        .size_full()
+        .px(px(16.))
+        .gap(px(12.))
+        .items_center()
+        .justify_center()
+        .child(div().flex_shrink_0().font_weight(FontWeight::SEMIBOLD).child(time.to_string()))
+        .children(music.map(|title| {
+            let picture = match cover {
+                Some(c) => gpui_kit::img(c).size(px(22.)).flex_shrink_0().rounded(px(6.)).into_any_element(),
+                None => Icon::new(L::Music).size(px(14.)).text_color(ink.accent).into_any_element(),
+            };
+            h_flex()
+                .id("notch-music")
+                .min_w_0()
+                .gap(px(8.))
+                .items_center()
+                .child(picture)
+                .child(div().truncate().child(title.to_string()))
+                .on_mouse_down(MouseButton::Left, cx.listener(|this, _, window, cx| {
+                    cx.stop_propagation();
+                    if let Some(a) = super::sources::music_now() {
+                        cx.defer(|cx| super::apply(Event::Push(a), cx));
+                        this.expand(window, cx);
+                    }
+                }))
+        }))
+        .children(loading.map(|percent| {
+            h_flex()
+                .flex_shrink_0()
+                .gap(px(7.))
+                .items_center()
+                .child(moon(f32::from(percent.unwrap_or(50)) / 100.0, 18.0, ink))
+                .children(percent.map(|p| div().font_weight(FontWeight::SEMIBOLD).child(format!("{p}%"))))
+        }))
+        .into_any_element()
+}
+
+/// The lit part of a moon of radius 1 around 0, 0 that is `done` full (0 to 1): its right limb down, and its terminator back up. Pure.
+fn lit(done: f32) -> Vec<(f32, f32)> {
+    const STEPS: usize = 24;
+    let turn = |k: usize| (k as f32 / STEPS as f32 - 0.5) * std::f32::consts::PI;
+    let bend = 1.0 - 2.0 * done.clamp(0.0, 1.0);
+    let limb = (0..=STEPS).map(|k| (turn(k).cos(), turn(k).sin()));
+    limb.chain((0..=STEPS).rev().map(|k| (turn(k).cos() * bend, turn(k).sin()))).collect()
+}
+
+fn moon(done: f32, d: f32, ink: Ink) -> AnyElement {
+    let light = canvas(
+        |_, _, _| {},
+        move |b, _, window, _| {
+            let c = b.center();
+            let points: Vec<Point<Pixels>> = lit(done).into_iter().map(|(x, y)| point(c.x + px(x * d / 2.0), c.y + px(y * d / 2.0))).collect();
+            let mut path = PathBuilder::fill();
+            path.add_polygon(&points, true);
+            if let Ok(path) = path.build() {
+                window.paint_path(path, ink.moon);
+            }
+        },
+    );
+    div().size(px(d)).flex_shrink_0().rounded_full().bg(ink.track).child(light.size_full()).into_any_element()
 }
 
 /// The compact form: the activity's symbol on a small round plate, then either its level as a line across the capsule with the
@@ -319,4 +399,18 @@ fn expanded(a: &Activity, cover: Option<std::sync::Arc<RenderImage>>, ink: Ink, 
         col = col.child(level_line(l, Some(280.0), ink));
     }
     col.into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_moon_is_lit_as_far_as_the_download_is() {
+        // (the area inside the outline, against the whole disc's)
+        let area = |p: &[(f32, f32)]| (0..p.len()).map(|i| (p[i], p[(i + 1) % p.len()])).map(|(a, b)| a.0 * b.1 - b.0 * a.1).sum::<f32>().abs() / 2.0;
+        let whole = area(&super::lit(1.0));
+        assert!((whole - std::f32::consts::PI).abs() < 0.05);
+        for done in [0.0, 0.25, 0.5, 0.64, 1.0, 7.0] {
+            assert!((area(&super::lit(done)) / whole - done.min(1.0)).abs() < 0.01, "{done}");
+        }
+    }
 }

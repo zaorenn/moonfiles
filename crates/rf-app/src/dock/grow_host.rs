@@ -574,13 +574,13 @@ pub fn shown(cx: &mut App) {
     }
 }
 
-fn glass_running(hwnd: isize) -> bool {
+pub(super) fn glass_running(hwnd: isize) -> bool {
     matches!(rf_win::glass::state(hwnd), rf_win::glass::GlassState::Running)
 }
 
 /// What the engine says about the panel's window now. (`attach_with` has put "starting" in the table by the time the panel's view has
 /// handled `on_shown`, which is before `shown` runs, so "off" here is a window the engine refused or lost, not one it has not met yet.)
-fn engine(hwnd: isize) -> grow::Engine {
+pub(super) fn engine(hwnd: isize) -> grow::Engine {
     use rf_win::glass::GlassState;
     match rf_win::glass::state(hwnd) {
         GlassState::Running => grow::Engine::Running,

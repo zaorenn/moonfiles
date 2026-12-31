@@ -2500,6 +2500,8 @@ pub const EN: &[(&str, &str)] = &[
     ("Dock'tan kaldır", "Remove from the dock"),
     ("Pencereyi kapat", "Close window"),
     ("Tüm pencereleri kapat", "Close all windows"),
+    ("Tek parça: çentik ve Başlat bir arada (deneysel)", "One piece: the notch and Start together (experimental)"),
+    ("Ekranın üst ortasında saati, çalan şarkıyı ve inen dosyayı gösteren bir çentik durur; tıklayınca ya da Başlat açılınca aşağı doğru açılıp arama paneli olur. FoolMoon'un kendi çentiğini kullanıyorsanız önce onu kapatın, yoksa ikisi aynı yerde durur.", "A notch stands in the middle of the screen's top edge with the time, the track that plays and what is downloading; click it, or open Start, and it unfolds downwards into the search panel. If you use FoolMoon's own notch, turn that one off first, or both stand in the same place."),
     ("HyperIsland (deneysel)", "HyperIsland (experimental)"),
     ("Ses, parlaklık, kulaklık, şarj, klavye dili ya da bir USB sürücü değişince orta ada yukarı doğru büyüyüp bunu kısa bir süre gösterir. Tıklayınca ayrıntılar açılır, çift tıklayınca ötekilere geçer.", "When the volume, the brightness, a headset, the charger, the keyboard language or a USB drive changes, the middle island grows upwards and shows it for a moment. Click it for details; double-click to switch between them."),
     ("Simge üzerinde pencere önizlemesi", "Window previews on icons"),

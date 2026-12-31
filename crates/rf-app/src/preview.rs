@@ -1181,7 +1181,7 @@ pub(crate) fn item_property_rows(
     rows
 }
 
-fn read_text_head(path: &Path) -> Option<String> {
+pub(crate) fn read_text_head(path: &Path) -> Option<String> {
     use std::io::Read;
     let mut f = std::fs::File::open(path).ok()?;
     let mut buf = vec![0u8; TEXT_LIMIT];
