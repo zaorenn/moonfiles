@@ -61,7 +61,10 @@ pub(crate) fn give_back_when_idle(after: std::time::Duration, cx: &mut App) {
         cx.background_executor().timer(after).await;
         let still_idle = cx.update(|cx| !crate::workspace::any_main_window(cx) && !crate::shell::desktop::window_open(cx));
         if still_idle {
-            cx.background_executor().spawn(async { rf_win::memory::trim_working_set() }).await;
+            cx.background_executor().spawn(async {
+                rf_win::memory::give_back_freed();
+                rf_win::memory::trim_working_set()
+            }).await;
         }
     })
     .detach();

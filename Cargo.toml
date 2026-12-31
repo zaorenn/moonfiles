@@ -223,7 +223,7 @@ incremental = true
 # Every gpui crate comes from it, and gpui-component 1.0 with the one line the newer GPUI needs (its `compat` folder).
 gpui_bench_metrics = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da" }
 gpui_derive_refineable = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da" }
-gpui = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da" }
+gpui = { path = "vendor/gpui" }
 gpui-macros = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da" }
 gpui_platform = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da" }
 gpui_platform_apple = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da" }
@@ -246,3 +246,5 @@ gpui-component = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317
 # as what it draws, smaller atlases). Taken from the commit above: take it from there again when that moves, with the marks `software` in it.
 [patch."https://github.com/gelenmedya/rf-gpui"]
 gpui_renderer_d3d11 = { path = "vendor/gpui_renderer_d3d11" }
+# Its core likewise: the memory for drawing grows in smaller steps and goes back when it is not used any more (arena.rs, marks `software`).
+gpui = { path = "vendor/gpui" }

@@ -3248,7 +3248,6 @@ dependencies = [
 [[package]]
 name = "gpui"
 version = "0.3.0"
-source = "git+https://github.com/gelenmedya/rf-gpui?rev=554c317187cb72b63b8fdba12fe4bfba923784da#554c317187cb72b63b8fdba12fe4bfba923784da"
 dependencies = [
  "accesskit",
  "anyhow",

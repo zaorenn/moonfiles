@@ -1,0 +1,126 @@
+[package]
+name = "gpui"
+version = "0.3.0"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+description = "Zed's GPU-accelerated UI framework"
+readme = "README.md"
+links = "rf_gpui"
+autoexamples = false
+autotests = false
+
+[lib]
+path = "src/gpui.rs"
+doctest = false
+
+[features]
+default = ["font-kit", "wayland", "x11", "image"]
+image = ["dep:image", "image/bmp", "image/dds", "image/exr", "image/ff", "image/gif", "image/hdr", "image/ico", "image/jpeg", "image/png", "image/pnm", "image/qoi", "image/rayon", "image/tga", "image/tiff", "image/webp", "resvg/raster-images"]
+test-support = ["headless-renderer", "bench_metrics?/test-support", "http_client/test-support", "wayland", "x11", "proptest", "dep:env_logger", "dep:futures-concurrency", "dep:postage", "dep:web-time"]
+bench-support = ["headless-renderer", "profiler", "dep:criterion", "dep:bench_metrics"]
+bench = ["bench-support"]
+inspector = ["gpui_macros/inspector"]
+leak-detection = []
+headless-renderer = []
+font-kit = []
+wayland = []
+x11 = []
+profiler = ["dep:hdrhistogram"]
+stacker = ["dep:stacksafe"]
+hot-reload = ["dep:async-io", "dep:async-tungstenite", "dep:dioxus-cli-config", "dep:dioxus-devtools-types", "dep:subsecond"]
+
+[dependencies]
+accesskit = { version = "0.25.2", features = ["enumn"] }
+anyhow = "1.0.86"
+async-task = "4.8.0"
+backtrace = "0.3"
+bitflags = "2.6.0"
+bench_metrics = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da", package = "gpui_bench_metrics", optional = true }
+criterion = { version = "0.8.2", features = ["html_reports"], optional = true }
+derive_more = { version = "2.1", features = ["deref", "deref_mut", "from_str", "add", "add_assign", "mul", "mul_assign", "not"] }
+env_logger = { version = "0.11", optional = true }
+etagere = "0.3"
+futures = "0.3.34"
+futures-concurrency = { version = "7.7.1", optional = true }
+gpui_macros = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da", package = "gpui-macros" }
+gpui_shared_string = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da" }
+http_client = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da", package = "gpui_http_client" }
+icu_segmenter = { version = "2.3.0", default-features = false, features = ["compiled_data"] }
+image = { version = "0.25.10", default-features = false, optional = true }
+inventory = "0.3.19"
+itertools = "0.14.0"
+jiff = "1"
+log = { version = "0.4", default-features = false, features = ["std"] }
+num_cpus = "1.13"
+parking = "2.0.0"
+parking_lot = "0.12.1"
+postage = { version = "0.5", default-features = false, optional = true, features = ["blocking"] }
+proptest = { version = "1.12.0", features = ["attr-macro"], optional = true }
+profiling = "1"
+rand = { version = "0.9", default-features = false, features = ["std", "std_rng", "os_rng", "small_rng", "thread_rng"] }
+raw-window-handle = "0.6"
+refineable = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da", package = "gpui_refineable" }
+gpui_scheduler = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da" }
+resvg = { version = "0.51", default-features = false, features = ["text"] }
+usvg = { version = "0.51", default-features = false, features = ["svgz"] }
+schemars = { version = "1.0", default-features = false, features = ["std", "indexmap2", "derive"] }
+seahash = "4.1"
+serde = { version = "1.0", features = ["rc", "derive"] }
+serde_json = { version = "1.0.144", features = ["preserve_order", "raw_value"] }
+skrifa = { version = "0.50", default-features = false, features = ["std"] }
+slotmap = "1.0.6"
+smallvec = { version = "1.6", features = ["union", "const_new"] }
+stacksafe = { version = "1.0", optional = true }
+strum = { version = "0.28", features = ["derive"] }
+sum_tree = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da", package = "gpui_sum_tree" }
+taffy = { version = "=0.16.1", default-features = false, features = ["std", "taffy_tree", "flexbox", "grid", "block_layout"] }
+thiserror = "2.0.12"
+unicode-segmentation = "1.10"
+gpui_util = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da" }
+hdrhistogram = { version = "7", default-features = false, optional = true }
+waker-fn = "1.2.0"
+lyon_path = "1.0.19"
+pin-project = "1.1.10"
+spin = { version = "0.10", default-features = false, features = ["mutex", "spin_mutex", "lock_api"] }
+tiny-skia-path = "0.12"
+url = "2.2"
+uuid = { version = "1.1", features = ["serde", "v4"] }
+web-time = { version = "1.1.0", optional = true }
+heapless = "0.9.2"
+
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+async-channel = { version = "2.5", default-features = false }
+
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
+async-channel = { version = "2.5", default-features = false, features = ["std"] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+pollster = "1.0.3"
+
+[target.'cfg(any(target_os = "macos", target_os = "linux", target_os = "windows", target_os = "ios"))'.dependencies]
+async-io = { version = "2.6", optional = true }
+async-tungstenite = { version = "0.33", optional = true }
+dioxus-cli-config = { version = "=0.7.10", optional = true }
+dioxus-devtools-types = { version = "=0.7.10", optional = true }
+subsecond = { version = "=0.7.10", optional = true }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+getrandom = { version = "0.3.4", features = ["wasm_js"] }
+uuid = { version = "1.1", features = ["serde", "js"] }
+jiff = { version = "1", features = ["js"] }
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+objc2-core-foundation = { version = "=0.3.2", default-features = false }
+objc2-core-video = { version = "=0.3.2", default-features = false, features = ["CVBuffer", "CVImageBuffer", "CVPixelBuffer"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+log = { version = "0.4", default-features = false, features = ["std"] }
+objc2 = { version = "0.6", optional = true }
+objc2-metal = { version = "0.3", optional = true }
+
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_IO", "Win32_System_LibraryLoader", "Win32_System_Ole", "Win32_System_Threading", "Win32_System_Variant", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_Shell_PropertiesSystem", "Win32_UI_WindowsAndMessaging", "Win32_System_Power", "Win32_System_RemoteDesktop", "Win32_System_WindowsProgramming"] }

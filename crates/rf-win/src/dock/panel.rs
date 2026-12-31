@@ -503,6 +503,7 @@ pub fn hide(hwnd: isize) {
     unsafe {
         let _ = ShowWindow(HWND(hwnd as *mut _), SW_HIDE);
     }
+    crate::memory::give_back_freed_soon();
 }
 
 #[cfg(test)]

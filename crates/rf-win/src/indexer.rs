@@ -666,6 +666,8 @@ fn doze(slot: &Slot, after: Duration) -> bool {
     }
     let Some(ix) = slot.index.write().take() else { return false };
     slot.dozing.store(ix.live().max(1), Ordering::Relaxed);
+    drop(ix);
+    crate::memory::give_back_freed();
     true
 }
 
