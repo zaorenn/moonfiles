@@ -9,6 +9,7 @@
 //! [`MOST_BYTES`] in all: the oldest go first.
 
 use std::collections::{HashMap, HashSet};
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -103,6 +104,27 @@ fn write_whole(to: &Path, bytes: &[u8]) -> std::io::Result<()> {
     std::fs::rename(&tmp, to).inspect_err(|_| {
         let _ = std::fs::remove_file(&tmp);
     })
+}
+
+/// Reads a file to its end in small pieces, so that a large one needs no more memory than a small one, and writes it to `to` when that is
+/// given. Its hash and its size.
+fn pour(from: &Path, to: Option<&Path>) -> std::io::Result<(String, u64)> {
+    let mut from = std::fs::File::open(from)?;
+    let mut to = to.map(std::fs::File::create).transpose()?;
+    let (mut hash, mut size, mut buf) = (blake3::Hasher::new(), 0, vec![0u8; 64 << 10]);
+    loop {
+        let n = match from.read(&mut buf) {
+            Ok(0) => break,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            n => n?,
+        };
+        hash.update(&buf[..n]);
+        size += n as u64;
+        if let Some(t) = &mut to {
+            t.write_all(&buf[..n])?;
+        }
+    }
+    Ok((hash.finalize().to_hex().to_string(), size))
 }
 
 /// Until when the file was in state `i`: that is its age, not when the file was changed to it. A document of last year that is written over
@@ -223,12 +245,11 @@ impl Store {
         if i.list.last().is_some_and(|v| v.size == size && v.at == at) {
             return Ok(false);
         }
-        let bytes = std::fs::read(p)?;
+        let (hash, read) = pour(p, None)?;
         // changed again while it was read: the next look has it whole
-        if plain(p) != Some((bytes.len() as u64, at)) {
+        if read != size || plain(p) != Some((size, at)) {
             return Err(std::io::ErrorKind::WouldBlock.into());
         }
-        let hash = blake3::hash(&bytes).to_hex().to_string();
         if let Some(v) = i.list.last_mut().filter(|v| v.hash == hash) {
             v.at = at;
             self.keep_index(&i)?;
@@ -236,7 +257,7 @@ impl Store {
         }
         let o = self.object(&hash);
         if !o.is_file() {
-            write_whole(&o, &bytes)?;
+            self.take_in(p, &o, &hash)?;
         }
         i.path = p.to_path_buf();
         let now = ms(SystemTime::now());
@@ -245,6 +266,46 @@ impl Store {
         i.list = thin(&i.list, now);
         self.keep_index(&i)?;
         Ok(true)
+    }
+
+    /// Copies a file's content to `o`, whole or not at all: what is there has the hash it is named after.
+    fn take_in(&self, p: &Path, o: &Path, hash: &str) -> std::io::Result<()> {
+        // (beside the others, where `sweep` finds what a crash leaves)
+        let tmp = self.0.join("objects").join("__").join(format!("{hash}.{}.{:?}", std::process::id(), std::thread::current().id()));
+        for d in [&tmp, o].iter().filter_map(|f| f.parent()) {
+            std::fs::create_dir_all(d)?;
+        }
+        let r = pour(p, Some(&tmp)).and_then(|(h, _)| if h == hash { std::fs::rename(&tmp, o) } else { Err(std::io::ErrorKind::WouldBlock.into()) });
+        r.inspect_err(|_| {
+            let _ = std::fs::remove_file(&tmp);
+        })
+    }
+
+    /// The files under `dir` that are gone, each with the last state it had, the latest first. One that only has another name or
+    /// another place now is not gone.
+    pub fn lost(&self, dir: &Path) -> Vec<(PathBuf, Version)> {
+        let k = key(dir);
+        let (mut gone, mut here) = (vec![], HashSet::new());
+        for e in std::fs::read_dir(self.0.join("index")).into_iter().flatten().flatten() {
+            let Some(mut i) = std::fs::read(e.path()).ok().and_then(|b| serde_json::from_slice::<Index>(&b).ok()) else { continue };
+            let Some(last) = i.list.pop() else { continue };
+            // (what cannot be asked, on a drive that is not plugged in, is not gone)
+            match i.path.try_exists() {
+                Ok(true) => drop(here.insert(last.hash)),
+                Ok(false) if inside(&key(&i.path), &k) && i.path.ancestors().last().is_some_and(Path::exists) && self.object(&last.hash).is_file() => gone.push((i.path, last)),
+                _ => {}
+            }
+        }
+        gone.retain(|(_, v)| !here.contains(&v.hash));
+        gone.sort_by(|a, b| b.1.at.cmp(&a.1.at).then_with(|| a.0.cmp(&b.0)));
+        gone
+    }
+
+    /// Brings gone files back to where they were; how many came, and what went wrong with the first that did not.
+    pub fn bring_back(&self, lost: &[(PathBuf, Version)]) -> (usize, Option<String>) {
+        let mut wrong = None;
+        let n = lost.iter().filter(|(p, v)| self.restore(p, v).map_err(|e| wrong.get_or_insert_with(|| format!("{}: {e}", p.display())).len()).is_ok()).count();
+        (n, wrong)
     }
 
     /// A file's earlier states, the latest first, without the one it is in now.
@@ -259,29 +320,39 @@ impl Store {
         l
     }
 
+    /// Where a state's content is, looked at from beginning to end: a damaged one is never put anywhere.
+    fn sound(&self, v: &Version) -> std::io::Result<PathBuf> {
+        let o = self.object(&v.hash);
+        if pour(&o, None)?.0 == v.hash { Ok(o) } else { Err(std::io::ErrorKind::InvalidData.into()) }
+    }
+    #[cfg(test)]
     fn bytes(&self, v: &Version) -> std::io::Result<Vec<u8>> {
-        let b = std::fs::read(self.object(&v.hash))?;
-        if blake3::hash(&b).to_hex().as_str() == v.hash { Ok(b) } else { Err(std::io::ErrorKind::InvalidData.into()) }
+        std::fs::read(self.sound(v)?)
     }
 
     /// Brings a state back. What the file is now is kept first, so this can be taken back as well.
     pub fn restore(&self, p: &Path, v: &Version) -> std::io::Result<()> {
-        let bytes = self.bytes(v)?;
-        if plain(p).is_some() {
-            if plain(p).is_some_and(|(s, _)| s > LARGEST) {
-                return Err(std::io::ErrorKind::FileTooLarge.into());
+        let o = self.sound(v)?;
+        match plain(p) {
+            Some((s, _)) if s > LARGEST => return Err(std::io::ErrorKind::FileTooLarge.into()),
+            Some(_) => drop(self.note(p)?),
+            // something is there that cannot be kept first (only in the cloud, a link, a folder): it is not written over
+            None if p.symlink_metadata().is_ok() => return Err(std::io::ErrorKind::AlreadyExists.into()),
+            None => {
+                if let Some(d) = p.parent() {
+                    std::fs::create_dir_all(d)?;
+                }
             }
-            self.note(p)?;
         }
         // into the file that is there, so its rights and everything else about it stay
-        std::fs::write(p, bytes)?;
+        pour(&o, Some(p))?;
         let _ = self.note(p);
         Ok(())
     }
 
     /// A copy of a state to look at, read-only so that nobody works on it by mistake.
     pub fn copy_out(&self, p: &Path, v: &Version, label: &str) -> std::io::Result<PathBuf> {
-        let bytes = self.bytes(v)?;
+        let o = self.sound(v)?;
         let stem = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
         let ext = p.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
         let label: String = label.chars().map(|c| if matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { '.' } else { c }).collect();
@@ -289,7 +360,13 @@ impl Store {
         if to.is_file() {
             return Ok(to);
         }
-        write_whole(&to, &bytes)?;
+        let part = to.with_extension(format!("{}.new", std::process::id()));
+        if let Some(d) = to.parent() {
+            std::fs::create_dir_all(d)?;
+        }
+        pour(&o, Some(&part)).and_then(|_| std::fs::rename(&part, &to)).inspect_err(|_| {
+            let _ = std::fs::remove_file(&part);
+        })?;
         let mut a = std::fs::metadata(&to)?.permissions();
         a.set_readonly(true);
         std::fs::set_permissions(&to, a)?;
@@ -516,6 +593,55 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&f).unwrap(), "bir");
         let c = s.copy_out(&f, &l[0], "24.12.2026 11:20").unwrap();
         assert!(c.ends_with("Rapor (24.12.2026 11.20).txt") && c.metadata().unwrap().permissions().readonly());
+        let _ = std::fs::remove_dir_all(w.parent().unwrap());
+    }
+
+    #[test]
+    fn deleted_files_come_back_with_their_folder_and_moved_ones_are_not_called_lost() {
+        let (w, s) = place("lost");
+        let sub = w.join("2026").join("Mart");
+        std::fs::create_dir_all(&sub).unwrap();
+        let now = ms(SystemTime::now());
+        put(&sub.join("fatura.txt"), "100 TL", now - 9000);
+        put(&w.join("taslak.txt"), "yarım", now - 8000);
+        put(&w.join("kalan.txt"), "burada", now - 7000);
+        s.add(&w).unwrap();
+        assert!(s.lost(&w).is_empty());
+        std::fs::remove_dir_all(w.join("2026")).unwrap();
+        std::fs::rename(w.join("taslak.txt"), w.join("son.txt")).unwrap();
+        s.note(&w.join("son.txt")).unwrap();
+        let l = s.lost(&w);
+        assert_eq!(l.iter().map(|x| x.0.clone()).collect::<Vec<_>>(), [sub.join("fatura.txt")]);
+        assert_eq!(s.lost(&w.join("2026")).len(), 1, "a folder in it that is gone as well");
+        assert!(s.lost(&w.join("baska")).is_empty());
+        // one of them cannot come: the other does all the same
+        let bad = (w.join("x.txt"), Version { hash: "00".repeat(32), ..l[0].1.clone() });
+        let (n, wrong) = s.bring_back(&[bad, l[0].clone()]);
+        assert!(n == 1 && wrong.unwrap().contains("x.txt") && !w.join("x.txt").exists());
+        assert_eq!(std::fs::read_to_string(sub.join("fatura.txt")).unwrap(), "100 TL");
+        assert!(s.lost(&w).is_empty());
+        // a folder where the file was is not written over
+        std::fs::remove_file(sub.join("fatura.txt")).unwrap();
+        std::fs::create_dir(sub.join("fatura.txt")).unwrap();
+        assert!(s.restore(&l[0].0, &l[0].1).is_err());
+        let _ = std::fs::remove_dir_all(w.parent().unwrap());
+    }
+
+    /// How long the look for deleted files takes with a full folder: cargo test --release … how_long -- --ignored --nocapture
+    #[test]
+    #[ignore = "a measure"]
+    fn how_long_the_look_takes_with_many_files() {
+        let (w, s) = place("many");
+        for i in 0..5000 {
+            std::fs::write(w.join(format!("{i}.txt")), i.to_string()).unwrap();
+        }
+        let t = Instant::now();
+        s.add(&w).unwrap();
+        let taken = t.elapsed();
+        (0..50).for_each(|i| std::fs::remove_file(w.join(format!("{i}.txt"))).unwrap());
+        let t = Instant::now();
+        assert_eq!(s.lost(&w).len(), 50);
+        println!("5000 files: taken in {taken:?}, looked through in {:?}", t.elapsed());
         let _ = std::fs::remove_dir_all(w.parent().unwrap());
     }
 

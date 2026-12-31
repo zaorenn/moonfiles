@@ -1000,6 +1000,10 @@ impl FolderView {
             let d = dir.to_path_buf();
             v.push(Item::action(t!("Klasörü düzenle"), icon(L::WandSparkles), move |w, cx| crate::organizer::organize_folder(d.clone(), w, cx)));
         }
+        // deleted files and earlier states (not on the network: nothing is kept of it)
+        if !self.is_search() && !crate::archive_view::is_browsable_path(dir) && dir.parent().is_some() && !dir.to_string_lossy().starts_with(r"\\") {
+            v.push(Item::action(t!("Dosya kurtarma…"), icon(L::RotateCcw), act(me, |v, _, cx| v.folder_rescue(cx))));
+        }
         // Git (Files: initialize / clone from the folder background)
         if !self.is_search() && !crate::archive_view::is_browsable_path(dir) && mp.git_menu {
             let mut git_items = Vec::new();
@@ -1034,6 +1038,19 @@ impl FolderView {
     /// Windows' share sheet for the selection, over this window (`rf_win::share`: the context menu's verb failed, issue 48).
     pub(crate) fn share(&self, window: &Window, cx: &mut App) {
         crate::share::open(crate::look::window::hwnd_of(window), self.selection_paths(), cx);
+    }
+
+    /// Deleted files and earlier states of the current folder (background menu).
+    fn folder_rescue(&self, cx: &mut App) {
+        let Some(dir) = self.current_dir() else { return };
+        crate::properties_view::open_versions(dir, self.images.clone(), cx);
+    }
+
+    /// What can be brought back: of the one selected item, else of the current folder.
+    pub(crate) fn rescue(&self, cx: &mut App) {
+        let one = <[PathBuf; 1]>::try_from(self.selection_paths()).ok().map(|[p]| p);
+        let Some(path) = one.or_else(|| self.current_dir()) else { return };
+        crate::properties_view::open_versions(path, self.images.clone(), cx);
     }
 
     /// Properties of the current folder (background menu).

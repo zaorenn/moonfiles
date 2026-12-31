@@ -133,6 +133,7 @@ fn commands() -> Vec<Cmd> {
         cmd!("Adı kopyala", "", L::ClipboardCopy, CopyName),
         cmd!("Adı uzantısız kopyala", "", L::TextCursorInput, CopyNameWithoutExtension),
         cmd!("Birlikte aç…", "", L::AppWindow, OpenWith),
+        cmd!("Dosya kurtarma…", "", L::RotateCcw, RescueFiles),
         cmd!("Özellikler", "Alt+Enter", L::Info, Properties),
         cmd!("Sağ tık menüsü", "Shift+F10", L::Menu, ShowContextMenu),
     ]

@@ -49,6 +49,8 @@ gpui_kit::actions!(
         /// The selected files in the chosen text editor (Settings › Developer tools; Notepad when none), F4 as in Total Commander.
         EditFiles,
         Properties,
+        /// The files of this folder that were deleted, and the earlier states of the selected one (rf_win::versions).
+        RescueFiles,
         ClearSelection,
         CopyItems,
         CutItems,

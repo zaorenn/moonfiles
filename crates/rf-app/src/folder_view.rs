@@ -12546,6 +12546,7 @@ impl Render for FolderView {
             .on_action(cx.listener(|this, _: &CopyPath, _, cx| this.copy_path(cx)))
             .on_action(cx.listener(|this, _: &CopyPathQuoted, _, cx| this.copy_path_with(true, cx)))
             .on_action(cx.listener(|this, _: &CopyName, _, cx| this.copy_names(false, cx)))
+            .on_action(cx.listener(|this, _: &RescueFiles, _, cx| this.rescue(cx)))
             .on_action(cx.listener(|this, _: &CopyNameWithoutExtension, _, cx| this.copy_names(true, cx)))
             .on_action(cx.listener(|this, _: &RotateRight, window, cx| this.rotate_selection(true, window, cx)))
             .on_action(cx.listener(|this, _: &RotateLeft, window, cx| this.rotate_selection(false, window, cx)))
