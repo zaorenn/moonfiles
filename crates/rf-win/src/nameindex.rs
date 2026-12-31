@@ -204,7 +204,9 @@ impl Names {
             return k;
         }
         let k = self.len() as u32;
+        room(&mut self.pool, name.len());
         self.pool.extend_from_slice(name);
+        room(&mut self.off, 1);
         self.off.push(self.pool.len() as u32);
         let (pool, off) = (&self.pool, &self.off);
         self.lookup.insert(h, k, |j| Self::hash(&pool[off[j as usize] as usize..off[j as usize + 1] as usize]));
@@ -235,6 +237,14 @@ impl Names {
     fn shrink(&mut self) {
         self.pool.shrink_to_fit();
         self.off.shrink_to_fit();
+    }
+}
+
+/// Makes room for `more` in an array that stays for the life of the program: a sixteenth on top, not twice as much (a drive's names
+/// are 90 MB, and one new file after the start doubled what they held).
+fn room<T>(v: &mut Vec<T>, more: usize) {
+    if v.capacity() - v.len() < more {
+        v.reserve_exact(more.max(v.len() / 16).max(64));
     }
 }
 
@@ -1217,8 +1227,11 @@ impl Index {
     /// [`Self::push`] with a name already in this index's table.
     fn push_id(&mut self, parent: u32, k: u32, f: u8) -> u32 {
         let id = self.parent.len() as u32;
+        room(&mut self.parent, 1);
         self.parent.push(parent);
+        room(&mut self.name_id, 1);
         self.name_id.push(k);
+        room(&mut self.flags, 1);
         self.flags.push(f);
         if f & DIR != 0 {
             let h = self.dir_hash_of(id);
@@ -1546,6 +1559,17 @@ fn read_vec_u32(r: &mut impl Read, n: usize) -> std::io::Result<Vec<u32>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_full_array_grows_by_a_sixteenth_not_by_half() {
+        let mut v = vec![0u8; 1 << 20];
+        v.shrink_to_fit();
+        room(&mut v, 1);
+        assert!(v.capacity() > v.len() && v.capacity() <= (1 << 20) + (1 << 16) + 64, "{}", v.capacity());
+        room(&mut v, 1 << 19);
+        assert!(v.capacity() - v.len() >= 1 << 19);
+    }
+
 
     fn tree(tag: &str) -> PathBuf {
         let root = std::env::temp_dir().join(format!("rf-nameindex-{tag}-{}", std::process::id()));

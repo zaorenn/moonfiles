@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/rf-core", "crates/rf-win", "crates/rf-glass", "crates/rf-linux", "crates/rf-app", "crates/rf-body", "crates/rf-door", "crates/rf-nearby", "crates/rf-nearby-mobile", "crates/rf-archive", "crates/rf-dialog", "crates/rf-shellguard", "crates/rf-elevate", "crates/rf-player", "crates/rustdecoder", "crates/rf-jxl", "crates/rf-convert", "crates/foolmoon-core", "tools/gpustress"]
+members = ["crates/rf-core", "crates/rf-win", "crates/rf-glass", "crates/rf-linux", "crates/rf-app", "crates/rf-body", "crates/rf-door", "crates/rf-nearby", "crates/rf-nearby-mobile", "crates/rf-archive", "crates/rf-dialog", "crates/rf-shellguard", "crates/rf-elevate", "crates/rf-player", "crates/rustdecoder", "crates/rf-jxl", "crates/rf-convert", "crates/foolmoon-core", "tools/gpustress", "vendor/gpui_renderer_d3d11"]
 
 [workspace.package]
 version = "1.4.0-beta.12"
@@ -232,7 +232,6 @@ gpui_platform_linux = { git = "https://github.com/gelenmedya/rf-gpui", rev = "55
 gpui_platform_macos = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da" }
 gpui_platform_web = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da" }
 gpui_platform_windows = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da" }
-gpui_renderer_d3d11 = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da" }
 gpui_renderer_metal = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da" }
 gpui_renderer_wgpu = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da" }
 gpui_scheduler = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da" }
@@ -242,3 +241,8 @@ gpui_http_client = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c3
 gpui_refineable = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da" }
 gpui_sum_tree = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da" }
 gpui-component = { git = "https://github.com/gelenmedya/rf-gpui", rev = "554c317187cb72b63b8fdba12fe4bfba923784da" }
+
+# The Direct3D renderer of rf-gpui, kept here with less memory per window on WARP (no depth buffer, two frames, a see-through window only as large
+# as what it draws, smaller atlases). Taken from the commit above: take it from there again when that moves, with the marks `software` in it.
+[patch."https://github.com/gelenmedya/rf-gpui"]
+gpui_renderer_d3d11 = { path = "vendor/gpui_renderer_d3d11" }

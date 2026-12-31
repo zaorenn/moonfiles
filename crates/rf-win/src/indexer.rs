@@ -57,6 +57,12 @@ struct Slot {
     hold: Mutex<Hold>,
     /// Entries listed so far by the running build (0 when none is running).
     progress: Arc<AtomicUsize>,
+    /// When it was last searched (or started).
+    asked: Mutex<Instant>,
+    /// Entries of an index that was let go of because nobody searched ([`doze`]); 0 while it is in memory.
+    dozing: AtomicUsize,
+    /// Held while the index is let go of or fetched back.
+    nap: Mutex<()>,
 }
 
 #[derive(Default)]
@@ -317,6 +323,9 @@ pub fn start(roots: Vec<PathBuf>, dir: PathBuf) {
             save_lock: Mutex::new(()),
             hold: Mutex::new(Hold::default()),
             progress: Arc::new(AtomicUsize::new(0)),
+            asked: Mutex::new(Instant::now()),
+            dozing: AtomicUsize::new(0),
+            nap: Mutex::new(()),
         });
         // NTFS: the change journal says which folders changed, once a second (cheaper than a
         // watcher on a whole drive, which a build floods with events, and it can't overflow)
@@ -636,31 +645,76 @@ fn most_specific_root<'a>(roots: impl Iterator<Item = &'a Path>, under: &Path) -
         .map(|(i, _)| i)
 }
 
-/// Searches the index whose root holds `under`: `None` when no ready index covers it (search
-/// the disk then).
-pub fn search(pattern: &str, under: &Path, include_hidden: bool, max: usize) -> Option<Vec<PathBuf>> {
+/// How long nobody searched before an index leaves the memory (a busy PC's C: takes 90 MB of it). Only on a volume with a change journal:
+/// its saved file and the journal together are the index, so nothing has to be followed meanwhile.
+const DOZE_AFTER: Duration = Duration::from_secs(10 * 60);
+
+/// How many bytes the journal may move on while an index is not in memory. A journal keeps 32 MB by default and forgets the oldest; an
+/// index that fell behind it would need a walk of the whole drive.
+const DOZE_BEHIND: i64 = 8 << 20;
+
+/// Lets go of an index nobody searched for `after`, once its file says all it knows. Gives whether it did.
+fn doze(slot: &Slot, after: Duration) -> bool {
+    if slot.asked.lock().elapsed() < after {
+        return false;
+    }
+    save(slot);
+    let _nap = slot.nap.lock();
+    // (searched while it was saved, or the file could not be written: it stays)
+    if slot.asked.lock().elapsed() < after || slot.changed_since_save.load(Ordering::Relaxed) {
+        return false;
+    }
+    let Some(ix) = slot.index.write().take() else { return false };
+    slot.dozing.store(ix.live().max(1), Ordering::Relaxed);
+    true
+}
+
+/// Fetches an index that was let go of back from its file.
+fn wake(slot: &Slot) {
+    if slot.dozing.load(Ordering::Relaxed) == 0 {
+        return;
+    }
+    let _nap = slot.nap.lock();
+    if slot.dozing.load(Ordering::Relaxed) == 0 {
+        return;
+    }
+    let t = Instant::now();
+    match Index::load(&slot.file) {
+        Ok(ix) if ix.root() == slot.root => {
+            *slot.index.write() = Some(ix);
+            // what changed meanwhile, so that the first search finds it too (when the journal can't tell, `follow_journal` walks)
+            let _ = crate::nameindex::catch_up_locked(&slot.index, &AtomicBool::new(false)).inspect(|n| slot.changed_since_save.store(*n > 0, Ordering::Relaxed));
+            log::info!("indexer: {} fetched back in {:.2} s", slot.root.display(), t.elapsed().as_secs_f32());
+        }
+        // (the file is gone or damaged: `follow_journal` finds no index and walks the drive again)
+        _ => slot.state.store(State::Building as u8, Ordering::Relaxed),
+    }
+    slot.dozing.store(0, Ordering::Relaxed);
+}
+
+/// The ready slot whose root holds `under`, its index in memory.
+fn slot_for(under: &Path) -> Option<Arc<Slot>> {
     let slot = {
         let g = service().lock();
         let s = g.as_ref()?;
         s.slots.get(most_specific_root(s.slots.iter().map(|s| s.root.as_path()), under)?)?.clone()
     };
-    if slot.state.load(Ordering::Relaxed) != State::Ready as u8 {
-        return None;
-    }
+    *slot.asked.lock() = Instant::now();
+    wake(&slot);
+    (slot.state.load(Ordering::Relaxed) == State::Ready as u8).then_some(slot)
+}
+
+/// Searches the index whose root holds `under`: `None` when no ready index covers it (search
+/// the disk then).
+pub fn search(pattern: &str, under: &Path, include_hidden: bool, max: usize) -> Option<Vec<PathBuf>> {
+    let slot = slot_for(under)?;
     let ix = slot.index.try_read_for(SEARCH_WAIT)?;
     ix.as_ref()?.search(pattern, Some(under), include_hidden, max)
 }
 
 /// [`search`] with the best matches first ([`Index::search_ranked`]): `rank` scores a name.
 pub fn search_ranked(pattern: &str, under: &Path, include_hidden: bool, max: usize, rank: &(dyn Fn(&str) -> Option<i32> + Sync)) -> Option<Vec<(i32, PathBuf)>> {
-    let slot = {
-        let g = service().lock();
-        let s = g.as_ref()?;
-        s.slots.get(most_specific_root(s.slots.iter().map(|s| s.root.as_path()), under)?)?.clone()
-    };
-    if slot.state.load(Ordering::Relaxed) != State::Ready as u8 {
-        return None;
-    }
+    let slot = slot_for(under)?;
     let ix = slot.index.try_read_for(SEARCH_WAIT)?;
     ix.as_ref()?.search_ranked(pattern, Some(under), include_hidden, max, rank)
 }
@@ -674,14 +728,7 @@ pub fn search_ranked_entries(
     max: usize,
     rank: &(dyn Fn(&str) -> Option<i32> + Sync),
 ) -> Option<Vec<(i32, PathBuf, bool)>> {
-    let slot = {
-        let g = service().lock();
-        let s = g.as_ref()?;
-        s.slots.get(most_specific_root(s.slots.iter().map(|s| s.root.as_path()), under)?)?.clone()
-    };
-    if slot.state.load(Ordering::Relaxed) != State::Ready as u8 {
-        return None;
-    }
+    let slot = slot_for(under)?;
     let ix = slot.index.try_read_for(SEARCH_WAIT)?;
     ix.as_ref()?.search_ranked_entries(pattern, Some(under), include_hidden, dirs_only, max, rank)
 }
@@ -698,7 +745,7 @@ pub fn status() -> Vec<(PathBuf, State, usize, usize)> {
                 x if x == State::Failed as u8 => State::Failed,
                 _ => State::Building,
             };
-            let (live, mem) = slot.index.try_read().and_then(|i| i.as_ref().map(|i| (i.live(), i.memory()))).unwrap_or((0, 0));
+            let (live, mem) = slot.index.try_read().and_then(|i| i.as_ref().map(|i| (i.live(), i.memory()))).unwrap_or((slot.dozing.load(Ordering::Relaxed), 0));
             (slot.root.clone(), state, live, mem)
         })
         .collect()
@@ -788,8 +835,20 @@ pub fn running() -> bool {
 fn follow_journal(slot: &Slot, cancel: &AtomicBool) {
     let mut last_save = Instant::now();
     let mut unreadable = 0;
+    // where the journal was when the index was let go of
+    let mut left = 0;
     while !cancel.load(Ordering::Relaxed) {
         std::thread::sleep(Duration::from_secs(1));
+        if slot.dozing.load(Ordering::Relaxed) > 0 {
+            if crate::usn::query(&slot.root).is_none_or(|j| j.next - left < DOZE_BEHIND) {
+                continue;
+            }
+            wake(slot);
+        } else if doze(slot, DOZE_AFTER) {
+            left = crate::usn::query(&slot.root).map_or(0, |j| j.next);
+            last_save = Instant::now();
+            continue;
+        }
         let r = crate::nameindex::catch_up_locked(&slot.index, cancel);
         match r {
             Ok(0) => unreadable = 0,
@@ -811,6 +870,7 @@ fn follow_journal(slot: &Slot, cancel: &AtomicBool) {
                     return;
                 }
                 *slot.index.write() = Some(fresh);
+                slot.state.store(State::Ready as u8, Ordering::Relaxed);
                 slot.changed_since_save.store(true, Ordering::Relaxed);
                 unreadable = 0;
             }
@@ -899,6 +959,9 @@ mod tests {
             hold: Mutex::new(Hold::default()),
             progress: Arc::new(AtomicUsize::new(0)),
             save_lock: Mutex::new(()),
+            asked: Mutex::new(Instant::now()),
+            dozing: AtomicUsize::new(0),
+            nap: Mutex::new(()),
         })
     }
 
@@ -1005,6 +1068,9 @@ mod tests {
             save_lock: Mutex::new(()),
             hold: Mutex::new(Hold::default()),
             progress: Arc::new(AtomicUsize::new(0)),
+            asked: Mutex::new(Instant::now()),
+            dozing: AtomicUsize::new(0),
+            nap: Mutex::new(()),
         });
         let cancel = Arc::new(AtomicBool::new(false));
         {
@@ -1027,6 +1093,18 @@ mod tests {
         }
         cancel.store(true, Ordering::Relaxed);
         std::thread::sleep(Duration::from_millis(1200));
+
+        // nobody searches: the index leaves the memory, and comes back with what changed meanwhile
+        assert!(!doze(&slot, Duration::from_secs(3600)), "searched a moment ago: it stays");
+        assert!(doze(&slot, Duration::ZERO));
+        assert!(slot.index.read().is_none() && slot.dozing.load(Ordering::Relaxed) > 0);
+        std::fs::write(root.join("sub").join("uyurken.txt"), b"x").unwrap();
+        wake(&slot);
+        assert_eq!(slot.dozing.load(Ordering::Relaxed), 0);
+        for name in ["eski", "uyurken"] {
+            let hits = slot.index.read().as_ref().and_then(|ix| ix.search(name, None, false, 10)).unwrap_or_default();
+            assert_eq!(hits.len(), 1, "{name}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
