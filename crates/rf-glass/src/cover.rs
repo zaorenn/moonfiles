@@ -265,6 +265,26 @@ pub(super) fn window_rect(hwnd: isize) -> Option<Rc> {
     unsafe { GetWindowRect(HWND(hwnd as *mut c_void), &mut r) }.ok().map(|()| rc_of(r))
 }
 
+/// Whether `hwnd` fills its whole monitor without being a maximised window or the desktop: a game or a video in front. Nobody looks at
+/// the frost of a dock on another monitor then, while a moving wallpaper behind it would be read many times a second beside the game.
+pub(super) fn fills_monitor(hwnd: isize) -> bool {
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
+    use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, IsZoomed};
+    let h = HWND(hwnd as *mut c_void);
+    let Some(w) = window_rect(hwnd) else { return false };
+    unsafe {
+        let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if IsZoomed(h).as_bool() || !GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut mi).as_bool() {
+            return false;
+        }
+        let m = rc_of(mi.rcMonitor);
+        let mut class = [0u16; 32];
+        let n = GetClassNameW(h, &mut class).max(0) as usize;
+        let class = String::from_utf16_lossy(&class[..n]);
+        w.l <= m.l && w.t <= m.t && w.r >= m.r && w.b >= m.b && class != "Progman" && class != "WorkerW"
+    }
+}
+
 /// The window that has the keyboard focus, as a number (0: none). A change of it is the usual moment a window comes to the top or goes
 /// under another.
 pub(super) fn foreground() -> isize {
@@ -276,6 +296,28 @@ mod tests {
     use super::*;
 
     const PLAIN: Look = Look { style: 0, ex_style: 0, layered: None, has_region: false, glass: false };
+
+    /// With windows that are never shown: one as large as its monitor fills it, one a little smaller does not, and no window does not.
+    #[test]
+    fn a_window_as_large_as_its_monitor_fills_it() {
+        use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromWindow};
+        use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WS_POPUP};
+        unsafe {
+            let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+            if !GetMonitorInfoW(MonitorFromWindow(HWND::default(), MONITOR_DEFAULTTOPRIMARY), &mut mi).as_bool() {
+                return; // (no monitor here)
+            }
+            let m = mi.rcMonitor;
+            let open = |w, h| CreateWindowExW(WINDOW_EX_STYLE(0), windows::core::w!("STATIC"), None, WS_POPUP, m.left, m.top, w, h, None, None, None, None).unwrap();
+            let (w, h) = (m.right - m.left, m.bottom - m.top);
+            for (win, fills) in [(open(w, h), true), (open(w, h - 40), false)] {
+                let said = fills_monitor(win.0 as isize);
+                let _ = DestroyWindow(win);
+                assert_eq!(said, fills);
+            }
+        }
+        assert!(!fills_monitor(0));
+    }
 
     #[test]
     fn only_certainly_opaque_windows_count() {

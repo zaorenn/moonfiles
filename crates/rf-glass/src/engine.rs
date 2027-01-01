@@ -1399,9 +1399,10 @@ impl Engine {
         let under_pointer = root_at_pointer();
         let freeze_all = super::freeze_when_behind();
         let rules = rest::rules_on();
+        let game = fg != 0 && !ours(fg) && cover::fills_monitor(fg);
         let mut thawed = false;
         for w in self.wins.values_mut().filter(|w| w.visible && !w.covered) {
-            let (facts, last) = rest::facts_of(root_owner(w.hwnd), fg_root, under_pointer, w.last_front, now, freeze_all && w.freezable, w.had_picture);
+            let (facts, last) = rest::facts_of(root_owner(w.hwnd), fg_root, under_pointer, w.last_front, now, game || (freeze_all && w.freezable), w.had_picture);
             w.last_front = last;
             w.care = rest::care_under(rules, &facts);
             thawed |= w.set_frozen(w.care == Care::Frozen);

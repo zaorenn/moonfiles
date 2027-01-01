@@ -12,7 +12,8 @@
 //! * [`Care::Behind`]: it follows the screen at [`BEHIND_FPS`] at most, and only when the capture says something under it changed (that
 //!   part is the engine's old rule). A lens that slides or a shape that widens does not depend on the capture and is drawn at the
 //!   display's rate as ever.
-//! * [`Care::Frozen`]: the window asked for it (the setting "freeze the glass while not in front") and has a picture: nothing is
+//! * [`Care::Frozen`]: the window asked for it (the setting "freeze the glass while not in front"), or a game or a video fills a
+//!   screen in front (`cover::fills_monitor`), and it has a picture: nothing is
 //!   prepared, drawn or read back for it, the last picture stays, and it is not counted when the engine decides what to capture. A
 //!   window that never drew is never frozen: it would stay empty.
 
